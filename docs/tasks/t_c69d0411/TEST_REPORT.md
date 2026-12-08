@@ -35,7 +35,7 @@ Tests added: `packages/keymap/test/tester.round1.test.ts` (46 cases, independent
 | Item | Cases |
 |------|-------|
 | 1 numpad | Numpad1/End→`End`, 2/ArrowDown, 4/ArrowLeft, 6/ArrowRight, 7/Home, 8/ArrowUp, 9/PageUp, 3/PageDown, 0/Insert give the named key; Numpad0–9 with `key` = digit → digit; Numpad5/Clear → `5`; Digit1 (also with key `End`) → `1`; Shift+End keeps the modifier |
-| 2 reserved | Ctrl+Shift+R, Ctrl+R, F5, Ctrl+F5, Meta+Shift+W/T/N, Ctrl+W reserved; Ctrl+Z, F6, Shift+F5, Ctrl+S, Alt+N not; real events for Meta+Shift+W and Ctrl+Shift+R are reserved |
+| 2 reserved | Ctrl+Shift+R, Ctrl+R, F5, Ctrl+F5, Meta+Shift+W/T/N, Ctrl+W reserved; Ctrl+Z, F6, Shift+F5, Ctrl+S, Alt+N not; synthetic event inputs for Meta+Shift+W and Ctrl+Shift+R are reserved |
 | 3 set | invalid sequences (empty, bare Shift chord, modifier + multi-key) throw and leave `all()`/`overrides()` unchanged, even when a valid sequence precedes the bad one; message names the sequence plus a reason; `set(id, [])` unbinds; `new BindingTable(defaults, t.overrides())` reproduces `all()` and `forCommand` |
 | 4 copies | mutating the `set` input (chord fields and array) and the `all()` output leaves `overrides()` and the table unchanged |
 | 5 `__proto__` | own property, plain `Object.prototype`, round trip through JSON and the constructor |
@@ -51,4 +51,4 @@ Tests added: `packages/keymap/test/tester.round1.test.ts` (46 cases, independent
 None. The context-for-commands-without-defaults question was deliberately not addressed (per the card).
 
 ## Handoff notes
-Handoff was accurate. Only note: canonical-form of RESERVED is checked indirectly (Meta+Shift+* entries now match real events); the RESERVED set is not exported, so it cannot be enumerated directly.
+Handoff was accurate. Only note: canonical-form of RESERVED is checked indirectly (Meta+Shift+* entries now match synthetic event inputs); the RESERVED set is not exported, so it cannot be enumerated directly.

@@ -47,7 +47,7 @@ describe('numpad with NumLock', () => {
 });
 
 describe('browserReserved', () => {
-  it('every entry is canonical', () => {
+  it('eight canonical lookups (regression)', () => {
     for (const s of [
       'Ctrl+Shift+r',
       'Ctrl+r',

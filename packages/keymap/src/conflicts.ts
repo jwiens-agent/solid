@@ -32,7 +32,7 @@ export function findConflicts(bindings: BindingLike[]): Conflict[] {
 }
 
 // Chords Chrome and Firefox keep for themselves: page script cannot cancel them.
-const RESERVED_RAW = [
+export const RESERVED_RAW = [
   'Ctrl+w',
   'Ctrl+t',
   'Ctrl+n',
@@ -61,7 +61,7 @@ const RESERVED_RAW = [
 ];
 
 // Canonical form, so every entry matches what formatSequence produces.
-const RESERVED: ReadonlySet<string> = new Set(
+export const RESERVED: ReadonlySet<string> = new Set(
   RESERVED_RAW.map((s) => formatSequence(parseSequence(s))),
 );
 

@@ -104,11 +104,14 @@ describe('R1-3 set validation', () => {
     const t = new BindingTable(defaults());
     let msg = '';
     try {
-      t.set('edit.undo', [parseSequence('Ctrl+y'), parseSequence('Ctrl+a b')]);
+      t.set('edit.undo', [
+        parseSequence('Ctrl+y'),
+        [...parseSequence('Ctrl+a'), ...parseSequence('b')],
+      ]);
     } catch (e) {
       msg = (e as Error).message;
     }
-    expect(msg).toMatch(/Ctrl\+a b/);
+    expect(msg).toContain('Ctrl+a b');
     expect(msg.length).toBeGreaterThan('Ctrl+a b'.length + 5);
   });
   it('set(id, []) unbinds', () => {

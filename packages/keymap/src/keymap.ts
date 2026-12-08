@@ -1,3 +1,4 @@
+import type { Chord } from './chord.js';
 import {
   classify,
   formatSequence,
@@ -17,6 +18,11 @@ export interface Binding {
 export type Overrides = Record<string, string[]>;
 
 const GLOBAL = 'global';
+
+/** Copy a chord by reading its five fields, so typed objects with getters become plain data. */
+function copyChord(c: Chord): Chord {
+  return { key: c.key, ctrl: c.ctrl, alt: c.alt, shift: c.shift, meta: c.meta };
+}
 
 /**
  * The binding table: default bindings plus user overrides. A command's context comes from its
@@ -69,18 +75,19 @@ export class BindingTable {
     this.current.set(commandId, unique);
   }
 
+  /** Commands with defaults come first, in the order given; the order of the others is unspecified. */
   all(): Binding[] {
     const out: Binding[] = [];
     for (const cmd of this.order) {
       const context = this.contexts.get(cmd)!;
       for (const keys of this.current.get(cmd) ?? [])
-        out.push({ command: cmd, keys: keys.map((c) => ({ ...c })), context });
+        out.push({ command: cmd, keys: keys.map(copyChord), context });
     }
     return out;
   }
 
   forCommand(id: string): Sequence[] {
-    return (this.current.get(id) ?? []).map((s) => s.map((c) => ({ ...c })));
+    return (this.current.get(id) ?? []).map((s) => s.map(copyChord));
   }
 
   /** Commands bound to exactly these keys, in `context` if given, otherwise in any context. */
@@ -97,11 +104,12 @@ export class BindingTable {
   set(commandId: string, seqs: Sequence[]): void {
     const copies: Sequence[] = [];
     for (const s of seqs) {
-      const r = classify(s);
+      const copy = s.map(copyChord);
+      const r = classify(copy);
       if ('error' in r) {
-        throw new Error(`Invalid sequence "${formatSequence(s)}" for ${commandId}: ${r.error}`);
+        throw new Error(`Invalid sequence "${formatSequence(copy)}" for ${commandId}: ${r.error}`);
       }
-      copies.push(s.map((c) => ({ ...c })));
+      copies.push(copy);
     }
     this.apply(commandId, copies);
   }

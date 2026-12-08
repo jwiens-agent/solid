@@ -37,3 +37,6 @@ npm test -w @solid/keymap
 - Browser-reserved list gained Ctrl+Shift+R, Ctrl+R, F5, Ctrl+F5 and the Meta+Shift+* entries now match (list is built in canonical form).
 - `BindingTable.set` rejects invalid sequences with a clear error and changes nothing; it and `all()` copy chords so callers can't alter the table; `overrides()` handles an id like `__proto__`.
 - Tests: `npm test -w @solid/keymap`, all should pass. New tests are in `packages/keymap/test/round1.test.ts`.
+
+## Round 2
+Hardening only, no behaviour change for valid input: chords are copied field by field in `set`, `all()` and `forCommand`; modifier names such as `constructor` are rejected as unknown; reserved-chord lists are exported from `conflicts.ts` (not the package index) so a test can check every entry. Run `npm test -w @solid/keymap`.

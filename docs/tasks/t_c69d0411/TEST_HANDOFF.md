@@ -51,3 +51,11 @@ Run `npm test -w @solid/keymap`; every test must pass (no pinned count). Cases c
 4. Mutating the array passed to `set`, or the result of `all()`, does not change `overrides()` or `forCommand`.
 5. `set('__proto__', …)`: `overrides()` has own property `__proto__`, plain prototype, and round-trips through the constructor.
 Manual check: `grep -rn "32" docs/tasks/t_c69d0411/OWNER_GUIDE.md docs/tasks/t_c69d0411/TEST_HANDOFF.md` shows no test count.
+
+## Round 2 fixes (architect CHANGES) — new tests in `packages/keymap/test/round2.test.ts`
+Run `npm test -w @solid/keymap`; every test must pass (no pinned count; last local run: 9 files, 145 tests).
+1. `set` copies each chord by reading `key/ctrl/alt/shift/meta` (helper `copyChord`), classifies and stores that copy; `all()` and `forCommand` use the same helper. Test: a class with prototype getters for the five fields → after `set`, `overrides()` is `{'edit.undo': ['Ctrl+x']}` and `new BindingTable(defaults, t.overrides()).forCommand(id)` is `Ctrl+x`.
+2. `RESERVED_RAW` and `RESERVED` are exported from `src/conflicts.ts` only. Check: `grep -n RESERVED packages/keymap/src/index.ts` prints nothing. Test loops over all entries: each `RESERVED` entry equals `formatSequence(parseSequence(entry))`; `browserReserved(parseSequence(raw))` is true for each `RESERVED_RAW`. The old eight-lookup test is renamed "eight canonical lookups (regression)" in round1.test.ts.
+3. Modifier lookup uses a `Map`: `constructor+a`, `__proto__+a`, `toString+a` throw "Unknown modifier"; the `BindingTable` constructor ignores such a stored override like other invalid text (`['constructor+a','Ctrl+y','nonsense+']` → only `Ctrl+y` kept).
+4. `tester.round1.test.ts` "error names the command or sequence and a reason" now builds the invalid sequence from valid chords and asserts the message contains `Ctrl+a b` and more text (the reason).
+Also: JSDoc on `all()` says the order of commands without defaults is unspecified. The BindingTable constructor is unchanged.

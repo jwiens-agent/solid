@@ -127,19 +127,21 @@ export function formatChord(c: Chord): string {
   return parts.join('+');
 }
 
-const MODIFIER_ALIASES: Record<string, 'ctrl' | 'alt' | 'shift' | 'meta'> = {
-  ctrl: 'ctrl',
-  control: 'ctrl',
-  alt: 'alt',
-  option: 'alt',
-  opt: 'alt',
-  shift: 'shift',
-  meta: 'meta',
-  cmd: 'meta',
-  command: 'meta',
-  super: 'meta',
-  win: 'meta',
-};
+const MODIFIER_ALIASES = new Map<string, 'ctrl' | 'alt' | 'shift' | 'meta'>(
+  Object.entries({
+    ctrl: 'ctrl',
+    control: 'ctrl',
+    alt: 'alt',
+    option: 'alt',
+    opt: 'alt',
+    shift: 'shift',
+    meta: 'meta',
+    cmd: 'meta',
+    command: 'meta',
+    super: 'meta',
+    win: 'meta',
+  } as const),
+);
 
 const NAMED_LOWER = new Map<string, NamedKey>(NAMED_KEYS.map((k) => [k.toLowerCase(), k]));
 NAMED_LOWER.set('esc', 'Escape');
@@ -158,7 +160,7 @@ export function parseChord(text: string): Chord {
   for (const [i, part] of parts.entries()) {
     const p = part.trim().toLowerCase();
     if (p === '') throw new Error(`Invalid chord "${text}"`);
-    const mod = MODIFIER_ALIASES[p];
+    const mod = MODIFIER_ALIASES.get(p);
     if (i < parts.length - 1) {
       if (!mod) throw new Error(`Unknown modifier "${part}" in "${text}"`);
       if (c[mod]) throw new Error(`Duplicate modifier "${part}" in "${text}"`);
