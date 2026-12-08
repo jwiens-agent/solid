@@ -80,7 +80,7 @@ None. All six required changes are covered. Rule B for static imports, deep free
 - TEST_HANDOFF says the `CommandContext` freeze JSDoc is on the write methods; it is on the interface doc in `src/core/command.ts` (not context.ts). Fine.
 
 ## CI (head fced4d2, my tester commit on top of developer e7f5bda)
-Run: https://github.com/jwiens-agent/solid/actions/runs/48183884793, job `ci`: success (1m14s). The commit that adds this section only touches `docs/**` and is ignored by the workflow (`paths-ignore`), so fced4d2 is the last commit CI ran on; no code differs after it.
+Run: https://github.com/jwiens-agent/solid/actions/runs/48183884793, job `ci`: success (1m14s). The next commit (bc935d4, report only) also ran CI (paths-ignore does not skip it because the PR also changes code): https://github.com/jwiens-agent/solid/actions/runs/48184192551, job `ci` success (1m21s). Later report-only commits change no code.
 - vitest in CI: 21 files, 295 tests passed, 0 skipped.
 - e2e Firefox 159.0 (headed under xvfb): 3 passed, 0 skipped.
 - e2e Chrome 158.0.8127.88: 3 passed, 0 skipped.
