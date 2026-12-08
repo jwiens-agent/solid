@@ -1,1 +1,55 @@
 # solid
+
+solid is a browser app for sketching rooms in 3D. It uses TypeScript, React, Three.js and Vite, and it runs in current Firefox and Chrome. All user actions are named commands, and the keyboard shortcut system lives in its own package, `packages/keymap` (`@solid/keymap`). The requirements are in `SPEC.md` and the plan is in `docs/PLAN.md`.
+
+## Install
+
+You need Node 22.12 or newer (`.nvmrc` says 24).
+
+```sh
+npm ci
+```
+
+## Run
+
+```sh
+npm run dev       # dev server (Vite) with the app shell: toolbar, viewport, Inspector, status bar
+npm run build     # builds the keymap package, then the app into dist/
+npm run preview   # serves dist/ on http://localhost:4173
+```
+
+## Test
+
+```sh
+npm run typecheck      # tsc -b (project references: keymap, app, node tooling)
+npm run lint           # ESLint + prettier --check
+npm test               # Vitest, two projects: keymap (node) and app (jsdom)
+npm run test:keymap    # the keymap project alone
+npm run check:keymap   # A11: pack @solid/keymap, install it in a fresh folder, import it
+npm run format         # prettier --write
+```
+
+`npm run build -w @solid/keymap && npm test -w @solid/keymap` works on its own, without the app.
+
+## End-to-end tests (Playwright)
+
+The e2e tests run against the production build (`vite build` + `vite preview` on port 4173), never the dev server.
+
+```sh
+mkdir -p ~/pwtmp && TMPDIR=~/pwtmp npx playwright install firefox chromium   # once; TMPDIR avoids a small /tmp
+npm run e2e:firefox    # headed Firefox; on Linux without a display it wraps itself in xvfb-run -a
+npm run e2e:chromium   # Playwright's bundled Chromium, headless
+npm run e2e:chrome     # real Google Chrome, headless (used in CI)
+```
+
+Kill any `vite preview` still listening on port 4173 before a run. Playwright reports go to `playwright-report/` (git-ignored).
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests to `main` only (not for changes that touch only `*.md` or `docs/`). One job, `ci`, runs typecheck, lint, unit tests, the build, `check:keymap`, then the Firefox and Chrome e2e tests.
+
+## Layout
+
+- `src/` is the app. `src/App.tsx` lays out the regions, and each region is its own component under `src/ui/` or `src/canvas/`.
+- `packages/keymap/` is the standalone shortcut package. Nothing in it may import from the rest of solid (ESLint enforces this).
+- `e2e/` has the Playwright specs. `scripts/` has the keymap standalone check and the Firefox wrapper.

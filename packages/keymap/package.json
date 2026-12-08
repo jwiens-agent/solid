@@ -1,0 +1,24 @@
+{
+  "name": "@solid/keymap",
+  "version": "0.0.0",
+  "description": "Framework-agnostic keyboard shortcut and mouse gesture bindings.",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run --root ../.. --project keymap"
+  }
+}
