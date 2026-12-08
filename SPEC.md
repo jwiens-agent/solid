@@ -1,0 +1,122 @@
+# solid: Specification
+
+Status: v1 Phase 1, draft for owner approval.
+
+## 1. Problem
+
+Designers using **fluid** (jwiens-agent/fluid, a hydronic/airside simulator) type each room's load in by hand. They need a companion tool where they model rooms and buildings and compute room loads, which are then applied to fluid's room objects. **solid** is that tool.
+
+v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling UI and a first-class, reusable keyboard shortcut system, both driven by a single command API. Load calculation and the link to fluid come in later phases.
+
+## 2. Users
+
+- HVAC designers who model rooms and buildings and want to work fast with the keyboard as well as the mouse.
+- The owner, who wants to reuse the shortcut system in other projects.
+
+## 3. Goals (v1 Phase 1, in priority order)
+
+1. **Modeling UI**: robust and responsive 3D room/building modeling.
+2. **Keyboard shortcut system**: front and center from the start, modular and reusable. Every action can be bound to a custom shortcut.
+3. **One API**: the GUI and the keyboard both drive the same command API.
+
+## 4. Requirements
+
+### R1. Platform and structure
+1. A browser app in TypeScript, using React, Three.js and Vite. It runs in current Firefox and Chrome.
+2. The shortcut system lives in its own package in the repo (`packages/keymap`). It is framework-agnostic, has no runtime dependencies, has its own README and API docs, and has its own unit tests. Another project can use it without the rest of solid.
+3. CI runs on pull requests only: typecheck, lint, unit tests and a production build. The repo is public, so CI minutes are free.
+
+### R2. Command API
+1. Every user action is a named, registered **command**, for example `room.drawBox`, `selection.selectRoom`, `surface.nudge`, `edit.copy`, `edit.paste`, `edit.cut`, `edit.undo`, `edit.redo`, `view.orbitToSelection`. A command has an id, a human-readable name and description, optional arguments, and an `isEnabled` check.
+2. The GUI (toolbar buttons, menus, mouse tools), the shortcuts and the tests all invoke actions only through the command API. No action has a GUI-only or keyboard-only path.
+3. Undo and redo work on the history of model-changing commands. One user action is one undo step: a whole mouse drag, or one nudge.
+4. The command registry can list every command, so the shortcut manager can offer all of them for binding.
+
+### R3. Keyboard shortcuts
+1. **Any command can be bound** to one or more shortcuts, and every binding can be edited.
+2. **Modifier shortcuts**: hold Ctrl, Alt or Shift (or a combination of them) and press one letter or number key. The command runs at once.
+3. **Key combo shortcuts**: one or more letter or number keys pressed in sequence, with no modifier.
+   - Any unmodified letter or number key starts **combo mode**.
+   - After each key, if exactly one shortcut matches the keys so far and no longer shortcut starts with them, it runs at once.
+   - If the keys so far are a complete shortcut and also the start of longer ones, **Enter** runs the complete one. Typing another key continues the combo.
+   - Enter with no complete match does nothing and ends combo mode.
+   - A key that matches nothing ends combo mode and runs nothing.
+   - **Esc** cancels a pending combo. **Backspace** removes its last key.
+   - There is no timeout.
+   - Arrow keys, Esc, Delete, Tab and the F-keys never start a combo. They may be bound as single-key shortcuts (for example, arrows bound to nudge).
+4. While a combo is pending, a small on-screen panel shows the keys typed so far and the shortcuts that are still possible, with their command names.
+5. Shortcuts are off while focus is in a text field or another editable control, except Esc, which leaves the field.
+6. **Shortcut manager** (one central screen):
+   - lists every command with its bindings, and can search by command name or by keys;
+   - adds, edits and removes bindings by capturing the key press or sequence;
+   - shows conflicts, such as two commands with the same shortcut, before saving;
+   - resets one binding or all of them to the defaults.
+7. Bindings are saved in the browser and survive a reload. They can be exported to and imported from a JSON file.
+8. Default bindings follow common conventions: Ctrl+Z undo, Ctrl+Y and Ctrl+Shift+Z redo, Ctrl+C copy, Ctrl+X cut, Ctrl+V paste, Delete delete, arrow keys nudge, Shift+arrow nudge ×10, the combo `s` `r` to select the room of the selected surface, and Esc to clear the selection.
+
+### R4. Canvas and navigation
+1. A 3D drawing canvas with a ground grid that snaps. The grid size can be edited, and snapping can be turned off.
+2. **Orbit cube** (view cube) in a corner. It shows the current orientation, and clicking a face, edge or corner turns the view to it.
+3. **Pan** with the middle mouse button. **Orbit** with Shift + middle mouse button. Both mouse bindings can be edited in settings. Zoom with the mouse wheel.
+4. Orbit centers on the selected object or objects (the center of their bounding box). With nothing selected, it centers on the model, or on the grid origin when the model is empty.
+5. The canvas stays responsive (no visible lag on orbit, pan, drag or nudge) with at least 50 rooms.
+
+### R5. Rooms and surfaces
+1. **Draw box**: the user draws a rectangular footprint on the grid, then enters a floor-to-ceiling height (default 10 ft / 3.05 m). The result is a box room. Each room has an editable base elevation.
+2. Every room has six surfaces. Each surface gets an automatic type:
+   - the bottom surface is a **floor**;
+   - a wall that coincides with another room's wall (fully or partly) is an **internal wall**, otherwise it is an **external wall**;
+   - the top surface is a **ceiling** if a room sits directly above it, otherwise it is a **roof**.
+3. Automatic types update when the model changes. The user can override the type of any surface in the Inspector. An override sticks until the user resets it to automatic.
+4. A surface that is only partly shared stays one surface with one type in Phase 1 (internal if any part is shared). Splitting surfaces is out of scope.
+5. **Selection**: click a surface to select it. Shift-click adds to or removes from the selection. While a surface is selected, the combo `s` `r` selects its whole room. Esc clears the selection.
+6. **Drag**: dragging a selected surface pushes or pulls it along its normal, which resizes the room. The move snaps to the grid when snapping is on.
+7. **Nudge**: arrow keys nudge the selected surface along its normal by one grid step, and Shift+arrow nudges it by ten steps. With a whole room selected, the arrow keys move the room in the plan view's directions.
+8. Moving a wall that two rooms share moves it in both rooms, so they stay adjacent.
+9. A room can never get a zero or negative size. Such a move is clamped to the grid size.
+10. **Copy, cut, paste**: these work on selected rooms. A paste lands offset from the original, or at the cursor on the grid, and is selected afterwards.
+11. **Undo and redo** cover every model change: draw, drag, nudge, type override, paste, cut, delete and property edits.
+12. An **Inspector** panel shows the properties of the selected item (room name, base elevation, height, size, and the type of the selected surface) and lets the user edit them. Edits go through the command API.
+
+### R6. Units and files
+1. Both IP (ft-in) and SI (m) units, with a switch between them. The model is stored in SI internally.
+2. **Save** and **Open** a project as a JSON file with a schema version. A new or opened project starts with an empty undo history.
+
+### R7. Documentation
+1. A README with how to run the app, an owner guide for using it, and the `packages/keymap` README.
+2. `docs/FLUID_INTERFACE.md`: a short note on how solid will later pass room loads to fluid's room objects. It is a sketch, not a contract.
+
+## 5. Acceptance criteria (end of Phase 1)
+
+- **A1.** Draw a box room on the grid at a specified height. Its six surfaces are typed automatically (floor, roof, four external walls).
+- **A2.** Draw a second room sharing a wall with the first: the shared walls become internal in both rooms. Draw a room on top: the lower roof becomes a ceiling.
+- **A3.** Override a surface type in the Inspector. The override survives later edits and undo/redo, and can be reset to automatic.
+- **A4.** Select a surface and drag it: the room resizes, snapped to the grid. Arrow keys and Shift+arrow nudge it by 1 and 10 grid steps.
+- **A5.** With a surface selected, typing `s` `r` selects the whole room.
+- **A6.** Copy, cut, paste, undo and redo all work from the keyboard and from the GUI, with the same results.
+- **A7.** In the shortcut manager, rebind undo, copy and `s r` to new shortcuts of both types (modifier and combo). The new bindings work, the old ones no longer do, and the new ones survive a reload and an export/import round trip.
+- **A8.** Combo behaviour matches R3.3: it runs at once when the match is unique, Enter runs a complete match that also starts longer shortcuts, and Esc and Backspace work. The pending-combo panel shows the candidates.
+- **A9.** The manager shows a conflict when two commands get the same shortcut.
+- **A10.** Middle-mouse pan, Shift+middle-mouse orbit (rebindable) and wheel zoom work. Orbit centers on the selection. Clicking the orbit cube turns the view.
+- **A11.** `packages/keymap` builds and tests on its own, with no imports from the rest of solid.
+- **A12.** Every GUI action and every shortcut goes through the command API, which the reviewer checks. The unit tests cover the command API, undo/redo, surface typing, combo matching and conflict detection. The tester does real-browser checks in Firefox and Chrome.
+- **A13.** Save a project, reload the page, and open it again: the model is the same.
+- **A14.** CI is green, and the owner guide is updated.
+
+## 6. Constraints
+
+- Work only in this repo. Do no work on the fluid repo. When solid needs something from fluid, post an issue or comment on jwiens-agent/fluid.
+- Install no system software on the host. Dependencies go in the project (npm).
+- CI runs on pull requests only.
+
+## 7. Out of scope (Phase 1)
+
+- Load calculation (envelope, internal gains, weather) and export to fluid.
+- Non-rectangular rooms, sloped roofs, windows and doors, splitting surfaces.
+- Multi-user editing and server storage.
+- Touch and trackpad gesture tuning beyond the browser defaults.
+
+## 8. Open questions (for later phases)
+
+- The load method and its inputs (for example, a heat balance or RTS method, and the weather data source).
+- The format for handing loads to fluid's `room` objects (single peak load or hourly, heating and cooling).
