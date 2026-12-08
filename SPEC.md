@@ -82,15 +82,27 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
    - Copy and paste will grow more sophisticated in later versions. Each paste mode is therefore a separate placement strategy behind one paste pipeline, so new modes and options can be added without changing the others. Every mode, and every key used inside a paste preview, is a command or binding that can be reassigned.
 11. **Undo and redo** cover every model change: draw, drag, nudge, type override, paste, cut, delete and property edits.
 12. An **Inspector** panel shows the properties of the selected item (room name, base elevation, height, size, and the type of the selected surface) and lets the user edit them. Edits go through the command API.
+13. **EnergyPlus-ready geometry** (owner decision, 2026-12-08, Spec amendment 2). Room loads will later come from EnergyPlus (see R7.3), so the Phase 1 model keeps what an EnergyPlus export needs, even though Phase 1 has no export:
+   - Each surface is stored as a planar polygon with an outward normal. Its vertices are ordered counterclockwise as seen from outside the room (the EnergyPlus convention). Phase 1 polygons are rectangles.
+   - Each surface has an **outside boundary condition**, kept separately from its type: *outdoors*, *ground* (a floor at grade, base elevation 0, with no room below) or *surface* (it faces another room). It is derived automatically, updates with the model, and shows read-only in the Inspector.
+   - Each internal wall, ceiling or floor that faces another room records its **partner** surface (or surfaces) and the **overlap region** with each, in the surface's plane. Phase 1 still does not split surfaces (R5.4). The stored overlap is what a later phase uses to split a partly shared surface into a matched shared piece and an exterior piece, which EnergyPlus requires.
+   - The partner links and overlaps update with every model change, and undo and redo restore them.
 
 ### R6. Units and files
 1. Both IP (ft-in) and SI (m) units, with a switch between them. The model is stored in SI internally.
 2. **Save** and **Open** a project as a JSON file with a schema version. A new or opened project starts with an empty undo history.
 3. **User preferences** (owner decision, 2026-12-08): units, grid size and snap are saved in the project file and also kept as persistent user preferences in the browser. A new project starts from the user's preferences, and an opened project uses the values saved in it. Preferences also hold the mouse gesture bindings (R4.4). Keyboard shortcuts stay in the shortcut manager (R3.6).
+4. **Site and orientation** (Spec amendment 2): the project file holds the building's **north angle** (degrees, default 0) and **site** data (name, latitude, longitude, time zone, elevation), all optional placeholders in Phase 1. They can be edited in a project settings panel, edits are undoable commands, and they survive save and open. Phase 1 uses them for nothing else.
 
 ### R7. Documentation
 1. A README with how to run the app, an owner guide for using it, and the `packages/keymap` README.
 2. `docs/FLUID_INTERFACE.md`: a short note on how solid will later pass room loads to fluid's room objects. It is a sketch, not a contract.
+3. `docs/ENERGYPLUS_INTERFACE.md` (Spec amendment 2): a design note, not a contract. It covers:
+   - how solid's model maps to EnergyPlus: surface types, boundary conditions, partner surfaces and splitting, vertex order, north angle and site;
+   - the planned route: solid generates an EnergyPlus input file (epJSON) with `ZoneHVAC:IdealLoadsAirSystem` per room and no HVAC system, and runs EnergyPlus for room loads. The same file can later feed Spawn of EnergyPlus (Modelica Buildings Library), which also needs it;
+   - shading: EnergyPlus computes it from geometry. solid will need to supply windows, overhangs and fins, site shading surfaces (neighbours, trees) and blind controls;
+   - the owner's direction on loads: a single peak heating and cooling load per room is acceptable only for the first loads round. The target is transient loads, calculated for **monthly design days on both the cooling and the heating side**. Monthly heating design days are not available as standard design data, so solid will likely have to generate its own from weather data. The note lists the options and their open questions.
+4. `docs/FLUID_INTERFACE.md` describes the load hand-off as **time series per room, per design day** (heating and cooling), with the single peak load as the special case for the first round, so that neither project builds around a single number.
 
 ## 5. Acceptance criteria (end of Phase 1)
 
@@ -108,6 +120,7 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 - **A11.** `packages/keymap` builds and tests on its own, with no imports from the rest of solid.
 - **A12.** Every GUI action and every shortcut goes through the command API, which the reviewer checks. The unit tests cover the command API, undo/redo, surface typing, combo matching and conflict detection. The tester does real-browser checks in Firefox and Chrome.
 - **A13.** Save a project, reload the page, and open it again: the model is the same. Units, grid size and snap persist as user preferences across reloads, and an opened project uses its own saved values (R6.3).
+- **A13.1.** Each surface shows its boundary condition (outdoors, ground or surface). Each internal surface lists its partner surface and overlap, including a partly shared wall. Moving, resizing, deleting and undoing rooms keep them correct (R5.13). North angle and site data survive save and open (R6.4).
 - **A14.** CI is green, and the owner guide is updated.
 
 ## 6. Constraints
@@ -125,5 +138,5 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 
 ## 8. Open questions (for later phases)
 
-- The load method and its inputs (for example, a heat balance or RTS method, and the weather data source).
-- The format for handing loads to fluid's `room` objects (single peak load or hourly, heating and cooling).
+- The load method (Spec amendment 2): EnergyPlus room loads with ideal loads, on monthly heating and cooling design days, moving to transient loads. Open: how to generate monthly heating design days (not available as standard data), the weather data source, and when to adopt Spawn.
+- The exact format for handing loads to fluid's `room` objects: time series per room and design day (R7.4). A single peak load is acceptable only for the first round.
