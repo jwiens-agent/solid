@@ -57,9 +57,10 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 ### R4. Canvas and navigation
 1. A 3D drawing canvas with a ground grid that snaps. The grid size can be edited, and snapping can be turned off.
 2. **Orbit cube** (view cube) in a corner. It shows the current orientation, and clicking a face, edge or corner turns the view to it.
-3. **Pan** with the middle mouse button. **Orbit** with Shift + middle mouse button. Both mouse bindings can be edited in settings. Zoom with the mouse wheel.
-4. Orbit centers on the selected object or objects (the center of their bounding box). With nothing selected, it centers on the model, or on the grid origin when the model is empty.
-5. The canvas stays responsive (no visible lag on orbit, pan, drag or nudge) with at least 50 rooms.
+3. **Pan** with the middle mouse button. **Orbit** with Shift + middle mouse button. Zoom with the mouse wheel.
+4. **Mouse gesture bindings** (owner decision, 2026-12-08): pan, orbit and zoom are mouse gestures, not commands. They are not in the shortcut manager. They are edited in **user preferences**, and each can be bound to any combination of modifier keys (Ctrl, Alt, Shift, Meta) with a left, right or middle button drag. A plain left or right button with no modifier is reserved for selection and context actions and cannot be assigned. The preferences screen shows conflicts. Discrete view actions (for example, turning to a cube face or orbiting to the selection) are commands and can be bound in the shortcut manager.
+5. Orbit centers on the selected object or objects (the center of their bounding box). With nothing selected, it centers on the model, or on the grid origin when the model is empty.
+6. The canvas stays responsive (no visible lag on orbit, pan, drag or nudge) with at least 50 rooms.
 
 ### R5. Rooms and surfaces
 1. **Draw box**: the user draws a rectangular footprint on the grid, then enters a floor-to-ceiling height (default 10 ft / 3.05 m). The result is a box room. Each room has an editable base elevation.
@@ -74,13 +75,18 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 7. **Nudge**: arrow keys nudge the selected surface along its normal by one grid step, and Shift+arrow nudges it by ten steps. With a whole room selected, the arrow keys move the room in the plan view's directions.
 8. Moving a wall that two rooms share moves it in both rooms, so they stay adjacent.
 9. A room can never get a zero or negative size. Such a move is clamped to the grid size.
-10. **Copy, cut, paste**: these work on selected rooms. A paste lands offset from the original, or at the cursor on the grid, and is selected afterwards.
+10. **Copy, cut, paste** (owner decision, 2026-12-08): these work on selected rooms. Copy, cut and delete do nothing when only surfaces are selected. The pasted rooms are selected afterwards. v1 has these paste modes:
+   - **Paste in place** (default Ctrl+V): the rooms land in exactly the same position as the originals.
+   - **Paste at cursor** (default Ctrl+Shift+V): a ghost of the rooms follows the cursor, snapped to the grid, until a click places it. Esc cancels.
+   - **Paste adjacent**: the rooms land directly next to the originals. While the preview shows, the user chooses the side (left, right, front, back, above, below) with the arrow keys (plus Page Up and Page Down for above and below) or by cycling with a key, and confirms with Enter or a click. Esc cancels.
+   - Copy and paste will grow more sophisticated in later versions. Each paste mode is therefore a separate placement strategy behind one paste pipeline, so new modes and options can be added without changing the others. Every mode, and every key used inside a paste preview, is a command or binding that can be reassigned.
 11. **Undo and redo** cover every model change: draw, drag, nudge, type override, paste, cut, delete and property edits.
 12. An **Inspector** panel shows the properties of the selected item (room name, base elevation, height, size, and the type of the selected surface) and lets the user edit them. Edits go through the command API.
 
 ### R6. Units and files
 1. Both IP (ft-in) and SI (m) units, with a switch between them. The model is stored in SI internally.
 2. **Save** and **Open** a project as a JSON file with a schema version. A new or opened project starts with an empty undo history.
+3. **User preferences** (owner decision, 2026-12-08): units, grid size and snap are saved in the project file and also kept as persistent user preferences in the browser. A new project starts from the user's preferences, and an opened project uses the values saved in it. Preferences also hold the mouse gesture bindings (R4.4). Keyboard shortcuts stay in the shortcut manager (R3.6).
 
 ### R7. Documentation
 1. A README with how to run the app, an owner guide for using it, and the `packages/keymap` README.
@@ -94,13 +100,14 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 - **A4.** Select a surface and drag it: the room resizes, snapped to the grid. Arrow keys and Shift+arrow nudge it by 1 and 10 grid steps.
 - **A5.** With a surface selected, typing `s` `r` selects the whole room.
 - **A6.** Copy, cut, paste, undo and redo all work from the keyboard and from the GUI, with the same results.
+- **A6.1.** Paste in place lands exactly on the originals. Paste at cursor shows a ghost that follows the cursor until a click. Paste adjacent places the copy on the side chosen with the arrow keys (or a cycle key). Esc cancels both previews (R5.10).
 - **A7.** In the shortcut manager, rebind undo, copy and `s r` to new shortcuts of both types (modifier and combo). The new bindings work, the old ones no longer do, and the new ones survive a reload and an export/import round trip.
 - **A8.** Combo behaviour matches R3.3: it runs at once when the match is unique, Enter runs a complete match that also starts longer shortcuts, and Esc and Backspace work. The pending-combo panel shows the candidates.
 - **A9.** The manager shows a conflict when two commands get the same shortcut.
-- **A10.** Middle-mouse pan, Shift+middle-mouse orbit (rebindable) and wheel zoom work. Orbit centers on the selection. Clicking the orbit cube turns the view.
+- **A10.** Middle-mouse pan, Shift+middle-mouse orbit and wheel zoom work, and they can be rebound in user preferences to other modifier + button drags (R4.4). Plain left and right clicks are refused there. Orbit centers on the selection. Clicking the orbit cube turns the view.
 - **A11.** `packages/keymap` builds and tests on its own, with no imports from the rest of solid.
 - **A12.** Every GUI action and every shortcut goes through the command API, which the reviewer checks. The unit tests cover the command API, undo/redo, surface typing, combo matching and conflict detection. The tester does real-browser checks in Firefox and Chrome.
-- **A13.** Save a project, reload the page, and open it again: the model is the same.
+- **A13.** Save a project, reload the page, and open it again: the model is the same. Units, grid size and snap persist as user preferences across reloads, and an opened project uses its own saved values (R6.3).
 - **A14.** CI is green, and the owner guide is updated.
 
 ## 6. Constraints
