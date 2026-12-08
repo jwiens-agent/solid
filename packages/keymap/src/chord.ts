@@ -85,10 +85,12 @@ export function chordFromEvent(e: KeyboardEventLike): Chord | null {
   const code = e.code ?? '';
   const letter = /^Key([A-Z])$/.exec(code);
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(code);
+  const isNumpad = code.startsWith('Numpad');
+  // NumLock off: a numpad digit key reports a named key (End, ArrowDown, Home...), which wins.
   const key: string | null = letter
     ? letter[1]!.toLowerCase()
     : digit
-      ? digit[1]!
+      ? ((isNumpad ? namedFromKey(e.key ?? '') : null) ?? digit[1]!)
       : (namedFromKey(e.key ?? '') ?? namedFromKey(code));
   if (key === null) return null;
   return {

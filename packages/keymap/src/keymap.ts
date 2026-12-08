@@ -1,4 +1,10 @@
-import { formatSequence, parseSequence, sequenceEquals, type Sequence } from './sequence.js';
+import {
+  classify,
+  formatSequence,
+  parseSequence,
+  sequenceEquals,
+  type Sequence,
+} from './sequence.js';
 
 export interface Binding {
   command: string;
@@ -67,7 +73,8 @@ export class BindingTable {
     const out: Binding[] = [];
     for (const cmd of this.order) {
       const context = this.contexts.get(cmd)!;
-      for (const keys of this.current.get(cmd) ?? []) out.push({ command: cmd, keys, context });
+      for (const keys of this.current.get(cmd) ?? [])
+        out.push({ command: cmd, keys: keys.map((c) => ({ ...c })), context });
     }
     return out;
   }
@@ -88,7 +95,15 @@ export class BindingTable {
 
   /** Replace this command's bindings. `[]` unbinds it. Its context does not change. */
   set(commandId: string, seqs: Sequence[]): void {
-    this.apply(commandId, seqs);
+    const copies: Sequence[] = [];
+    for (const s of seqs) {
+      const r = classify(s);
+      if ('error' in r) {
+        throw new Error(`Invalid sequence "${formatSequence(s)}" for ${commandId}: ${r.error}`);
+      }
+      copies.push(s.map((c) => ({ ...c })));
+    }
+    this.apply(commandId, copies);
   }
 
   /** Back to the defaults for one command, or for all when no id is given. */
@@ -108,12 +123,13 @@ export class BindingTable {
 
   /** Only the commands whose bindings differ from the defaults. */
   overrides(): Overrides {
-    const out: Overrides = {};
+    const entries: [string, string[]][] = [];
     for (const [cmd, seqs] of this.current) {
       const now = seqs.map(formatSequence);
       const def = this.defaultKeys.get(cmd) ?? [];
-      if (now.length !== def.length || now.some((k, i) => k !== def[i])) out[cmd] = now;
+      if (now.length !== def.length || now.some((k, i) => k !== def[i])) entries.push([cmd, now]);
     }
-    return out;
+    // fromEntries defines own properties, so an id such as __proto__ round-trips.
+    return Object.fromEntries(entries);
   }
 }

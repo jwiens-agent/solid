@@ -11,12 +11,12 @@ npm ci
 
 ## Full suite
 ```sh
-npm test -w @solid/keymap      # expect: 5 files, 32 tests passed
+npm test -w @solid/keymap      # expect: all test files and tests pass, none fail
 npm run lint                   # expect: no errors, Prettier clean
 npm run check:keymap           # expect: "check:keymap OK (no dependencies)"
 npm run build -w @solid/keymap # expect: no output, dist/ created
 ```
-Standalone check: copy `packages/keymap/` to a scratch dir under `$HOME`, delete its `tsconfig.json` (it points at the repo root and is only for the editor), run `npm install && npm run build && npm test`. Expect 32 tests passed.
+Standalone check: copy `packages/keymap/` to a scratch dir under `$HOME`, delete its `tsconfig.json` (it points at the repo root and is only for the editor), run `npm install && npm run build && npm test`. Expect all tests to pass.
 
 ## Test cases (acceptance criteria)
 | # | Case | Input | Expected | AC |
@@ -42,3 +42,12 @@ Standalone check: copy `packages/keymap/` to a scratch dir under `$HOME`, delete
 - `new BindingTable(defaults, {'edit.undo': ['Ctrl+,']})`: the invalid sequence is ignored, so undo ends up unbound (deliberate: bad stored data must not crash the app).
 - A command with no default can be bound by override or `set`; its context is `global`.
 - `browserReserved(parseSequence('Ctrl+W'))` is true; `Ctrl+S` and `Alt+N` are false.
+
+## Round 1 fixes (architect CHANGES) — new tests in `packages/keymap/test/round1.test.ts`
+Run `npm test -w @solid/keymap`; every test must pass (no pinned count). Cases covered:
+1. Numpad: `{code:'Numpad1', key:'1'}` → `1`; `{code:'Numpad1', key:'End'}` → `End`; Numpad2/ArrowDown, Numpad7/Home, Numpad9/PageUp, Numpad0/Insert give the named key; Numpad5/`Clear` → `5`; Digit1 → `1`.
+2. `browserReserved`: Ctrl+Shift+R, Ctrl+R, F5, Ctrl+F5, Meta+Shift+W/T/N are all reserved (RESERVED is built through formatSequence(parseSequence())); Ctrl+Z and F6 are not.
+3. `set` with an invalid sequence throws an Error containing the sequence and the reason (`Unsupported key`, `Empty sequence`, `multi-key`), and the table (`all()`, `overrides()`) stays unchanged. `set(id, [])` unbinds. `new BindingTable(defaults, t.overrides())` reproduces `all()` and `forCommand`.
+4. Mutating the array passed to `set`, or the result of `all()`, does not change `overrides()` or `forCommand`.
+5. `set('__proto__', …)`: `overrides()` has own property `__proto__`, plain prototype, and round-trips through the constructor.
+Manual check: `grep -rn "32" docs/tasks/t_c69d0411/OWNER_GUIDE.md docs/tasks/t_c69d0411/TEST_HANDOFF.md` shows no test count.

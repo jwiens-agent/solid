@@ -12,7 +12,7 @@ npm test -w @solid/keymap
 ```
 
 ## Manual checks
-1. `npm test -w @solid/keymap`: expect "32 passed".
+1. `npm test -w @solid/keymap`: expect all tests to pass (no failures).
 2. `npm run check:keymap`: expect "OK (no dependencies)".
 3. `npm run lint`: expect no errors.
 4. Read `packages/keymap/README.md` and confirm the examples match what you expect the shortcuts to look like.
@@ -31,3 +31,9 @@ npm test -w @solid/keymap
 - Invalid sequences inside saved overrides are silently ignored.
 - The reserved list is a fixed set of Chrome/Firefox shortcuts; it is not tested in real browsers.
 - Not tested: use in the app (nothing imports the new API yet).
+
+## Round 1 review fixes
+- NumLock-off numpad keys now give their named key (End, Home, …); NumLock-on gives the digit.
+- Browser-reserved list gained Ctrl+Shift+R, Ctrl+R, F5, Ctrl+F5 and the Meta+Shift+* entries now match (list is built in canonical form).
+- `BindingTable.set` rejects invalid sequences with a clear error and changes nothing; it and `all()` copy chords so callers can't alter the table; `overrides()` handles an id like `__proto__`.
+- Tests: `npm test -w @solid/keymap`, all should pass. New tests are in `packages/keymap/test/round1.test.ts`.

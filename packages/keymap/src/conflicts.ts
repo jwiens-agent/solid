@@ -1,4 +1,4 @@
-import { formatSequence, type Sequence } from './sequence.js';
+import { formatSequence, parseSequence, type Sequence } from './sequence.js';
 
 export interface BindingLike {
   command: string;
@@ -32,7 +32,7 @@ export function findConflicts(bindings: BindingLike[]): Conflict[] {
 }
 
 // Chords Chrome and Firefox keep for themselves: page script cannot cancel them.
-const RESERVED = new Set([
+const RESERVED_RAW = [
   'Ctrl+w',
   'Ctrl+t',
   'Ctrl+n',
@@ -54,7 +54,16 @@ const RESERVED = new Set([
   'Meta+Shift+w',
   'Meta+Shift+t',
   'Meta+Shift+n',
-]);
+  'Ctrl+Shift+r',
+  'Ctrl+r',
+  'F5',
+  'Ctrl+F5',
+];
+
+// Canonical form, so every entry matches what formatSequence produces.
+const RESERVED: ReadonlySet<string> = new Set(
+  RESERVED_RAW.map((s) => formatSequence(parseSequence(s))),
+);
 
 /** True when the browser keeps this shortcut and the page cannot take it. */
 export function browserReserved(seq: Sequence): boolean {
