@@ -20,8 +20,16 @@ export default defineConfig({
   },
   projects: [
     // Headed: headless Firefox has no WebGL in our sandbox. Run via `npm run e2e:firefox`.
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], headless: false } },
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+    {
+      name: 'firefox',
+      outputDir: 'test-results/firefox',
+      use: { ...devices['Desktop Firefox'], headless: false },
+    },
+    { name: 'chromium', outputDir: 'test-results/chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chrome',
+      outputDir: 'test-results/chrome',
+      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+    },
   ],
 });

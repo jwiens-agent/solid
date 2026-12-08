@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "workspaces": [
     "packages/*"
@@ -19,9 +19,9 @@
     "test": "vitest run",
     "test:keymap": "npm test -w @solid/keymap",
     "check:keymap": "node scripts/check-keymap-standalone.mjs",
-    "e2e:firefox": "node scripts/e2e-firefox.mjs",
-    "e2e:chromium": "playwright test --project=chromium",
-    "e2e:chrome": "playwright test --project=chrome"
+    "e2e:firefox": "PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/firefox node scripts/e2e-firefox.mjs",
+    "e2e:chromium": "PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/chromium playwright test --project=chromium",
+    "e2e:chrome": "PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-report/chrome playwright test --project=chrome"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

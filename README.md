@@ -4,7 +4,7 @@ solid is a browser app for sketching rooms in 3D. It uses TypeScript, React, Thr
 
 ## Install
 
-You need Node 22.12 or newer (`.nvmrc` says 24).
+You need Node `^22.22.2 || ^24.15.0 || >=26.0.0` (this is `engines.node`; `.nvmrc` says 24, and CI runs Node 24 only).
 
 ```sh
 npm ci
@@ -29,7 +29,7 @@ npm run check:keymap   # A11: pack @solid/keymap, install it in a fresh folder, 
 npm run format         # prettier --write
 ```
 
-`npm run build -w @solid/keymap && npm test -w @solid/keymap` works on its own, without the app.
+`npm run build -w @solid/keymap && npm test -w @solid/keymap` works on its own, without the app. The package has its own `vitest.config.ts`, and `vitest` and `typescript` are its devDependencies.
 
 ## End-to-end tests (Playwright)
 
@@ -42,7 +42,7 @@ npm run e2e:chromium   # Playwright's bundled Chromium, headless
 npm run e2e:chrome     # real Google Chrome, headless (used in CI)
 ```
 
-Kill any `vite preview` still listening on port 4173 before a run. Playwright reports go to `playwright-report/` (git-ignored).
+Kill any `vite preview` still listening on port 4173 before a run. Each browser writes its own HTML report to `playwright-report/<project>/` and its traces to `test-results/<project>/` (both git-ignored), so running one browser never deletes another's report.
 
 ## CI
 

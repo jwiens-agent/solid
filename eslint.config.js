@@ -23,6 +23,7 @@ const keymapBoundary = {
   },
   create(context) {
     const file = context.filename;
+    const isConfig = file === path.join(keymapRoot, 'vitest.config.ts');
     const isTest = file.startsWith(path.join(keymapRoot, 'test') + path.sep);
     const check = (node, source) => {
       if (typeof source !== 'string') return;
@@ -34,7 +35,8 @@ const keymapBoundary = {
         return;
       }
       const builtin = source.startsWith('node:') || builtinModules.includes(source);
-      if (!builtin && !(isTest && source === 'vitest')) {
+      const testTool = (isTest && source === 'vitest') || (isConfig && source === 'vitest/config');
+      if (!builtin && !testTool) {
         context.report({ node, messageId: 'bare', data: { source } });
       }
     };
@@ -46,6 +48,8 @@ const keymapBoundary = {
       ExportAllDeclaration: fromSource,
       ExportNamedDeclaration: fromSource,
       ImportExpression: (node) => check(node, node.source.value),
+      // `typeof import('../../../src/App')` in a type position.
+      TSImportType: (node) => check(node, node.argument?.literal?.value),
     };
   },
 };

@@ -37,6 +37,22 @@ describe('rule C: keymap independence (A11)', () => {
     ).toEqual([]);
   });
 
+  it('rejects a type-only import() type that leaves the package', async () => {
+    const ids = await messages(
+      "export type App = typeof import('../../../src/App');\n",
+      'packages/keymap/src/index.ts',
+    );
+    expect(ids).toContain('local/keymap-boundary');
+  });
+
+  it('allows an import() type that stays inside the package', async () => {
+    const ids = await messages(
+      "export type Other = typeof import('./other.js');\n",
+      'packages/keymap/src/index.ts',
+    );
+    expect(ids).not.toContain('local/keymap-boundary');
+  });
+
   it('rejects vitest in src', async () => {
     const ids = await messages("import 'vitest';\n", 'packages/keymap/src/index.ts');
     expect(ids).toContain('local/keymap-boundary');

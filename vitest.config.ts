@@ -7,14 +7,7 @@ export default defineConfig({
   resolve: { alias: keymapAlias },
   test: {
     projects: [
-      {
-        extends: true,
-        test: {
-          name: 'keymap',
-          environment: 'node',
-          include: ['packages/keymap/test/**/*.test.ts'],
-        },
-      },
+      'packages/keymap',
       {
         extends: true,
         test: {

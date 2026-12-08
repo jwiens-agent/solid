@@ -66,7 +66,9 @@ describe('ci.yml matches PLAN 3.7 (criterion 1)', () => {
   });
   it('runs Chrome e2e even after Firefox fails, uploads report on failure for 7 days', () => {
     expect(ci).toMatch(/e2e \(Chrome\)\n {8}if: \$\{\{ !cancelled\(\) \}\}/);
-    expect(ci).toMatch(/if: failure\(\)[\s\S]*path: playwright-report\/[\s\S]*retention-days: 7/);
+    expect(ci).toMatch(
+      /if: failure\(\)[\s\S]*path: \|[\s\S]*playwright-report\/[\s\S]*test-results\/[\s\S]*retention-days: 7/,
+    );
   });
 });
 
@@ -74,7 +76,7 @@ describe('scaffold files (PLAN T1 Build)', () => {
   it('root package.json: workspaces, engines, scripts', () => {
     const p = json('package.json');
     expect(p.workspaces).toEqual(['packages/*']);
-    expect(p.engines.node).toBe('>=22.12');
+    expect(p.engines.node).toBe('^22.22.2 || ^24.15.0 || >=26.0.0');
     for (const s of [
       'dev',
       'build',

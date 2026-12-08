@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Must match BACKGROUND_COLOR in src/canvas/Viewport.tsx (0x2b303b).
 const BACKGROUND = [0x2b, 0x30, 0x3b];
 
-test('loads, shows the layout and a cleared WebGL canvas', async ({ page }, testInfo) => {
+test('loads, shows the layout and a cleared WebGL canvas', async ({ page, browser }, testInfo) => {
   const errors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
@@ -31,7 +31,9 @@ test('loads, shows the layout and a cleared WebGL canvas', async ({ page }, test
   });
 
   expect(info, 'a WebGL2 context exists on the viewport canvas').not.toBeNull();
-  console.log(`[${testInfo.project.name}] WebGL renderer: ${info?.renderer}`);
+  console.log(
+    `[${testInfo.project.name}] browser ${browser.version()}, WebGL renderer: ${info?.renderer}`,
+  );
 
   const [r = 0, g = 0, b = 0, a = 0] = info?.pixel ?? [];
   [r, g, b].forEach((channel, i) => {
