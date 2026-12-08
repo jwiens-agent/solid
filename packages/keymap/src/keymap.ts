@@ -1,0 +1,119 @@
+import { formatSequence, parseSequence, sequenceEquals, type Sequence } from './sequence.js';
+
+export interface Binding {
+  command: string;
+  keys: Sequence;
+  /** Default 'global'. */
+  context?: string;
+}
+
+/** Command id -> formatted sequences. `[]` means unbound. */
+export type Overrides = Record<string, string[]>;
+
+const GLOBAL = 'global';
+
+/**
+ * The binding table: default bindings plus user overrides. A command's context comes from its
+ * defaults ('global' if it has none) and `set` never changes it.
+ */
+export class BindingTable {
+  private readonly defaults: Binding[];
+  private readonly contexts = new Map<string, string>();
+  private readonly defaultKeys = new Map<string, string[]>();
+  private readonly order: string[] = [];
+  private readonly current = new Map<string, Sequence[]>();
+
+  /** Invalid sequences in `overrides` (for example from old stored data) are ignored. */
+  constructor(defaults: Binding[], overrides: Overrides = {}) {
+    this.defaults = defaults.map((b) => ({ ...b }));
+    for (const b of this.defaults) {
+      if (!this.contexts.has(b.command)) {
+        this.contexts.set(b.command, b.context ?? GLOBAL);
+        this.order.push(b.command);
+        this.defaultKeys.set(b.command, []);
+      }
+      this.defaultKeys.get(b.command)!.push(formatSequence(b.keys));
+    }
+    for (const [cmd, keys] of this.defaultKeys) {
+      this.current.set(
+        cmd,
+        keys.map((k) => parseSequence(k)),
+      );
+    }
+    for (const [cmd, texts] of Object.entries(overrides)) {
+      const seqs: Sequence[] = [];
+      for (const t of texts) {
+        try {
+          seqs.push(parseSequence(t));
+        } catch {
+          // ignore invalid stored sequence
+        }
+      }
+      this.apply(cmd, seqs);
+    }
+  }
+
+  private apply(commandId: string, seqs: Sequence[]): void {
+    if (!this.contexts.has(commandId)) {
+      this.contexts.set(commandId, GLOBAL);
+      this.order.push(commandId);
+    }
+    const unique: Sequence[] = [];
+    for (const s of seqs) if (!unique.some((u) => sequenceEquals(u, s))) unique.push(s);
+    this.current.set(commandId, unique);
+  }
+
+  all(): Binding[] {
+    const out: Binding[] = [];
+    for (const cmd of this.order) {
+      const context = this.contexts.get(cmd)!;
+      for (const keys of this.current.get(cmd) ?? []) out.push({ command: cmd, keys, context });
+    }
+    return out;
+  }
+
+  forCommand(id: string): Sequence[] {
+    return (this.current.get(id) ?? []).map((s) => s.map((c) => ({ ...c })));
+  }
+
+  /** Commands bound to exactly these keys, in `context` if given, otherwise in any context. */
+  commandsFor(seq: Sequence, context?: string): string[] {
+    const out: string[] = [];
+    for (const b of this.all()) {
+      if (context !== undefined && b.context !== context) continue;
+      if (sequenceEquals(b.keys, seq) && !out.includes(b.command)) out.push(b.command);
+    }
+    return out;
+  }
+
+  /** Replace this command's bindings. `[]` unbinds it. Its context does not change. */
+  set(commandId: string, seqs: Sequence[]): void {
+    this.apply(commandId, seqs);
+  }
+
+  /** Back to the defaults for one command, or for all when no id is given. */
+  reset(commandId?: string): void {
+    if (commandId === undefined) {
+      for (const cmd of [...this.current.keys()]) this.reset(cmd);
+      return;
+    }
+    const d = this.defaultKeys.get(commandId);
+    if (d)
+      this.current.set(
+        commandId,
+        d.map((k) => parseSequence(k)),
+      );
+    else this.current.set(commandId, []);
+  }
+
+  /** Only the commands whose bindings differ from the defaults. */
+  overrides(): Overrides {
+    const out: Overrides = {};
+    for (const [cmd, seqs] of this.current) {
+      const now = seqs.map(formatSequence);
+      const def = this.defaultKeys.get(cmd) ?? [];
+      if (now.length !== def.length || now.some((k, i) => k !== def[i])) out[cmd] = now;
+    }
+    return out;
+  }
+}
