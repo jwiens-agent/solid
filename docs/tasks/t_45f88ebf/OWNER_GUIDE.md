@@ -3,7 +3,7 @@
 ## What changed and why
 - New `createMatcher` in `packages/keymap/src/matcher.ts`: the rules for shortcuts and combos (`s r`, Enter, Esc, Backspace, no timeout) as a pure state machine with no DOM. It also respects *active contexts*: only bindings in an active context count, and when two active contexts bind the same keys the earlier one wins (so a paste preview's arrow keys beat the global ones).
 - `BindingTable` takes an optional third argument `{ contexts: { commandId: context } }` (rev 3, D34). A command with no default shortcut but in a modal context now keeps that context when the user binds it, after a reload and after an import. A default that disagrees with the map, or an empty/non-string context, throws at construction.
-- Nothing else changed in `keymap.ts`; all T3 tests pass unchanged.
+- `apply()`'s order bookkeeping also changed: membership in `order` is tracked with a private set, so mapped commands without defaults get listed, and a reset of a never-bound command leaves it unbound while a later `set` lists it (fix of a review finding). All T3 tests pass unchanged.
 
 ## Run it
 ```

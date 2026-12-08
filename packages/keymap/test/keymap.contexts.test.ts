@@ -175,3 +175,39 @@ describe('BindingTable opts.contexts (D34)', () => {
     expect(make().all()).toHaveLength(3);
   });
 });
+
+describe('reset before the first set (order bookkeeping)', () => {
+  it('(a) no opts: reset of a never-bound command leaves it unbound, a later set lists it', () => {
+    const t = new BindingTable([b('a', 'Ctrl+a')]);
+    t.reset('x');
+    expect(t.all().map((x) => x.command)).toEqual(['a']);
+    t.set('x', [seq('F2')]);
+    expect(t.all().find((x) => x.command === 'x')?.context).toBe('global');
+    expect(t.commandsFor(seq('F2'))).toEqual(['x']);
+    expect(t.overrides()).toEqual({ x: ['F2'] });
+  });
+  it('(b) with the map: the Tab conflict in preview is found', () => {
+    const t = make();
+    t.reset('preview.extra');
+    expect(t.all().some((x) => x.command === 'preview.extra')).toBe(false);
+    t.set('preview.extra', [seq('Tab')]);
+    const c = findConflicts(t.all());
+    expect(c).toHaveLength(1);
+    expect(c[0]!.context).toBe('preview');
+    expect([...c[0]!.commands].sort()).toEqual(['preview.extra', 'preview.side']);
+  });
+  it('(b) with the map: a matcher with [preview, global] runs preview.extra', () => {
+    const t = make();
+    t.reset('preview.extra');
+    t.set('preview.extra', [seq('ArrowLeft')]);
+    const m = createMatcher(() => t.all(), { contexts: () => ['preview', 'global'] });
+    expect(m.feed(seq('ArrowLeft')[0]!)).toMatchObject({ type: 'run', command: 'preview.extra' });
+  });
+  it('(c) reset() of everything, then set of a new id, lists it', () => {
+    const t = make();
+    t.reset();
+    t.set('new.cmd', [seq('F3')]);
+    expect(t.all().find((x) => x.command === 'new.cmd')?.context).toBe('global');
+    expect(t.commandsFor(seq('F3'))).toEqual(['new.cmd']);
+  });
+});

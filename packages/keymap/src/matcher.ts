@@ -78,6 +78,7 @@ function activeBindings(all: Binding[], contexts: string[]): Binding[] {
     const context = b.context ?? GLOBAL;
     const r = rank.get(context);
     if (r === undefined) continue;
+    if (!Array.isArray(b.keys)) continue;
     const keys = copySeq(b.keys);
     if ('error' in classify(keys)) continue;
     const id = formatSequence(keys);

@@ -31,14 +31,15 @@ function copyChord(c: Chord): Chord {
 }
 
 /**
- * The binding table: default bindings plus user overrides. A command's context comes from its
- * defaults ('global' if it has none) and `set` never changes it.
+ * The binding table: default bindings plus user overrides. A command's context comes from
+ * `opts.contexts`, else from its defaults, else it is 'global'. `set` never changes it.
  */
 export class BindingTable {
   private readonly defaults: Binding[];
   private readonly contexts = new Map<string, string>();
   private readonly defaultKeys = new Map<string, string[]>();
   private readonly order: string[] = [];
+  private readonly inOrder = new Set<string>();
   private readonly current = new Map<string, Sequence[]>();
 
   /**
@@ -69,6 +70,7 @@ export class BindingTable {
       if (!this.defaultKeys.has(b.command)) {
         if (!this.contexts.has(b.command)) this.contexts.set(b.command, b.context ?? GLOBAL);
         this.order.push(b.command);
+        this.inOrder.add(b.command);
         this.defaultKeys.set(b.command, []);
       }
       this.defaultKeys.get(b.command)!.push(formatSequence(b.keys));
@@ -94,7 +96,10 @@ export class BindingTable {
 
   private apply(commandId: string, seqs: Sequence[]): void {
     if (!this.contexts.has(commandId)) this.contexts.set(commandId, GLOBAL);
-    if (!this.current.has(commandId)) this.order.push(commandId);
+    if (!this.inOrder.has(commandId)) {
+      this.inOrder.add(commandId);
+      this.order.push(commandId);
+    }
     const unique: Sequence[] = [];
     for (const s of seqs) if (!unique.some((u) => sequenceEquals(u, s))) unique.push(s);
     this.current.set(commandId, unique);

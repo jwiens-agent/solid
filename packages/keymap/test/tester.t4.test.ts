@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BindingTable,
   createMatcher,
@@ -14,6 +14,10 @@ const b = (command: string, keys: string, context?: string): Binding => ({
   ...(context ? { context } : {}),
 });
 const ch = (s: string): Chord => parseSequence(s)[0]!;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const base: Binding[] = [
   b('edit.undo', 'Ctrl+z'),
@@ -91,11 +95,11 @@ describe('tester T4: matcher acceptance criteria, independent', () => {
     expect(m.feed(ch('Ctrl+Escape'))).toEqual({ type: 'end', reason: 'no-match' });
   });
   it('AC9: repeat, bare modifier and an hour of fake time change nothing', () => {
-    let now = 0;
+    vi.useFakeTimers();
     const m = createMatcher(() => base);
     const first = m.feed(ch('s'));
-    now += 3_600_000;
-    expect(now).toBe(3_600_000);
+    vi.advanceTimersByTime(3_600_000);
+    expect(m.pending()).toEqual(first);
     expect(m.feed(ch('r'), { repeat: true })).toEqual(first);
     expect(m.feed(null)).toEqual(first);
     expect(m.pending()).toEqual(first);

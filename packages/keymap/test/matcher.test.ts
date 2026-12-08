@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createMatcher,
   parseSequence,
@@ -13,6 +13,10 @@ const b = (command: string, keys: string, context?: string): Binding => ({
   ...(context ? { context } : {}),
 });
 const ch = (s: string): Chord => parseSequence(s)[0]!;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const base: Binding[] = [
   b('edit.undo', 'Ctrl+z'),
@@ -157,18 +161,12 @@ describe('matcher rule 4 and 9: no timeout, repeats, bare modifiers', () => {
     expect(m.feed(ch('ArrowUp'), { repeat: true })).toMatchObject({ type: 'run' });
   });
   it('has no timeout: one hour on a fake clock changes nothing', () => {
-    let now = 0;
-    const realNow = Date.now;
-    Date.now = () => now;
-    try {
-      const m = createMatcher(() => base);
-      const first = m.feed(ch('g'));
-      now += 60 * 60 * 1000;
-      expect(m.pending()).toEqual(first);
-      expect(m.feed(ch('s'))).toMatchObject({ type: 'run', command: 'sel.gs' });
-    } finally {
-      Date.now = realNow;
-    }
+    vi.useFakeTimers();
+    const m = createMatcher(() => base);
+    const first = m.feed(ch('g'));
+    vi.advanceTimersByTime(3_600_000);
+    expect(m.pending()).toEqual(first);
+    expect(m.feed(ch('s'))).toMatchObject({ type: 'run', command: 'sel.gs' });
   });
 });
 
@@ -338,5 +336,29 @@ describe('copies and robustness', () => {
     const m = createMatcher(() => t);
     expect(m.feed(ch('Ctrl+k'))).toEqual({ type: 'none' });
     expect(m.feed(ch('Ctrl+j'))).toEqual({ type: 'none' });
+  });
+});
+
+describe('matcher input hygiene (classify filter, non-array keys)', () => {
+  it('an invalid combo binding is skipped: g is no-match, nothing runs', () => {
+    const m = createMatcher(() => [
+      { command: 'bad', keys: [ch('g'), ch('Ctrl+s')] },
+      { command: 'bad2', keys: [ch('Shift+s'), ch('r')] },
+      b('ok', 'Ctrl+z'),
+    ]);
+    expect(m.feed(ch('g'))).toEqual({ type: 'end', reason: 'no-match' });
+    expect(m.pending()).toBeNull();
+    expect(m.feed(ch('Ctrl+z'))).toMatchObject({ type: 'run', command: 'ok' });
+  });
+  it('a binding whose keys is not an array is skipped without throwing', () => {
+    const bad = [
+      { command: 'x' },
+      { command: 'y', keys: 'a' },
+      { command: 'z', keys: null },
+    ] as unknown as Binding[];
+    const m = createMatcher(() => [...bad, ...base]);
+    expect(() => m.feed(ch('Ctrl+z'))).not.toThrow();
+    expect(m.feed(ch('Ctrl+z'))).toMatchObject({ type: 'run', command: 'edit.undo' });
+    expect(m.feed(ch('b'))).toMatchObject({ type: 'run', command: 'sel.b' });
   });
 });
