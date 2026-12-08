@@ -52,3 +52,29 @@ None. The context-for-commands-without-defaults question was deliberately not ad
 
 ## Handoff notes
 Handoff was accurate. Only note: canonical-form of RESERVED is checked indirectly (Meta+Shift+* entries now match synthetic event inputs); the RESERVED set is not exported, so it cannot be enumerated directly.
+
+# Round 2 (architect CHANGES) — developer commit d227915
+
+Tests added: `packages/keymap/test/tester.round2.test.ts` (independent of the developer's `round2.test.ts`). No application code changed.
+
+## Cases (all PASS)
+| Item | Cases |
+|------|-------|
+| 1 copyChord | prototype-getter class: after `set`, `overrides()` is `["Ctrl+x"]` and `new BindingTable(defaults, overrides()).forCommand` gives `Ctrl+x`; two-chord getter sequence (`k c`) is stored and returned as plain objects (own keys key/ctrl/alt/shift/meta, `Object.prototype`) from `forCommand` and `all()`; extra fields on a chord are not stored; invalid getter-class sequence throws a message naming `Ctrl+a b` and leaves the table unchanged |
+| 2 reserved | every `RESERVED` entry equals `formatSequence(parseSequence(entry))`; every `RESERVED_RAW` entry is `browserReserved` and its canonical form is in `RESERVED`; `src/index.ts` exports neither name (`'RESERVED' in api` is false) while `browserReserved` is still exported |
+| 3 own aliases | `constructor+a`, `__proto__+a`, `toString+a`, `hasOwnProperty+a`, `valueOf+a` throw "Unknown modifier" from `parseChord` and `parseSequence`; real aliases (CONTROL, Option, cmd, super, win) still parse; the constructor ignores such stored overrides and keeps valid ones (and other commands) |
+| 4 error text | `set` of `[...parseSequence('Ctrl+a'), ...parseSequence('b')]` throws a message containing `Ctrl+a b`, the command id and a reason; table unchanged |
+| Optional | `all()` JSDoc present (read in the diff); round 1 files carry "synthetic event inputs" at the two report lines |
+
+## Commands and results
+- `npm test -w @solid/keymap`: 10 files, 159 tests passed.
+- `npm test` (all workspaces): 14 files, 199 tests passed.
+- `npm run lint`: clean. `npm run typecheck`: clean. `npm run build -w @solid/keymap`: clean. `npm run check:keymap`: OK (no dependencies).
+- `grep -n RESERVED packages/keymap/src/index.ts`: no output. The BindingTable constructor is untouched in the diff 9aaf515..d227915.
+- Diff 9aaf515..d227915 touches only `packages/keymap/` and `docs/tasks/`.
+
+## Uncovered criteria
+None.
+
+## Handoff notes
+Handoff was accurate. Two of my first drafts of tests failed because of my own mistakes (a multi-key sequence cannot contain a modifier), not the code; they were fixed in the tests.
