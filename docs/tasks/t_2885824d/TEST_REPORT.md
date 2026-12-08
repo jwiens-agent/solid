@@ -41,3 +41,40 @@ Tester file: `src/core/t2.round1.tester.test.tsx` (8 independent tests, all pass
 
 Commands: `npm run typecheck`, `npm run lint`, `npm test` (11 files pass, all tests pass), `npm run build`, `npm run e2e:chromium` (3 pass), `npm run e2e:firefox` (3 pass).
 Uncovered criteria: none. Handoff note: TEST_HANDOFF case 13 was clear; the "Expected" line lists only older test files, which is harmless.
+
+# Round 2 (architect required changes 1-6), head e7f5bda
+
+Tester file: `src/core/t2.round2.tester.test.tsx` (17 tests, all pass). Existing tester files renamed by the developer to `t2.tester.test.ts` and `t2.round1.tester.test.tsx` (checked by case 6).
+
+| Change | Case | Result |
+|---|---|---|
+| 1 useAppState | (a) selector closing over local state: `select`, then `null` after switching key to `dialog`, back; no `console.error` | pass |
+| 1 | (b) `s => s.tool`: 0 extra renders for `setSelection([])` and `setPrefs({})`, exactly 1 for `setTool('drawBox')` | pass |
+| 1 | (c) `{tool}` + `shallowEqual`: no re-render on `setSelection([])`, updates after `setTool`, no `console.error` | pass |
+| 1 | (d) object selector without `isEqual`: renders, no loop, no `console.error` | pass |
+| 1 | `shallowEqual` unit cases (objects, arrays, key sets, NaN, null, nested) | pass |
+| 2 | `push`, `takeUndo`, `takeRedo` not exported from history; `record` still is | pass |
+| 3 | `Float32Array` result throws TypeError; state identical, `undoDepth` 0, history listener not called; a later valid transact is step 1 | pass |
+| 3 | JSDoc: state.ts mentions typed arrays and Map; command.ts (CommandContext) says "frozen in place" | pass |
+| 4 | `import('../core/{store,history,context,context.ts,store.js}')` in `src/ui` and `src/canvas` gives `no-restricted-syntax` | pass |
+| 4 | `import('../core/registry')` passes; static `getState` import from ui passes with no messages; `src/features/x/commands.ts` may `import()` context | pass |
+| 5 | Owner guide check 6 mentions `northAngle = 5` and `Object.isFrozen` (read: console does not throw, value stays 0) | pass |
+| 6 | `src/core` has `t2.tester.test.ts` and `t2.round1.tester.test.tsx`, no `tester.*` files | pass |
+
+## Commands and results (sandbox, Linux, `npm ci` already done)
+- `npm run typecheck`: clean.
+- `npm run lint` (eslint + prettier): clean.
+- `npm test`: 21 files, 295 tests passed, 0 failed, 0 skipped (includes my 17 new ones; main-plus-new, no count pinned in the handoff).
+- `npm run build`: ok.
+- `npm run e2e:chromium`: 3 passed, 0 skipped. Browser: Chromium 159.0.8154.6 (Playwright 1.65.2).
+- `npm run e2e:firefox` (xvfb headed): 3 passed, 0 skipped. Browser: Firefox 159.0.
+- `grep -nE "takeUndo|takeRedo|export function push" src/core/history.ts`: no output.
+- `git diff e983a92 --stat -- README.md`: empty.
+- CI browsers (Firefox, Chrome) and CI run link: see the CI section below.
+
+## Uncovered criteria
+None. All six required changes are covered. Rule B for static imports, deep freeze, read-only predicates, shared args and commit-before-notify remain covered by the round-1 tester file and the developer's hardening tests (all passing).
+
+## Handoff notes
+- Handoff was clear and accurate. The case 13e command `ls src/core/*.tester.test.*` matches.
+- TEST_HANDOFF says the `CommandContext` freeze JSDoc is on the write methods; it is on the interface doc in `src/core/command.ts` (not context.ts). Fine.
