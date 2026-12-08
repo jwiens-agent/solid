@@ -49,10 +49,12 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 6. **Shortcut manager** (one central screen):
    - lists every command with its bindings, and can search by command name or by keys;
    - adds, edits and removes bindings by capturing the key press or sequence;
-   - shows conflicts, such as two commands with the same shortcut, before saving;
+   - shows conflicts, such as two commands with the same shortcut in the same context, before saving;
+   - shows clearly where one shortcut is assigned to several commands in different contexts (R3.9): searching by keys lists every command on those keys with its context, and each binding shows its context;
    - resets one binding or all of them to the defaults.
 7. Bindings are saved in the browser and survive a reload. They can be exported to and imported from a JSON file.
 8. Default bindings follow common conventions: Ctrl+Z undo, Ctrl+Y and Ctrl+Shift+Z redo, Ctrl+C copy, Ctrl+X cut, Ctrl+V paste, Delete delete, arrow keys nudge, Shift+arrow nudge ×10, the combo `s` `r` to select the room of the selected surface, and Esc to clear the selection.
+9. **Context-dependent shortcuts** (owner decision, 2026-12-08, Spec amendment 3). Every command belongs to a keyboard **context** (for example *global*, or *paste preview* while a paste is being placed). One shortcut may be assigned to several commands in different contexts, and what it does depends on the context that is active: for example, the arrow keys nudge a surface normally and choose the side during paste adjacent. The same shortcut on two commands in the **same** context is a conflict. A command's context is part of the command's definition, so it is known even when the command has no default shortcut.
 
 ### R4. Canvas and navigation
 1. A 3D drawing canvas with a ground grid that snaps. The grid size can be edited, and snapping can be turned off.
@@ -115,7 +117,7 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 - **A6.1.** Paste in place lands exactly on the originals. Paste at cursor shows a ghost that follows the cursor until a click. Paste adjacent places the copy on the side chosen with the arrow keys (or a cycle key). Esc cancels both previews (R5.10).
 - **A7.** In the shortcut manager, rebind undo, copy and `s r` to new shortcuts of both types (modifier and combo). The new bindings work, the old ones no longer do, and the new ones survive a reload and an export/import round trip.
 - **A8.** Combo behaviour matches R3.3: it runs at once when the match is unique, Enter runs a complete match that also starts longer shortcuts, and Esc and Backspace work. The pending-combo panel shows the candidates.
-- **A9.** The manager shows a conflict when two commands get the same shortcut.
+- **A9.** The manager shows a conflict when two commands get the same shortcut in the same context. Binding one shortcut to two commands in different contexts is allowed, and the manager shows both commands with their contexts; each runs only in its own context (R3.9).
 - **A10.** Middle-mouse pan, Shift+middle-mouse orbit and wheel zoom work, and they can be rebound in user preferences to other modifier + button drags (R4.4). Plain left and right clicks are refused there. Orbit centers on the selection. Clicking the orbit cube turns the view.
 - **A11.** `packages/keymap` builds and tests on its own, with no imports from the rest of solid.
 - **A12.** Every GUI action and every shortcut goes through the command API, which the reviewer checks. The unit tests cover the command API, undo/redo, surface typing, combo matching and conflict detection. The tester does real-browser checks in Firefox and Chrome.
