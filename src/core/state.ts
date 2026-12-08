@@ -27,6 +27,11 @@ export interface ProjectState {
   settings: ProjectSettings;
 }
 
+/**
+ * The whole application state. It must be plain JSON-like data: no typed arrays, Map/Set or
+ * class instances (this includes Model and PasteSession.state). The store deep-freezes every
+ * state it publishes, and freezing a typed array with elements throws.
+ */
 export interface AppState {
   project: ProjectState;
   selection: SelectionItem[];

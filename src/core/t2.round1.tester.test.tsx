@@ -32,9 +32,11 @@ describe('1 useAppState', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const seen: unknown[] = [];
     let renders = 0;
+    // A stable selector identity: an inline selector gets a fresh value per render (round 2 contract).
+    const selector = (s: ReturnType<typeof getState>) => ({ tool: s.tool });
     function C() {
       renders++;
-      const v = useAppState((s) => ({ tool: s.tool }));
+      const v = useAppState(selector);
       seen.push(v);
       return <span data-testid="t">{v.tool}</span>;
     }

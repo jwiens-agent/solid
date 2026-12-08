@@ -114,4 +114,26 @@ describe('rule B: the command context is internal to src/core', () => {
     );
     expect(ids).not.toContain('no-restricted-imports');
   });
+
+  it('rejects a dynamic import() of store, history and context in ui files', async () => {
+    for (const mod of ['context', 'store', 'history', 'context.ts']) {
+      const ids = await messages(
+        `export async function f() {\n  return await import('../core/${mod}');\n}\n`,
+        'src/ui/X.tsx',
+      );
+      expect(ids, mod).toContain('no-restricted-syntax');
+    }
+  });
+
+  it('allows other dynamic imports, and dynamic imports in commands.ts files', async () => {
+    expect(
+      await messages("export const f = () => import('../core/registry');\n", 'src/ui/X.tsx'),
+    ).not.toContain('no-restricted-syntax');
+    expect(
+      await messages(
+        "export const f = () => import('../../core/context');\n",
+        'src/features/x/commands.ts',
+      ),
+    ).not.toContain('no-restricted-syntax');
+  });
 });

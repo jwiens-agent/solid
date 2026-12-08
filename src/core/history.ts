@@ -46,25 +46,6 @@ export function stepRedo(): HistoryStep | undefined {
   return step;
 }
 
-/** Records a step and notifies. */
-export function push(step: HistoryStep): void {
-  record(step);
-  emit();
-}
-
-/** Pops the latest step for undoing and notifies; the caller applies it. */
-export function takeUndo(): HistoryStep | undefined {
-  const step = stepUndo();
-  if (step) emit();
-  return step;
-}
-
-export function takeRedo(): HistoryStep | undefined {
-  const step = stepRedo();
-  if (step) emit();
-  return step;
-}
-
 export function canUndo(): boolean {
   return undoStack.length > 0;
 }

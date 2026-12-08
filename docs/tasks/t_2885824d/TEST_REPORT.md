@@ -1,6 +1,6 @@
 # T2 Command API: test report
 
-Base reviewed: developer commit ca86351 (PR #11). Tester file: `src/core/tester.t2.test.ts`.
+Base reviewed: developer commit ca86351 (PR #11). Tester file: `src/core/t2.tester.test.ts`.
 
 ## Cases (all PASS)
 | Case | AC | Result |
@@ -25,7 +25,7 @@ Handoff was clear and accurate. Firefox e2e (not run by the developer) passes.
 
 # Round 1 (architect required changes), head 240cb43
 
-Tester file: `src/core/tester.t2.round1.test.tsx` (8 independent tests, all pass).
+Tester file: `src/core/t2.round1.tester.test.tsx` (8 independent tests, all pass).
 
 | Change | Case | Result |
 |---|---|---|

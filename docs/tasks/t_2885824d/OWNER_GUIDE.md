@@ -8,7 +8,8 @@ Every action in solid goes through one door: a registered command. This task bui
 Overview of the API (kept here, not in the README; T19 writes the docs): commands live in `src/features/<area>/commands.ts` and are loaded by `src/core/registerAll.ts`. UI, canvas and keyboard code read state with `useAppState`, `getState` and `subscribe`, and act only through `registry.run(id, args?, source)`.
 
 Round 1 fixes after the architect's review:
-- `useAppState` now subscribes to the stable state object and caches the selector result per state, so a selector that returns an object no longer loops. The selector must depend on the state only.
+- `useAppState(selector, isEqual = Object.is)` (round 2): every render returns the current selector applied to the current state, so a selector may close over props and local state. A component re-renders only when its selection changes; for selectors that return an object or array, pass the exported `shallowEqual`. An allocating selector does not loop. No new dependency.
+- Round 2 also: `transact` freezes the new state before it records the history step (a state that cannot be frozen, such as one holding a `Float32Array`, throws and leaves nothing behind). State must be plain data, and values passed to the write methods are frozen in place. The dead `push`, `takeUndo` and `takeRedo` are deleted from `history.ts`. Rule B now also rejects `import()` of `core/store`, `core/history` and `core/context` (a narrow change to T1's `eslint.config.js` and `src/lint-rules.test.ts`, authorized by the architect). Tester files are renamed to `t2.tester.test.ts` and `t2.round1.tester.test.tsx`.
 - Every published state is deep-frozen. An in-place write inside `transact` throws and changes nothing (state, history, notifications). Undo and redo still restore the identical model object.
 - Rule B is tighter: UI code may import only `installUiPort` from `core/context`. Predicates (`isEnabled`) get a read-only context whose write methods throw an error naming the command.
 - `isEnabled` and `run` prepare arguments the same way. Bad arguments give `isEnabled` false and `run` a `bad-args` result.
@@ -27,7 +28,7 @@ Open the printed URL, then open the browser console.
 3. Run `__solid.run('nope.nothing')`. Expected: `{ ran: false, reason: 'unknown' }`.
 4. Run `__solid.log()`. Expected: your two runs, with source `test`.
 5. Run `__solid.state().project.model`. Expected: no rooms, `northAngle: 0`, a site with all fields `null`.
-6. Run `__solid.state().project.model.northAngle = 5`. Expected: a TypeError (the state is frozen).
+6. In the console run `__solid.state().project.model.northAngle = 5`. Expected: the console does not throw (DevTools runs in sloppy mode, where a write to a frozen object fails silently). Then run `__solid.state().project.model.northAngle`: still `0`. Run `Object.isFrozen(__solid.state().project.model)`: `true`.
 7. `npm test`, `npm run lint`, `npm run typecheck`: all pass.
 8. Rule check: put these two lines at the top of `src/ui/Toolbar.tsx` and run `npm run lint`. Remove them again afterwards.
    ```

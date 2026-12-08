@@ -1,12 +1,12 @@
-import { act, render, screen } from '@testing-library/react';
-import { createElement } from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { createElement, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from './command';
 import { createContext, redo, undo } from './context';
 import * as history from './history';
 import { createRegistry } from './registry';
 import { createInitialState } from './state';
-import { getState, initStore, replaceState, subscribe, useAppState } from './store';
+import { getState, initStore, replaceState, shallowEqual, subscribe, useAppState } from './store';
 
 const base: Pick<Command, 'name' | 'description' | 'category' | 'isEnabled' | 'run'> = {
   name: 't',
@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -39,10 +40,11 @@ describe('useAppState with an allocating selector', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
-  it('returns the same derived object until the state changes', () => {
+  it('returns the same derived object until the state changes (stable selector)', () => {
     const seen: object[] = [];
+    const selector = (s: ReturnType<typeof getState>) => ({ tool: s.tool });
     function Probe() {
-      seen.push(useAppState((s) => ({ tool: s.tool })));
+      seen.push(useAppState(selector));
       return null;
     }
     const { rerender } = render(createElement(Probe));
@@ -50,6 +52,84 @@ describe('useAppState with an allocating selector', () => {
     expect(seen[1]).toBe(seen[0]);
     act(() => createContext().setTool('drawBox'));
     expect(seen[seen.length - 1]).not.toBe(seen[0]);
+  });
+
+  it('(a) a selector that closes over local state is never stale', () => {
+    let setKey: (k: 'tool' | 'dialog') => void = () => {};
+    function Probe() {
+      const [key, set] = useState<'tool' | 'dialog'>('tool');
+      setKey = set;
+      const v = useAppState((s) => String(s[key]));
+      return createElement('span', { 'data-testid': 'v' }, `${key}=${v}`);
+    }
+    render(createElement(Probe));
+    expect(screen.getByTestId('v').textContent).toBe('tool=select');
+    act(() => setKey('dialog'));
+    expect(screen.getByTestId('v').textContent).toBe('dialog=null');
+  });
+
+  it('(b) a primitive selector skips unrelated state changes', () => {
+    let renders = 0;
+    function Probe() {
+      renders += 1;
+      const tool = useAppState((s) => s.tool);
+      return createElement('span', { 'data-testid': 'tool' }, tool);
+    }
+    render(createElement(Probe));
+    const base = renders;
+    act(() => createContext().setSelection([]));
+    act(() => createContext().setPrefs({}));
+    expect(renders).toBe(base);
+    act(() => createContext().setTool('drawBox'));
+    expect(renders).toBe(base + 1);
+    expect(screen.getByTestId('tool').textContent).toBe('drawBox');
+  });
+
+  it('(c) shallowEqual skips renders for an object selector, and logs no console.error', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let renders = 0;
+    function Probe() {
+      renders += 1;
+      const v = useAppState((s) => ({ tool: s.tool }), shallowEqual);
+      return createElement('span', { 'data-testid': 'tool' }, v.tool);
+    }
+    render(createElement(Probe));
+    const base = renders;
+    act(() => createContext().setSelection([]));
+    expect(renders).toBe(base);
+    act(() => createContext().setTool('drawBox'));
+    expect(renders).toBe(base + 1);
+    expect(screen.getByTestId('tool').textContent).toBe('drawBox');
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('shallowEqual compares one level of keys and array items', () => {
+    expect(shallowEqual({ a: 1 }, { a: 1 })).toBe(true);
+    expect(shallowEqual({ a: 1 }, { a: 2 })).toBe(false);
+    expect(shallowEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(shallowEqual({ a: {} }, { a: {} })).toBe(false);
+    expect(shallowEqual([1, 2], [1, 2])).toBe(true);
+    expect(shallowEqual([1], { 0: 1 })).toBe(false);
+    expect(shallowEqual(null, {})).toBe(false);
+  });
+});
+
+describe('transact freezes before it records', () => {
+  it('a result that cannot be frozen throws and leaves everything unchanged', () => {
+    const ctx = createContext();
+    const store = vi.fn();
+    const hist = vi.fn();
+    subscribe(store);
+    history.onHistoryChange(hist);
+    const before = getState();
+    expect(() =>
+      ctx.transact('typed', (m) => ({ ...m, extra: new Float32Array(3) }) as typeof m),
+    ).toThrow(TypeError);
+    expect(getState()).toBe(before);
+    expect(getState().project.model.northAngle).toBe(0);
+    expect(history.undoDepth()).toBe(0);
+    expect(store).not.toHaveBeenCalled();
+    expect(hist).not.toHaveBeenCalled();
   });
 });
 

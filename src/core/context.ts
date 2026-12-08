@@ -60,13 +60,13 @@ export function createContext(): CommandContext {
       const after = update(before);
       if (sameData(before, after)) return; // nothing changed: no step
       const selectionAfter = opts?.selectionAfter ?? s.selection;
-      // Commit the history stacks and the state before any listener runs.
-      history.record({ label, before, after, selectionBefore: s.selection, selectionAfter });
+      // Freeze and publish first: the freeze can throw, and then no history step may exist.
       commitState({
         ...s,
         project: { ...s.project, model: after },
         selection: selectionAfter,
       });
+      history.record({ label, before, after, selectionBefore: s.selection, selectionAfter });
       notifyAll();
     },
     setSelection(items: SelectionItem[]) {

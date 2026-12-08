@@ -53,9 +53,18 @@ export interface UiPort {
   camera: CameraPort;
 }
 
+/**
+ * What a command's run receives. Values passed to the write methods (models, selection arrays,
+ * patches, clipboard payloads) are frozen in place: the store does not copy them, so the
+ * caller's own object or array becomes read-only. State must be plain data (no typed arrays,
+ * Map/Set or class instances); a write that cannot be frozen throws and changes nothing.
+ */
 export interface CommandContext {
   readonly state: AppState;
-  /** One undo step. A change that leaves the model identical adds none. */
+  /**
+   * One undo step. A change that leaves the model identical adds none. The new state is frozen
+   * before the step is recorded and before any listener runs.
+   */
   transact(
     label: string,
     update: (m: Model) => Model,
