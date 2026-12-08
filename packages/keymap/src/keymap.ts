@@ -17,6 +17,12 @@ export interface Binding {
 /** Command id -> formatted sequences. `[]` means unbound. */
 export type Overrides = Record<string, string[]>;
 
+/** Options for BindingTable (rev 3, D34). */
+export interface BindingTableOptions {
+  /** Command id -> keyboard context. Read once, with Object.entries; the table keeps its own copy. */
+  contexts?: Readonly<Record<string, string>>;
+}
+
 const GLOBAL = 'global';
 
 /** Copy a chord by reading its five fields, so typed objects with getters become plain data. */
@@ -25,23 +31,46 @@ function copyChord(c: Chord): Chord {
 }
 
 /**
- * The binding table: default bindings plus user overrides. A command's context comes from its
- * defaults ('global' if it has none) and `set` never changes it.
+ * The binding table: default bindings plus user overrides. A command's context comes from
+ * `opts.contexts`, else from its defaults, else it is 'global'. `set` never changes it.
  */
 export class BindingTable {
   private readonly defaults: Binding[];
   private readonly contexts = new Map<string, string>();
   private readonly defaultKeys = new Map<string, string[]>();
   private readonly order: string[] = [];
+  private readonly inOrder = new Set<string>();
   private readonly current = new Map<string, Sequence[]>();
 
-  /** Invalid sequences in `overrides` (for example from old stored data) are ignored. */
-  constructor(defaults: Binding[], overrides: Overrides = {}) {
+  /**
+   * Invalid sequences in `overrides` (for example from old stored data) are ignored.
+   * Throws, before anything is built, when a context in `opts.contexts` is not a non-empty string or
+   * when a default binding's context differs from the map's entry for its command.
+   */
+  constructor(defaults: Binding[], overrides: Overrides = {}, opts: BindingTableOptions = {}) {
     this.defaults = defaults.map((b) => ({ ...b }));
+    const mapped = new Map<string, string>();
+    if (opts.contexts !== undefined && opts.contexts !== null) {
+      for (const [cmd, ctx] of Object.entries(opts.contexts)) {
+        if (typeof ctx !== 'string' || ctx === '')
+          throw new Error(`Invalid context for command "${cmd}": expected a non-empty string`);
+        mapped.set(cmd, ctx);
+      }
+      for (const b of this.defaults) {
+        const want = mapped.get(b.command);
+        const have = b.context ?? GLOBAL;
+        if (want !== undefined && want !== have)
+          throw new Error(
+            `Command "${b.command}" has a default binding in context "${have}" but its context is "${want}"`,
+          );
+      }
+    }
+    for (const [cmd, ctx] of mapped) this.contexts.set(cmd, ctx);
     for (const b of this.defaults) {
-      if (!this.contexts.has(b.command)) {
-        this.contexts.set(b.command, b.context ?? GLOBAL);
+      if (!this.defaultKeys.has(b.command)) {
+        if (!this.contexts.has(b.command)) this.contexts.set(b.command, b.context ?? GLOBAL);
         this.order.push(b.command);
+        this.inOrder.add(b.command);
         this.defaultKeys.set(b.command, []);
       }
       this.defaultKeys.get(b.command)!.push(formatSequence(b.keys));
@@ -66,8 +95,9 @@ export class BindingTable {
   }
 
   private apply(commandId: string, seqs: Sequence[]): void {
-    if (!this.contexts.has(commandId)) {
-      this.contexts.set(commandId, GLOBAL);
+    if (!this.contexts.has(commandId)) this.contexts.set(commandId, GLOBAL);
+    if (!this.inOrder.has(commandId)) {
+      this.inOrder.add(commandId);
       this.order.push(commandId);
     }
     const unique: Sequence[] = [];
