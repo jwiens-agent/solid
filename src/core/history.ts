@@ -21,30 +21,47 @@ function emit(): void {
   for (const l of [...listeners]) l();
 }
 
-/** Records a step. Clears redo and drops the oldest step beyond the cap. */
-export function push(step: HistoryStep): void {
-  undoStack.push(step);
-  if (undoStack.length > HISTORY_CAP) undoStack.shift();
-  redoStack = [];
+/** Runs the history listeners. Callers commit the stacks and the store state first. */
+export function notify(): void {
   emit();
 }
 
-/** Pops the latest step for undoing; the caller applies it. */
-export function takeUndo(): HistoryStep | undefined {
+/** Records a step without notifying. Clears redo and drops the oldest step beyond the cap. */
+export function record(step: HistoryStep): void {
+  undoStack.push(step);
+  if (undoStack.length > HISTORY_CAP) undoStack.shift();
+  redoStack = [];
+}
+
+/** Moves the latest step to the redo stack without notifying; the caller applies it. */
+export function stepUndo(): HistoryStep | undefined {
   const step = undoStack.pop();
-  if (step) {
-    redoStack.push(step);
-    emit();
-  }
+  if (step) redoStack.push(step);
+  return step;
+}
+
+export function stepRedo(): HistoryStep | undefined {
+  const step = redoStack.pop();
+  if (step) undoStack.push(step);
+  return step;
+}
+
+/** Records a step and notifies. */
+export function push(step: HistoryStep): void {
+  record(step);
+  emit();
+}
+
+/** Pops the latest step for undoing and notifies; the caller applies it. */
+export function takeUndo(): HistoryStep | undefined {
+  const step = stepUndo();
+  if (step) emit();
   return step;
 }
 
 export function takeRedo(): HistoryStep | undefined {
-  const step = redoStack.pop();
-  if (step) {
-    undoStack.push(step);
-    emit();
-  }
+  const step = stepRedo();
+  if (step) emit();
   return step;
 }
 

@@ -53,7 +53,3 @@ Kill any `vite preview` still listening on port 4173 before a run. Each browser 
 - `src/` is the app. `src/App.tsx` lays out the regions, and each region is its own component under `src/ui/` or `src/canvas/`.
 - `packages/keymap/` is the standalone shortcut package. Nothing in it may import from the rest of solid (ESLint enforces this).
 - `e2e/` has the Playwright specs. `scripts/` has the keymap standalone check and the Firefox wrapper.
-
-## Command API (src/core)
-
-Every user action is a command registered with `registry` (`src/core/registry.ts`). Commands live in `src/features/<area>/commands.ts` and are loaded by `src/core/registerAll.ts`. UI, canvas and keyboard code read state with `useAppState`, `getState` and `subscribe`, and act only through `registry.run(id, args?, source)`. Undo history, the store's write functions and the `CommandContext` are internal to `src/core` (lint rule B). In the browser, `window.__solid` exposes `run`, `state`, `commands` and `log` for tests.

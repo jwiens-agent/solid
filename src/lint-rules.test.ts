@@ -89,3 +89,29 @@ describe('rule B: only commands change state', () => {
     expect(ids).not.toContain('no-restricted-imports');
   });
 });
+
+describe('rule B: the command context is internal to src/core', () => {
+  it('rejects createContext and undo imported from core/context in ui files', async () => {
+    const ids = await messages(
+      "import { createContext, undo } from '../core/context';\ncreateContext;\nundo;\n",
+      'src/ui/X.tsx',
+    );
+    expect(ids).toContain('no-restricted-imports');
+  });
+
+  it('allows installUiPort from core/context', async () => {
+    const ids = await messages(
+      "import { installUiPort } from '../core/context';\ninstallUiPort;\n",
+      'src/ui/X.tsx',
+    );
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+
+  it('allows commands.ts files to import createContext and undo', async () => {
+    const ids = await messages(
+      "import { createContext, undo } from '../../core/context';\ncreateContext;\nundo;\n",
+      'src/features/x/commands.ts',
+    );
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+});

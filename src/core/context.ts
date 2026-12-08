@@ -4,7 +4,7 @@ import type { Model } from '../model/types';
 import type { CommandContext, UiPort } from './command';
 import * as history from './history';
 import type { Mode, ProjectSettings, SelectionItem, ToolId, UserPrefs } from './state';
-import { getState, replaceState } from './store';
+import { commitState, emitStore, getState, replaceState } from './store';
 
 const noop = () => {};
 
@@ -60,12 +60,14 @@ export function createContext(): CommandContext {
       const after = update(before);
       if (sameData(before, after)) return; // nothing changed: no step
       const selectionAfter = opts?.selectionAfter ?? s.selection;
-      history.push({ label, before, after, selectionBefore: s.selection, selectionAfter });
-      replaceState({
+      // Commit the history stacks and the state before any listener runs.
+      history.record({ label, before, after, selectionBefore: s.selection, selectionAfter });
+      commitState({
         ...s,
         project: { ...s.project, model: after },
         selection: selectionAfter,
       });
+      notifyAll();
     },
     setSelection(items: SelectionItem[]) {
       replaceState({ ...getState(), selection: items });
@@ -100,27 +102,38 @@ export function createContext(): CommandContext {
   };
 }
 
+/** Store listeners, then history listeners, once everything is committed. */
+function notifyAll(): void {
+  try {
+    emitStore();
+  } finally {
+    history.notify();
+  }
+}
+
 /** Internal to src/core: undo and redo restore the model and the selection. */
 export function undo(): boolean {
-  const step = history.takeUndo();
+  const step = history.stepUndo();
   if (!step) return false;
   const s = getState();
-  replaceState({
+  commitState({
     ...s,
     project: { ...s.project, model: step.before },
     selection: step.selectionBefore,
   });
+  notifyAll();
   return true;
 }
 
 export function redo(): boolean {
-  const step = history.takeRedo();
+  const step = history.stepRedo();
   if (!step) return false;
   const s = getState();
-  replaceState({
+  commitState({
     ...s,
     project: { ...s.project, model: step.after },
     selection: step.selectionAfter,
   });
+  notifyAll();
   return true;
 }

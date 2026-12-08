@@ -65,6 +65,12 @@ const readOnlyStore = [
     message: 'Only commands change state (rule B): import only useAppState, getState or subscribe.',
   },
   {
+    group: ['**/core/context', '**/core/context.*'],
+    allowImportNames: ['installUiPort'],
+    message:
+      'Only commands change state (rule B): the command context and undo/redo are internal to src/core (only installUiPort may be imported).',
+  },
+  {
     group: ['**/core/history', '**/core/history.*'],
     message: 'Only commands change state (rule B): history is internal to src/core.',
   },

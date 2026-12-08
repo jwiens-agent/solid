@@ -34,6 +34,13 @@ Expected: every command exits 0 and no test fails. The new tests are in `src/cor
 | 10 | Settings, prefs, clipboard | `history.test.ts` | `setProjectSettings({units:'SI'})` changes settings and prefs, no undo step; `setPrefs` only prefs; `setClipboard` no step | 7 |
 | 11 | Rev 2 model | `history.test.ts` "initial state and model" | initial model `{rooms:[],northAngle:0,site:{all null}}`; a `northAngle` transact is one step, undo gives 0 | 8 |
 | 12 | `keyContext` metadata (SPEC R3.9) | `registry.test.ts` | `keyContext` registered and listed, default `global` | R3.9 |
+| 13 | `useAppState` object selector | `src/core/hardening.test.ts` "useAppState with an allocating selector" | renders with `{tool}` selector, no `console.error`, re-renders after `setTool('drawBox')`; same object across re-renders until state changes | review 1 |
+| 14 | Deep freeze | same file "published state is deeply frozen" | in-place `northAngle` write in `transact` throws `TypeError`, state/undo depth/listeners unchanged; writes to `getState().project.model.site.name` and `selection` throw; undo then redo give the identical frozen model | review 2 |
+| 15 | Rule B: context import | `src/lint-rules.test.ts` "the command context is internal" | `createContext`/`undo` from `core/context` in `src/ui` fail; `installUiPort` passes; `src/features/x/commands.ts` may import both. Manual: see OWNER_GUIDE check 8; both imports give `no-restricted-imports` | review 3a, AC4 |
+| 16 | Read-only predicates | `hardening.test.ts` "predicates are read-only" | a predicate calling `setTool` throws an Error containing the command id from `isEnabled` and from `run`; tool unchanged; all seven write methods throw; `state` and `ui` readable | review 3b |
+| 17 | Shared arg preparation | `hardening.test.ts` "shared argument preparation" | parser `"42"` gives `{n:42}` in both; `"abc"`: `isEnabled` false, `run` `bad-args` with message; omitted args skip parsing | review 4 |
+| 18 | Commit before notify | `hardening.test.ts` "commit before notify" | history listeners see `[northAngle, canUndo, canRedo]` = `[42,T,F]`, `[0,F,T]`, `[42,T,F]` for transact, undo, redo; store listeners see the same; a throwing history listener during undo leaves model 0, `canUndo` false, `canRedo` true | review 5 |
+| 19 | README untouched | `git diff e983a92 -- README.md` | empty | review 6 |
 
 ## Edge cases
 - Browser check: `npm run dev`, open the page, in the console run `__solid.run('edit.undo')`: result `{ran:false, reason:'disabled'}`; `__solid.log()` shows the entry with source `test`.
