@@ -19,5 +19,12 @@ export {
   type Kind,
   type Sequence,
 } from './sequence.js';
-export { BindingTable, type Binding, type Overrides } from './keymap.js';
+export { BindingTable, type Binding, type BindingTableOptions, type Overrides } from './keymap.js';
+export {
+  createMatcher,
+  type MatchResult,
+  type Matcher,
+  type MatcherOptions,
+  type Pending,
+} from './matcher.js';
 export { browserReserved, findConflicts, type Conflict } from './conflicts.js';
