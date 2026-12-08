@@ -46,4 +46,5 @@ Uncovered: none, with the caveat on criterion 5.
 
 ## CI
 
-Recorded on the PR (see the verdict on the card).
+Round 1 CI at 2ae4d31 failed in Chrome e2e (favicon 404). Fixed by the inline favicon in index.html.
+Round 3 (head 438d10a): local typecheck, lint, 26 unit tests and build are clean. The CI result for this head is on the PR checks and in the card verdict.
