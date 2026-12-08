@@ -1,0 +1,68 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  color: #d8dee9;
+  background: #1b1e24;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  grid-template-rows: 40px 1fr 28px;
+  grid-template-areas:
+    'toolbar toolbar'
+    'viewport inspector'
+    'status status';
+  height: 100%;
+}
+
+.toolbar {
+  grid-area: toolbar;
+  background: #252a33;
+  border-bottom: 1px solid #333a46;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+}
+
+.viewport-area {
+  grid-area: viewport;
+  position: relative;
+  overflow: hidden;
+}
+
+.viewport-area canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.inspector {
+  grid-area: inspector;
+  background: #252a33;
+  border-left: 1px solid #333a46;
+  padding: 12px;
+}
+
+.status-bar {
+  grid-area: status;
+  background: #252a33;
+  border-top: 1px solid #333a46;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+}
+
+.combo-panel {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 8px;
+  background: rgba(37, 42, 51, 0.85);
+  border: 1px solid #333a46;
+  border-radius: 4px;
+}
