@@ -89,3 +89,51 @@ describe('rule B: only commands change state', () => {
     expect(ids).not.toContain('no-restricted-imports');
   });
 });
+
+describe('rule B: the command context is internal to src/core', () => {
+  it('rejects createContext and undo imported from core/context in ui files', async () => {
+    const ids = await messages(
+      "import { createContext, undo } from '../core/context';\ncreateContext;\nundo;\n",
+      'src/ui/X.tsx',
+    );
+    expect(ids).toContain('no-restricted-imports');
+  });
+
+  it('allows installUiPort from core/context', async () => {
+    const ids = await messages(
+      "import { installUiPort } from '../core/context';\ninstallUiPort;\n",
+      'src/ui/X.tsx',
+    );
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+
+  it('allows commands.ts files to import createContext and undo', async () => {
+    const ids = await messages(
+      "import { createContext, undo } from '../../core/context';\ncreateContext;\nundo;\n",
+      'src/features/x/commands.ts',
+    );
+    expect(ids).not.toContain('no-restricted-imports');
+  });
+
+  it('rejects a dynamic import() of store, history and context in ui files', async () => {
+    for (const mod of ['context', 'store', 'history', 'context.ts']) {
+      const ids = await messages(
+        `export async function f() {\n  return await import('../core/${mod}');\n}\n`,
+        'src/ui/X.tsx',
+      );
+      expect(ids, mod).toContain('no-restricted-syntax');
+    }
+  });
+
+  it('allows other dynamic imports, and dynamic imports in commands.ts files', async () => {
+    expect(
+      await messages("export const f = () => import('../core/registry');\n", 'src/ui/X.tsx'),
+    ).not.toContain('no-restricted-syntax');
+    expect(
+      await messages(
+        "export const f = () => import('../../core/context');\n",
+        'src/features/x/commands.ts',
+      ),
+    ).not.toContain('no-restricted-syntax');
+  });
+});

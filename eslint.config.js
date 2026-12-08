@@ -65,6 +65,12 @@ const readOnlyStore = [
     message: 'Only commands change state (rule B): import only useAppState, getState or subscribe.',
   },
   {
+    group: ['**/core/context', '**/core/context.*'],
+    allowImportNames: ['installUiPort'],
+    message:
+      'Only commands change state (rule B): the command context and undo/redo are internal to src/core (only installUiPort may be imported).',
+  },
+  {
     group: ['**/core/history', '**/core/history.*'],
     message: 'Only commands change state (rule B): history is internal to src/core.',
   },
@@ -99,7 +105,18 @@ export default tseslint.config(
       'src/features/**/*.{ts,tsx}',
     ],
     ignores: ['src/features/**/commands.ts', '**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { patterns: readOnlyStore }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: readOnlyStore }],
+      // no-restricted-imports does not see import(): close the lazy-loading gap (rule B).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression[source.value=/core.(store|history|context)(\\.[a-z]+)?$/]',
+          message:
+            'Only commands change state (rule B): core/store, core/history and core/context cannot be loaded with import().',
+        },
+      ],
+    },
   },
   {
     files: ['packages/keymap/**/*.ts'],
