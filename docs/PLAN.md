@@ -1,12 +1,21 @@
 # solid: Plan for v1 Phase 1
 
-**Status:** revision 1 (architect), for owner review
+**Status:** revision 2 (architect), for owner review
 **Date:** 2026-12-08
-**Inputs:** `SPEC.md` with Spec amendment 1 (`main` 172a57d), `README.md` (empty). There is no code yet.
+**Inputs:** `SPEC.md` with Spec amendments 1 and 2 (`main` 805783d), `README.md` (empty). T1 (scaffold and CI, PR #5) is in progress. No other task has started.
 
-This plan turns SPEC §4 and §5 into 22 tasks. T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, copy and paste, a performance pass and the docs.
+This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, project settings, copy and paste, a performance pass and the docs.
 
-**Revision 1 (2026-12-08)** applies the owner's answers to Q1–Q7 (Spec amendment 1, PR #3). They are recorded in §11. What changed:
+**Revision 2 (2026-12-08)** applies Spec amendment 2 (PR #4): EnergyPlus-ready geometry (R5.13), site and orientation (R6.4), the EnergyPlus design note (R7.3) and the time-series load hand-off (R7.4, A13.1). What changed:
+
+- **Surfaces, boundary conditions and partners (R5.13).** One pure function, `deriveSurfaces(model)`, turns the rooms into surfaces: rectangles with an outward normal and vertices counterclockwise as seen from outside, an outside boundary condition (`outdoors`, `ground` or `surface`), and for each room-facing surface its partner surfaces and the overlap with each. Everything is derived from the rooms and memoized per model object. Nothing derived is stored, so every edit, undo and redo gives correct links by construction (§3.13, D26–D30). The automatic surface type and the shared-wall push now use the same partner links. T6 builds it, T7 proves it stays correct through every operation, T14 shows it in the Inspector, and T11 exposes it to e2e tests.
+- **Site and orientation (R6.4).** `northAngle` and `site` are part of the undoable `Model` (§3.14, D31). A new task, **T22**, adds the Project settings dialog and its undoable command. T17 adds the fields to the project file.
+- **Design notes (R7.3, R7.4).** A new docs task, **T23**, writes `docs/ENERGYPLUS_INTERFACE.md` and takes `docs/FLUID_INTERFACE.md` over from T19, now with time series per room per design day (D33).
+- **Domain checks.** §2 lists the EnergyPlus points I verified against the EnergyPlus 24.1 Input Output Reference, its IDD and its source code.
+
+**Changes to tasks that have not started.** T1's scope does not change. Its text changes only to match what T1 already implements, following the T1 assessment: the `engines.node` range (D20) and the rule B glob, which exempts files named `commands.ts` only (§4). **T2 changes** in three small ways: `Model` gets `northAngle` and `site`, the empty model has `northAngle: 0` and an empty site, and `DialogId` gets `'project'` (§3.2, §3.5). **T3, T4, T20 and T5 do not change.** T6, T7, T11, T13, T14, T15a, T17, T18 and T19 change as described in their sections, where each change is marked "(rev 2)". T8, T9, T10, T12, T15b, T16 and T21 do not change.
+
+**Revision 1 (2026-12-08)** applied the owner's answers to Q1–Q7 (Spec amendment 1, PR #3). They are recorded in §11. What changed:
 
 - **Mouse gestures (R4.4).** Pan, orbit and zoom are bound in user preferences, not in the shortcut manager. A new task, **T20**, adds a small gesture-binding model to `packages/keymap` (D21, §3.9). T9 uses it for the camera, and T10's dialog becomes the **Preferences** dialog with a gesture editor.
 - **Paste (R5.10).** D12 is replaced by one paste pipeline with pluggable placement strategies, a versioned clipboard format and a modal paste preview (§3.10). Old T15 is split into **T15a** (clipboard format, pipeline, copy/cut/delete, paste in place) and **T15b** (paste at cursor and paste adjacent, with the preview). Preview keys are ordinary reassignable commands in a keyboard **context** (D22), which T3, T4, T8 and T16 support.
@@ -25,35 +34,37 @@ This plan turns SPEC §4 and §5 into 22 tasks. T1 sets up the scaffold and CI. 
 | T4 | keymap: combo matcher with active contexts | T3 | T6 | no |
 | T20 | keymap: mouse gesture bindings | T4 | T6 or T7 | no |
 | T5 | keymap: DOM adapter, recorder, storage, README and API docs | T20 | T7 or T21 | no |
-| T6 | Model: rooms, faces, units, surface typing | T2 | T4 or T20 | no |
-| T7 | Model: edit operations (push, shared walls, clamp, move, duplicate) | T6 | T20 or T5 | no |
+| T6 | Model: rooms, surfaces, partners, boundary conditions, units (rev 2) | T2 | T4 or T20 | no |
+| T7 | Model: edit operations, site ops, surfaces correct through every op (rev 2) | T6 | T20 or T5 | no |
 | T21 | User preferences store, grid and units commands | T2, T20 | T5 | no |
 | T8 | App shell and keyboard wiring | T2, T5, T21 | T9 | no |
 | T9 | Canvas: renderer, grid, camera navigation with gesture bindings | T2, T21 | T8 | no |
 | T10 | Orbit cube, view commands, Preferences dialog | T8, T9 | T16 | no |
-| T11 | Draw box and room rendering | T7, T10 | T16 or T17 | no |
-| T12 | Selection | T11 | T17 | no |
+| T11 | Draw box and room rendering (rev 2: `surfaces()` hook) | T7, T10 | T16, T17 or T22 | no |
+| T12 | Selection | T11 | T17 or T22 | no |
 | T13 | Surface drag and nudge | T12 | T15a | no |
-| T14 | Inspector | T13 | T15a or T15b | no |
+| T14 | Inspector (rev 2: boundary conditions, partners, overlaps) | T13 | T15a or T15b | no |
 | T15a | Clipboard format, paste pipeline, copy, cut, delete, paste in place | T12, T17 | T13 or T14 | no |
 | T15b | Paste previews: paste at cursor and paste adjacent | T15a, T16 | T14 | no |
 | T16 | Shortcut manager | T8 | T10, T11 | no |
-| T17 | Save, Open, New | T6, T8, T21 | T11 or T12 | no |
-| T18 | Responsiveness with 50 rooms | T13, T14, T15b, T17 | — | no |
-| T19 | Docs, FLUID_INTERFACE.md, Phase 1 acceptance walk | T16, T18 | — | no |
+| T17 | Save, Open, New (rev 2: north angle and site in the file) | T6, T7, T8, T21 | T11 or T12 | no |
+| T22 | Project settings: north angle and site (new in rev 2) | T7, T8, T17 | T11 or T12 | no |
+| T18 | Responsiveness with 50 rooms | T13, T14, T15b, T17 | T23 | no |
+| T23 | Design notes: ENERGYPLUS_INTERFACE.md and FLUID_INTERFACE.md (new in rev 2, docs only) | T7, T17, T22 | T14 or T18 | no |
+| T19 | Docs, Phase 1 acceptance walk | T16, T18, T23 | — | no |
 
-The machine runs at most two cards at once. The "parallel partner" column lists pairs whose **Files** lists do not overlap. Any pair not listed there runs in sequence. The table is in schedule order: T20 and T21 are new in revision 1 and keep their numbers so that older references stay valid, and T15a/T15b replace the old T15.
+The machine runs at most two cards at once. The "parallel partner" column lists pairs whose **Files** lists do not overlap. Any pair not listed there runs in sequence. The table is in schedule order: T20–T23 were added in revisions 1 and 2 and keep their numbers so that older references stay valid, and T15a/T15b replace the old T15.
 
 One schedule that keeps two lanes busy:
 
 ```
 lane 1: T1 ─ T2 ─ T6 ─ T7 ─ T21 ─ T9 ─ T10 ─ T11 ─ T12 ─ T13 ─ T14 ─ T18 ─ T19
-lane 2:      T3 ─ T4 ─ T20 ─ T5 ─ T8 ─ T16 ─ T17 ─ T15a ─ T15b ┘
+lane 2:      T3 ─ T4 ─ T20 ─ T5 ─ T8 ─ T16 ─ T17 ─ T22 ─ T15a ─ T15b ─ T23 ┘
 ```
 
-T15a waits for T12 from lane 1, so lane 2 idles for about one task there. That was already true of the old T15.
+In revision 1, lane 2 idled for about one task after T17, because T15a waits for T12 from lane 1. T22 fills that slot, so it costs no schedule time (D32). T23 is docs only and runs beside T18. T6, T7 and T14 grow in revision 2 and sit on lane 1, the longer lane, so revision 2 lengthens the critical path by roughly one task in total. T22 and T23 add nothing to it.
 
-No task needs the owner's approval before merge. Nothing here migrates data, handles credentials, reaches the network at runtime, or deletes existing features. Revision 1 adds browser storage (`solid.prefs.v1`), but there is no released version and no stored data to migrate yet. The owner approves this plan, and later reads the T19 acceptance walk (§9).
+No task needs the owner's approval before merge. Nothing here migrates data, handles credentials, reaches the network at runtime, or deletes existing features. Revision 1 adds browser storage (`solid.prefs.v1`), but there is no released version and no stored data to migrate yet. Revision 2 adds two fields to the project file's schema version 1, which is not released either, so no migration is needed. The owner approves this plan, and later reads the T19 acceptance walk (§9).
 
 ---
 
@@ -72,6 +83,17 @@ I ran a throwaway probe in the team's sandbox: Linux arm64 container, Node 26, P
 | Current versions | vite 8.4, react 19.3, three 0.187, typescript 7.0, vitest 5.1, eslint 10.16, typescript-eslint 8.75, @playwright/test 1.65, jsdom 31, prettier 3.10. vite needs Node ≥ 20.19 or ≥ 22.12 |
 | Mouse gestures (revision 1 probe, both browsers) | Playwright drags with the middle button (plain, Shift, Ctrl, Ctrl+Alt+Shift), the right button (plain, Alt) and the left button (Shift, Ctrl, Meta) all deliver `pointerdown`, 5 of 5 `pointermove`s with the button held, and `pointerup`, with the right `button` and modifier flags. Pointer capture keeps the drag. On Linux, `contextmenu` fires on the right **press**, and `preventDefault()` on it lets the right-button drag continue. `auxclick` follows every middle and right release. So e2e tests can drive every gesture binding with real `page.mouse` and `page.keyboard.down()` input |
 | Paste preview keys (revision 1 probe) | `PageUp`, `PageDown`, `Tab`, `Shift+Tab`, `Enter` and `Space` arrive with `code` equal to the key name (`Space` has `key` `" "`). `preventDefault()` on Tab keeps focus where it is |
+
+**EnergyPlus domain checks (revision 2, 2026-12-08).** I checked the points that R5.13 and R6.4 rely on in three sources: the EnergyPlus 24.1 Input Output Reference (bigladdersoftware.com, groups "Thermal Zone Description/Geometry", "Simulation Parameters" and "Location and Climate"), the EnergyPlus v24.1.0 IDD (`idd/Energy+.idd.in`) and the v24.1.0 source (`src/EnergyPlus/SurfaceGeometry.cc`). The interzone checks in the source are long-standing: the same warnings appear in EnergyPlus 5.0 support threads.
+
+| # | Point | What the sources say | Verified | Consequence for solid |
+| --- | --- | --- | --- | --- |
+| V1 | Interzone surfaces need matching partner geometry | A surface with Outside Boundary Condition `Surface` names exactly one other surface in its Outside Boundary Condition Object, and EnergyPlus links that surface back to it (`SurfaceGeometry.cc`: "Set opposing surface back to this one"). Both surfaces must exist, each naming the other (I/O Reference, `Wall:Detailed`, note on interzone heat transfer). A different vertex count between the pair is a **severe error that stops the run** ("Vertex size mismatch between base surface … and outside boundary surface"). Areas that differ by more than 2% give a **warning** ("InterZone Surface Areas do not match as expected and might not satisfy conservation of energy"). Tilts that are not opposite within 1°, and wall azimuths that are not opposite within 1°, give warnings | yes (I/O Reference and source) | A partner pair is one-to-one and must have the same shape, reversed. A wall shared with two rooms, or only partly shared, must therefore be split before export into matched pieces plus exterior pieces. R5.13 stores the overlap per partner for exactly that (§3.13). Phase 1 does not split (R5.4) |
+| V2 | Vertex order | `GlobalGeometryRules`: "Surfaces are always specified as being viewed from the outside of the zone to which they belong." Vertex Entry Direction is `Counterclockwise` or `Clockwise`, and EnergyPlus uses it "to determine the outward facing normal". Starting Vertex Position is `UpperLeftCorner`, `LowerLeftCorner`, `UpperRightCorner` or `LowerRightCorner`. "For horizontal surfaces, any vertex may be chosen as the starting position, but the Vertex Entry Direction convention must be followed." The coordinate system is right-handed with X east, Y north and Z up. The I/O Reference example south wall is `(0,0,H) (0,0,0) (A,0,0) (A,0,H)` with UpperLeftCorner and Counterclockwise. Vertex input resolution is 1 mm | yes (I/O Reference and IDD) | solid's axes already match (§3.5). solid uses UpperLeftCorner + Counterclockwise (D28). The vertex table in §3.13 reproduces the I/O Reference's south-wall example exactly. Coordinates are rounded to 1e-6 m (K6), well below the 1 mm resolution |
+| V3 | Outside Boundary Condition values | The IDD keys for `BuildingSurface:Detailed` are `Adiabatic`, `Surface`, `Zone`, `Outdoors`, `Foundation`, `Ground`, `GroundFCfactorMethod`, `OtherSideCoefficients`, `OtherSideConditionsModel`, `GroundSlabPreprocessorAverage`, `GroundSlabPreprocessorCore`, `GroundSlabPreprocessorPerimeter`, `GroundBasementPreprocessorAverageWall`, `GroundBasementPreprocessorAverageFloor`, `GroundBasementPreprocessorUpperWall` and `GroundBasementPreprocessorLowerWall`. `Zone` makes EnergyPlus create the partner surface itself. Surface Type keys are `Floor`, `Wall`, `Ceiling` and `Roof` | yes (IDD) | solid's three values map one-to-one: `outdoors` → `Outdoors`, `ground` → `Ground`, `surface` → `Surface` plus the partner's name. The other values (Adiabatic, Foundation/Kiva, slab and basement preprocessors) are export options for a later phase, listed in the T23 note. solid will not use `Zone`, because a partly shared surface needs a split piece anyway |
+| V4 | North angle | `Building`, field North Axis: "specified in degrees from 'true north' (clockwise is positive)", default 0. "The value of 'North Axis' is ignored if a coordinate system other than 'relative' is used" (also stated as a warning in `SurfaceGeometry.cc` for the World coordinate system) | yes (I/O Reference, IDD, source) | `northAngle` has the same meaning as Building North Axis (D31). An export either writes `Relative` coordinates plus North Axis, or rotates the vertices itself when it writes `World` coordinates. T23 records this |
+| V5 | Site fields | `Site:Location`: Name; Latitude in degrees, north positive, −90 to +90; Longitude in degrees, east positive, −180 to +180; Time Zone in hours from GMT, west negative, −12 to +14; Elevation in metres, −300 to below 8900. A weather file's location overrides it for weather-file runs | yes (I/O Reference and IDD) | R6.4's site fields map one-to-one to `Site:Location`. solid validates the same ranges (§3.14) |
+| V6 | Spawn of EnergyPlus input | The Modelica Buildings Library's Spawn `Building` model takes an **IDF** file (`idfName`) plus `.epw` and `.mos` weather files, and is pinned to one EnergyPlus version (for example `EnergyPlus_24_2_0` in Buildings 13). Spawn removes all HVAC objects from the IDF | partly (library docs only, not run) | solid's planned epJSON will need converting to IDF, at Spawn's pinned EnergyPlus version, to feed Spawn. T23 records it as an open question. It does not affect Phase 1 |
 
 ---
 
@@ -101,10 +123,10 @@ I ran a throwaway probe in the team's sandbox: Linux arm64 container, Node 26, P
 
 - **packages/keymap** turns key events into matches, and mouse-button events into gesture ids (§3.9). It knows command and gesture ids only as strings. It never imports from the app (A11).
 - **src/core** holds the command registry, the app store and the undo history. This is the only place that can change app state.
-- **src/model** is pure TypeScript with no DOM and no Three.js: room geometry, surface typing, units, edit operations and the project file format. It has the most unit tests.
+- **src/model** is pure TypeScript with no DOM and no Three.js: room geometry, derived surfaces with boundary conditions, partners and overlaps (§3.13), site and north angle (§3.14), units, edit operations and the project file format. It has the most unit tests.
 - **src/clipboard** is pure TypeScript too: the versioned clipboard format, the paste pipeline and its placement strategies (§3.10).
 - **src/prefs** holds the user-preferences schema, its localStorage store and the app's gesture list and defaults (§3.11).
-- **src/features/<area>/commands.ts** defines the commands for one area (edit, selection, room, surface, nudge, view, tool, file, keymap, prefs, clipboard, paste, units, grid). Vite's `import.meta.glob('../features/*/commands.ts', { eager: true })` registers them all, so no shared list file is edited by many tasks.
+- **src/features/<area>/commands.ts** defines the commands for one area (edit, selection, room, surface, nudge, view, tool, file, keymap, prefs, clipboard, paste, units, grid, and project in rev 2). Vite's `import.meta.glob('../features/*/commands.ts', { eager: true })` registers them all, so no shared list file is edited by many tasks.
 - **src/canvas** owns the Three.js renderer, the camera controller, the grid, the orbit cube, picking, the paste ghost and the mouse tools. It is written imperatively, without react-three-fiber (D4).
 - **src/ui** holds the React panels: toolbar, status bar, combo panel, paste preview panel, Inspector, Preferences dialog and shortcut manager.
 
@@ -159,9 +181,10 @@ interface AppState {
   mode: Mode;                      // 'idle', or a modal preview (§3.10)
   clipboard: ClipboardPayload | null;   // internal clipboard (D13, §3.10)
   prefs: UserPrefs;                // per browser, localStorage solid.prefs.v1 (§3.11)
-  dialog: DialogId | null;         // 'prefs' | 'shortcuts' | null
+  dialog: DialogId | null;         // 'prefs' | 'shortcuts' | 'project' (rev 2: Project settings, T22) | null
 }
 interface ProjectState { model: Model; settings: ProjectSettings }   // only `model` is under undo
+                                                                       // (rev 2: north angle and site are in `model`, §3.14)
 interface ProjectSettings { units: 'IP' | 'SI'; gridSize: number; snap: boolean }
 interface UserPrefs extends ProjectSettings {
   gestures: Record<string /* 'pan' | 'orbit' | 'zoom' */, string[]>;  // overrides only, gesture string form (§3.9)
@@ -297,6 +320,7 @@ Defaults live next to each command (`defaultKeys`). A unit test (T8) asserts tha
 | `file.new` / `file.open` / `file.save` | `Alt+N` / `Ctrl+O` / `Ctrl+S` | Ctrl+N cannot be overridden in Chrome |
 | `keymap.openManager` | `k m` | |
 | `prefs.open` | `o p` | |
+| `project.openSettings` | `p s` | rev 2 (R6.4, T22). Shares the `p` prefix with `p a`; neither is complete after `p`, so both wait for the second key |
 
 **Paste preview context** (`keyContext: 'pastePreview'`, active only while a paste preview shows; D22, §3.10). These are ordinary commands, listed and rebindable in the shortcut manager under "Paste preview":
 
@@ -327,20 +351,34 @@ interface Room {
   height: number;        // floor to ceiling, metres
   typeOverrides: Partial<Record<FaceKey, SurfaceType>>;
 }
-interface Model { rooms: readonly Room[] }
+interface Vec3 { x: number; y: number; z: number }   // metres (also used by §3.10)
+// rev 2 (R6.4, §3.14): north angle and site are part of the undoable model
+interface Site {              // optional placeholders in Phase 1; null = not set
+  name: string | null;
+  latitude: number | null;    // degrees, north positive, −90..90
+  longitude: number | null;   // degrees, east positive, −180..180
+  timeZone: number | null;    // hours from GMT, west negative, −12..14
+  elevation: number | null;   // metres above sea level, −300..<8900
+}
+interface Model {
+  rooms: readonly Room[];
+  northAngle: number;         // degrees in [0, 360): EnergyPlus Building North Axis (D31)
+  site: Site;
+}
+// The empty model (T2, src/core/state.ts): { rooms: [], northAngle: 0, site: all fields null }
 ```
 
-- **Axes:** Z-up throughout. x is east, y is north, z is up. Three.js is set to Z-up (`camera.up = (0, 0, 1)`), so there is no axis swap between the model and the renderer. Face normals: east +x, west −x, north +y, south −y, top +z, bottom −z.
+- **Axes:** Z-up throughout. x is east, y is north, z is up. Three.js is set to Z-up (`camera.up = (0, 0, 1)`), so there is no axis swap between the model and the renderer. Face normals: east +x, west −x, north +y, south −y, top +z, bottom −z. These are the EnergyPlus axes (V2). "North" in this plan (nudges, paste sides, wall names) is **plan north**, the model's +y. True north is `northAngle` degrees counterclockwise from +y in plan, because North Axis is measured clockwise from true north to the building's +y (V4). Phase 1 uses `northAngle` for nothing else (R6.4).
 - **Tolerance:** `EPS = 0.0005` m (0.5 mm) for coplanarity and overlap. Stored values are rounded to 1e-6 m after every operation, to stop float drift from the 0.3048 m grid.
-- **Surface typing** (`typeSurfaces(model)`, R5.2–R5.4):
+- **Surfaces, partners and typing** (rev 2): `deriveSurfaces(model)` in `src/model/surfaces.ts` (T6) computes every surface, its polygon, normal, outside boundary condition, partners and overlaps, and its type, all from the rooms. §3.13 specifies it. It replaces revision 1's separate `typeSurfaces`. The typing rules of R5.2–R5.4 become:
   - `bottom` is always a floor;
-  - a wall is internal if another room has an **opposite-facing** wall in the same plane (within EPS) and the two rectangles overlap with positive area (more than EPS in both directions). Otherwise it is external;
-  - `top` is a ceiling if another room's `bottom` lies in the same plane and the footprints overlap with positive area. Otherwise it is a roof;
+  - a wall is internal if it has at least one partner (§3.13: an opposite-facing wall of another room in the same plane, overlapping by more than EPS in both directions). Otherwise it is external;
+  - `top` is a ceiling if it has at least one partner (another room's `bottom` in the same plane, footprints overlapping by more than EPS in both directions). Otherwise it is a roof;
   - touching only along an edge or at a corner does not count;
-  - the effective type is the override if there is one, otherwise the automatic type. The result lists `{ auto, effective, overridden }` per face;
-  - this is O(n²) over rooms, which is well under 1 ms for 50 rooms. It is recomputed whenever the model changes, and memoized on the model reference.
+  - the effective type is the override if there is one, otherwise the automatic type. Each surface lists `{ auto, effective, overridden }`;
+  - it is O(n²) over rooms, well under 1 ms for 50 rooms, and memoized on the model object.
 - **Push** (`pushFace(model, roomId, face, distance, gridSize)`, R5.6–R5.9):
-  1. Find the **partner set**: the transitive closure of faces in that plane linked by the "internal" relation above. All of them move by the same world-space distance, so rooms that shared the plane keep sharing it (R5.8).
+  1. Find the **partner set**: the transitive closure of the pushed surface's partner links (rev 2: `deriveSurfaces(model)`, §3.13). Partner links are geometric and ignore type overrides (D29). All of them move by the same world-space distance, so rooms that shared the plane keep sharing it (R5.8).
   2. Moving a top or bottom face changes the height or the base and height. Moving a wall changes x/width or y/depth.
   3. **Clamp:** no affected room may get a width, depth or height below `gridSize`. If one would, the distance is cut back until the smallest dimension equals `gridSize` exactly, for all moved faces together (R5.9).
   4. A drag snaps the face's **absolute** coordinate to the grid when snapping is on. A nudge moves by ±1 or ±10 grid steps (a delta).
@@ -350,6 +388,7 @@ interface Model { rooms: readonly Room[] }
 - **Units** (`src/model/units.ts`): SI is stored internally (R6.1).
   - IP display is feet and inches to the nearest 1/16" (`10' 6 1/2"`). SI display is metres with up to 3 decimals (`3.05 m`).
   - Input accepts `10'`, `10' 6"`, `10'6`, `126"`, `10.5` (in the current unit), `3.05 m`, `305 cm` and `3050 mm`.
+  - Rev 2: `formatArea` shows areas in ft² (IP) or m² (SI) with 2 decimals, for the Inspector's surface and overlap areas. Angles and latitude/longitude are plain decimal degrees in both unit systems; site elevation is a length and follows the units.
   - Built-in defaults (used when there are no stored preferences, §3.11): units IP, grid 1 ft (0.3048 m), snap on. New room height 10 ft (3.048 m). SPEC's "10 ft / 3.05 m" is the same height rounded. In SI, the new-room height field defaults to 3.05 m.
 
 ### 3.6 Canvas (R4)
@@ -380,6 +419,7 @@ interface Model { rooms: readonly Room[] }
 - **Test hook:** `window.__solid` is always installed (it is small and useful for debugging):
   - `run(id, args)`, `state()` (a snapshot), `commands()` and `log()` (the `onRun` events with their source);
   - `screenPoint(roomId, face)` (the projected face centre, so e2e tests can click surfaces);
+  - rev 2: `surfaces()` (T11): `{ surfaces, violations }`, the plain-JSON result of `deriveSurfaces` for the current model plus `checkSurfaceInvariants` (§3.13). e2e tests read boundary conditions, partners and overlaps here, and assert that `violations` is empty;
   - `camera()` ({position, target, pivot, animating}), `ghost()` (the paste preview's current placement, or null; T15b) and `perf()` (T18).
   
   e2e tests drive the app with **real keyboard and mouse input** and use the hook only to set up fixtures and read state.
@@ -453,6 +493,8 @@ npm run e2e:chromium     # bundled Chromium headless (WebGL via SwiftShader)
   "units": "IP",
   "gridSize": 0.3048,
   "snap": true,
+  "northAngle": 30,
+  "site": { "name": "Denver", "latitude": 39.75, "longitude": -104.87, "timeZone": -7, "elevation": 1610.26 },
   "rooms": [
     { "id": "…uuid…", "name": "Room 1", "x": 0, "y": 0, "width": 4.2672, "depth": 3.6576,
       "base": 0, "height": 3.048, "typeOverrides": { "east": "externalWall" } }
@@ -463,12 +505,15 @@ npm run e2e:chromium     # bundled Chromium headless (WebGL via SwiftShader)
 - Save downloads `<name>.solid.json` through a Blob and an `<a download>` link. Both browsers support this, and it needs no File System Access API. Open uses `<input type="file">`.
 - `src/model/project.ts` exports `toProjectJson(state)`, `fromProjectJson(text) → ProjectState | { error }` and `validateRoom(value)`, which the clipboard parser reuses (§3.10). The validator is hand-written (no schema library).
 - `units`, `gridSize` and `snap` in the file are the project's `settings`. Opening a file uses them and leaves the user preferences alone. A new project takes them from the preferences (R6.3, D24, §3.11).
+- Rev 2 (R6.4): `northAngle` and `site` are model data (§3.14). Save always writes both, with `null` for unset site fields. Open accepts a file without them and uses the defaults (0, all null). They are validated with `validateSite` from `src/model/site.ts` (T7). Schema version 1 is not released yet, so it gains these fields without a version bump.
+- Rev 2 (R5.13, D26): the file holds **no** derived surface data. Surfaces, boundary conditions, partners and overlaps are recomputed from the rooms after Open, so a file cannot carry links that disagree with its rooms. T17 tests that the derived set after a save/open round trip equals the one before.
 - It rejects:
   - a wrong `format`;
   - a `schemaVersion` above 1 ("made by a newer version of solid");
   - a bad number (non-finite, or a size of 0 or less);
   - a duplicate id;
-  - an unknown face or type.
+  - an unknown face or type;
+  - rev 2: a non-finite `northAngle`, a site field of the wrong type, or a site number outside the ranges of §3.14.
 - On error the current project is untouched and the status bar shows the reason.
 - `beforeunload` warns when the model or the project settings have changed since the last save, open or new.
 
@@ -617,12 +662,149 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | D17 | e2e in CI: headed Firefox under Xvfb plus real Chrome (preinstalled), in one job | Both SPEC browsers are tested on every PR at no download cost for Chrome. Headless Firefox has no WebGL here |
 | D18 | Commands self-register through `import.meta.glob`, and defaults and toolbar entries live on the command | No shared registration file for parallel tasks to collide on |
 | D19 | TypeScript: the newest version that `typescript-eslint` supports (7.x if supported, else the latest 5.x/6.x) | The lint toolchain must parse the code. T1 records the versions it chose |
-| D20 | Node 24 in CI, `engines.node: ">=22.12"` | The current LTS. vite and vitest need ≥ 22.12 |
+| D20 | Node 24 in CI, `engines.node: "^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0"` (rev 2: matches T1's implementation, from the T1 assessment) | The current LTS. The range admits only the Node lines the toolchain supports, at their current patch levels |
 | D21 | The gesture-binding model is a separate module in `packages/keymap` (`gesture.ts`). The gesture list, defaults, reserved rule, storage, camera and UI stay in the app | Same problem as key bindings (modifiers, canonical strings, overrides, conflicts), reusable by other projects, no dependencies, covered by the standalone check. See §3.9 for the rejected options |
 | D22 | Key bindings have a **context** (default `global`). The matcher takes the active contexts, most specific first; the dispatcher uses `['pastePreview', 'global']` while a preview shows | Preview keys must be reassignable bindings (R5.10) that reuse Arrow keys, Enter, Tab and Esc without conflicting with nudge and selection, and without stealing Tab when no preview shows. Layering keeps view shortcuts working during a preview |
 | D23 | Modal modes (`state.mode`) with a registry-level mode guard. Commands declare the modes they may run in | During a preview, a toolbar click or a stray shortcut cannot change the model under the ghost. Later modal tools can reuse it |
 | D24 | Units, grid and snap are settings, not undo steps. Explicit changes write the project and the preferences together. Opening a file never changes the preferences | R6.3: new projects start from what the user last chose, and opened projects keep their own values. Undoing a unit switch would leave project and preferences out of step |
 | D25 | Paste adjacent sides follow the plan view: Right/Left = east/west, Up/Down = north/south (back/front, as for room nudges), PageUp/PageDown = above/below | Matches D11's room move and the orbit cube's Front (looking from −y). All of them are rebindable |
+| D26 | (rev 2) Surfaces, boundary conditions, partners and overlaps are **derived** from the rooms by one pure function, `deriveSurfaces(model)`, memoized per model object. Nothing derived is stored in the model, the undo history or the project file | R5.13 requires links that stay correct through every edit, undo and redo. Every edit and every undo yields a model, and the derivation is a function of it, so the links cannot go stale. Undo restores the same model object (D8), so it even hits the memo |
+| D27 | (rev 2) A surface's id is `<roomId>:<face>`, and partners refer to surface ids | Stable through edits and save/open with no stored ids. Phase 1 has no splitting, so there is exactly one surface per face |
+| D28 | (rev 2) Vertices go counterclockwise as seen from outside, starting at the upper-left corner for walls and at the plan north-west corner for tops and bottoms (§3.13 table). One helper builds both surface polygons and overlap polygons | EnergyPlus GlobalGeometryRules `UpperLeftCorner` + `Counterclockwise` (V2). With one helper, a partner's overlap is our overlap in reverse order, which is the shape an EnergyPlus interzone pair needs (V1) |
+| D29 | (rev 2) The automatic type comes from the partner links: a wall or top with at least one partner is internal or a ceiling. The shared-wall push (D10) uses the same links. Links are geometric and ignore type overrides | One adjacency rule for type, boundary condition and push, so they can never disagree. R5.13 keeps the boundary condition separate from the (overridable) type |
+| D30 | (rev 2) Boundary condition: `surface` if the surface has a partner; otherwise `ground` for a bottom with base elevation ≤ EPS (0 or below grade); otherwise `outdoors`. Type overrides never change it | R5.13. A partly shared surface is `surface` because R5.4 keeps it whole with one type; its exterior part becomes its own piece when a later phase splits it. Negative base elevations: Q13 |
+| D31 | (rev 2) `northAngle` and `site` live in `Model`, so `transact` makes their edits undoable (D8). They are not `ProjectSettings` and not user preferences. `northAngle` has EnergyPlus's Building North Axis meaning, and the site fields have `Site:Location`'s meanings and ranges | R6.4 says the edits are undoable commands, while settings and preferences are not undo steps (D24). Matching EnergyPlus exactly makes a later export a copy, not a conversion (V4, V5) |
+| D32 | (rev 2) Site and north angle are edited in a modal **Project settings** dialog with a draft. Save runs one command, `project.applySettings`, which is one undo step. It is its own task, T22, in lane 2 after T17 | Lane 2 idled for one task after T17 (waiting for T12), so T22 costs no schedule time. T14 (the Inspector, the other candidate) is on the critical path and already grows with R5.13. T17 stays focused on file I/O, and T22 needs T17's save/open for its round-trip test. A draft with one Save gives one undo step for one dialog visit, like the Preferences dialog |
+| D33 | (rev 2) `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` are written together in their own docs task, T23, instead of in T19 | The EnergyPlus note needs domain reading, and the two notes must agree on the load hand-off (R7.4). A separate docs-only task runs beside T18 with no file overlap and keeps T19 to one session |
+
+### 3.13 EnergyPlus-ready surfaces (R5.13, rev 2)
+
+Room loads will later come from EnergyPlus, so the Phase 1 model provides what an export needs (R5.13): a polygon and outward normal per surface, an outside boundary condition, and for every room-facing surface its partner surfaces and the overlap with each. Phase 1 still does not split surfaces (R5.4) and has no export.
+
+**Derived, not stored (D26).** The rooms stay the only source of truth. `deriveSurfaces(model)` in `src/model/surfaces.ts` (T6) computes everything below. It is pure and memoized on the `model.rooms` array object (a `WeakMap`), so site and north edits, which keep the same `rooms` array, do not recompute it. Every consumer (typing, push, the canvas colours, the Inspector, the e2e hook, a later export) reads it from there.
+
+```ts
+// src/model/surfaces.ts (T6)
+type SurfaceId = string;                         // `${roomId}:${face}` (D27)
+type BoundaryCondition = 'outdoors' | 'ground' | 'surface';
+interface Partner {
+  surfaceId: SurfaceId; roomId: string; face: FaceKey;  // the facing surface of another room
+  overlap: readonly Vec3[];   // in THIS surface's plane, counterclockwise seen from outside THIS surface (D28); 4 vertices
+  area: number;               // m², rounded to 1e-6
+  full: boolean;              // the overlap covers this whole surface (each bound within EPS)
+}
+interface Surface {
+  id: SurfaceId; roomId: string; face: FaceKey;
+  vertices: readonly Vec3[];  // 4, counterclockwise seen from outside (D28)
+  normal: Vec3;               // unit outward normal
+  area: number;               // m²
+  type: { auto: SurfaceType; effective: SurfaceType; overridden: boolean };
+  boundary: BoundaryCondition;   // D30; read-only, never overridden
+  partners: readonly Partner[];  // non-empty exactly when boundary === 'surface';
+                                 // ordered by the partner room's index in model.rooms, then FACE_ORDER
+}
+interface SurfaceSet {
+  all: readonly Surface[];                 // model.rooms order, then FACE_ORDER = bottom, top, north, south, east, west
+  get(id: SurfaceId): Surface | undefined;
+  ofRoom(roomId: string): readonly Surface[];
+}
+deriveSurfaces(model: Model): SurfaceSet;
+surfaceId(roomId: string, face: FaceKey): SurfaceId;
+rectPolygon(face: FaceKey, plane: number, u: [number, number], v: [number, number]): Vec3[];  // the one vertex-order helper
+
+// src/model/invariants.ts (T6)
+checkSurfaceInvariants(model: Model, set?: SurfaceSet): string[];   // [] when every invariant holds
+```
+
+**Vertex order (D28, verified against EnergyPlus, V2).** For a room with x0 = `x`, x1 = `x + width`, y0 = `y`, y1 = `y + depth`, z0 = `base`, z1 = `base + height`:
+
+| Face | Outward normal | v1 | v2 | v3 | v4 |
+| --- | --- | --- | --- | --- | --- |
+| south | −y | (x0, y0, z1) | (x0, y0, z0) | (x1, y0, z0) | (x1, y0, z1) |
+| east | +x | (x1, y0, z1) | (x1, y0, z0) | (x1, y1, z0) | (x1, y1, z1) |
+| north | +y | (x1, y1, z1) | (x1, y1, z0) | (x0, y1, z0) | (x0, y1, z1) |
+| west | −x | (x0, y1, z1) | (x0, y1, z0) | (x0, y0, z0) | (x0, y0, z1) |
+| top | +z | (x0, y1, z1) | (x0, y0, z1) | (x1, y0, z1) | (x1, y1, z1) |
+| bottom | −z | (x0, y1, z0) | (x1, y1, z0) | (x1, y0, z0) | (x0, y0, z0) |
+
+- Walls start at the upper-left corner as seen from outside and run upper-left, lower-left, lower-right, upper-right. That is EnergyPlus's `UpperLeftCorner` + `Counterclockwise`. The south row is the I/O Reference's own example, `(0,0,H) (0,0,0) (A,0,0) (A,0,H)`.
+- Tops and bottoms start at the plan north-west corner (EnergyPlus allows any start for horizontal surfaces) and run counterclockwise as seen from above (top) or from below (bottom).
+- The right-hand rule on (v2 − v1) × (v3 − v2) gives the outward normal in every row. A test checks this with Newell's method for every face.
+- `rectPolygon` builds every row from a face, its plane coordinate and its two in-plane ranges. Surfaces and overlaps both use it, so a matched pair's overlaps are the same four points in reverse order (exactly reversed for walls, reversed and rotated to the same start for tops and bottoms).
+
+**Partners and overlaps.** For each pair of rooms A, B (A before B in `model.rooms`) and each opposite face pair (A east, B west), (A west, B east), (A north, B south), (A south, B north), (A top, B bottom), (A bottom, B top):
+
+```
+pa, pb   = the plane coordinates of the two faces (east: x + width, west: x, north: y + depth,
+           south: y, top: base + height, bottom: base)
+if |pa − pb| > EPS: no partner                             // not in the same plane (a 1 cm gap is not shared)
+(u, v)   = the in-plane axes: (y, z) for east/west, (x, z) for north/south, (x, y) for top/bottom
+u0 = max(A.u0, B.u0); u1 = min(A.u1, B.u1); v0, v1 likewise
+if u1 − u0 ≤ EPS or v1 − v0 ≤ EPS: no partner             // edge-only, corner-only or no contact
+A's face gets partner B's face with overlap rectPolygon(A's face, pa, [u0, u1], [v0, v1])
+B's face gets partner A's face with overlap rectPolygon(B's face, pb, [u0, u1], [v0, v1])
+area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's bounds within EPS
+```
+
+- Only opposite-facing faces can be partners. Two coplanar faces that face the same way (possible only with overlapping volumes, K7) are not partners.
+- Each overlap lies in its own surface's plane (R5.13 "in the surface's plane"). When the planes differ by less than EPS, the two overlaps differ by that much too.
+- The cost is O(n²) room pairs with six cheap checks each: about 7,400 checks for 50 rooms, well under 1 ms.
+- Revision 1's typing rule used exactly this test, so revision 2 changes no typing result (D29).
+
+**Boundary condition (D30).** `surface` when the surface has at least one partner. Otherwise `ground` for a `bottom` whose base elevation is ≤ EPS, and `outdoors` for everything else (walls, tops, and floors above grade with nothing below). A partly shared surface is `surface`, like its type (R5.4). The type override never changes it: a wall overridden to internal with no partner is still `outdoors`, and the Inspector says so (T14).
+
+**Invariants** (`checkSurfaceInvariants`, used by the unit tests of T6, T7 and T18 and by every e2e step through `__solid.surfaces()`):
+
+1. Every room has exactly six surfaces, with ids `<roomId>:<face>`.
+2. Each polygon has 4 vertices on its face's plane. Its Newell normal equals `normal`, which is a unit axis vector pointing away from the room's centre.
+3. `area` equals the face's width × height and is positive.
+4. Symmetry: B's face is a partner of A's face exactly when A's face is a partner of B's face, with the same area, and the overlap of one is the overlap of the other reversed (same points within EPS, reverse cyclic order).
+5. Every overlap lies inside both surfaces' rectangles and is longer than EPS on both sides.
+6. `boundary` follows D30, and `partners` is non-empty exactly when `boundary` is `surface`.
+7. `type.auto` follows D29, and `type.effective` is the override when there is one.
+8. `full` is true exactly when the overlap's bounds equal the surface's bounds within EPS.
+
+**Unit-test fixtures** (SI, 1 m grid; `box(x, y, width, depth, base = 0, height = 3)`). T6 asserts every expectation below and the invariants on every fixture:
+
+| ID | Rooms | Expected |
+| --- | --- | --- |
+| S1 single | A = box(0, 0, 4, 3) | Floor `ground`, four external walls and a roof, all `outdoors`, no partners. South wall vertices (0,0,3) (0,0,0) (4,0,0) (4,0,3), the I/O Reference example with A = 4, H = 3 |
+| F1 full wall | A, B = box(4, 0, 4, 3) | A:east ↔ B:west, area 9, `full` on both. A:east overlap (4,0,3) (4,0,0) (4,3,0) (4,3,3); B:west overlap (4,3,3) (4,3,0) (4,0,0) (4,0,3), A's reversed. Both internal walls, `surface` |
+| P1 partial in plan | A, B = box(4, 1, 4, 4) | Overlap y 1–3, z 0–3, area 6, partial on both (A:east is 9 m², B:west 12 m²). Both internal, `surface` |
+| P2 partial in height | A, B = box(4, 0, 4, 3, base 1) | Overlap y 0–3, z 1–3, area 6, partial on both. B:bottom `outdoors` (base 1, nothing below) |
+| C1 corner only | A, B = box(4, 3, 4, 3) | The rooms touch only along the vertical line x = 4, y = 3: no partners anywhere. A:east, A:north, B:west and B:south are external and `outdoors` |
+| C2 tolerance | A with B = box(4, 2.9996, 4, 3), then with B = box(4, 2.999, 4, 3) | A 0.4 mm overlap is no partner. A 1 mm overlap is a partner with area 0.003 m² |
+| C3 gap and same facing | A with B = box(4.01, 0, 4, 3), then with B = box(2, 0, 2, 3) | A 1 cm gap: no partner. B inside A (overlapping volumes): A:east and B:east are coplanar but face the same way, so no partner |
+| R3 three in a row | A, B, C = box(0, 0, 4, 3), box(4, 0, 4, 3), box(8, 0, 4, 3) | A:east ↔ B:west and B:east ↔ C:west, all full. B has two internal walls with one partner each. A:west, C:east and every north and south wall are `outdoors` |
+| T2 two partners on one wall | L = box(0, 0, 4, 6), R1 = box(4, 0, 4, 3), R2 = box(4, 3, 4, 3) | L:east has two partners, R1:west (y 0–3) and R2:west (y 3–6), 9 m² each, partial for L and full for R1 and R2. R1:north ↔ R2:south, full, 12 m² |
+| ST1 stacked | A, U = box(0, 0, 4, 3, base 3) | A:top ↔ U:bottom, 12 m², full. A:top is a ceiling and U:bottom a floor, both `surface`. A:bottom `ground`, U:top roof `outdoors`. A:top overlap (0,3,3) (0,0,3) (4,0,3) (4,3,3); U:bottom overlap (0,3,3) (4,3,3) (4,0,3) (0,0,3) |
+| ST2 stacked, partial | A, U = box(2, 1, 4, 4, base 3) | Overlap x 2–4, y 1–3, area 4, partial on both, both `surface`. A:top overlap (2,3,3) (2,1,3) (4,1,3) (4,3,3); U:bottom overlap (2,3,3) (4,3,3) (4,1,3) (2,1,3) |
+| ST3 one over two | A, B from F1, U = box(0, 0, 8, 3, base 3) | U:bottom has two partners, A:top and B:top, 12 m² each, partial for U and full for A and B |
+| ST4 gap, raised, below grade | U = box(0, 0, 4, 3, base 3.01) over A; a lone box at base 2; a lone box at base −3 | 1 cm gap: no partner, A:top roof `outdoors`, U:bottom `outdoors`. Raised: bottom `outdoors`. Below grade: bottom `ground` (Q13) |
+
+**Kept correct through every change.** Every edit (draw, push, drag, nudge, move, duplicate, paste, cut, delete, property edits) produces a new model, and undo and redo restore earlier model objects (D8), so `deriveSurfaces` always describes the current rooms. T7 proves it with a seeded random sequence of operations and with undo/redo through the real history. T14 and T15a prove it in the browser. Save and Open keep it too, because the derived set is recomputed from the saved rooms (§3.8, T17).
+
+**Later splitting (informative, not Phase 1).** An export splits each surface S with partners P1…Pk into one matched piece per partner, which is S's overlap with that partner and names the partner's matching piece as its Outside Boundary Condition Object (the same points reversed, V1), plus the rest of S cut into rectangles, each with the non-partner rule (`outdoors` or `ground`). With overlapping volumes (K7) the overlaps of one surface can overlap each other, so an export must reject or resolve those first. T23 writes this up.
+
+### 3.14 Site and orientation (R6.4, rev 2)
+
+- **Data:** `model.northAngle` and `model.site` (§3.5). They are model data, so edits are undo steps through `transact` (D31). They are not user preferences: a new project starts with `northAngle` 0 and an empty site, and opening a file uses the file's values.
+- **Meaning:** `northAngle` is EnergyPlus's Building North Axis: degrees, clockwise positive, from true north to the model's +y axis (V4). The site fields are `Site:Location`'s (V5). Phase 1 uses them for nothing else (no north arrow, no sun position).
+- **Validation** (`src/model/site.ts`, T7), used by the commands (T22) and the file loader (T17):
+
+  | Field | Unit | Allowed | Empty |
+  | --- | --- | --- | --- |
+  | `northAngle` | degrees | any finite number, stored normalized to [0, 360) and rounded to 1e-6 (−30 → 330, 360 → 0, 400 → 40) | 0 |
+  | `site.name` | text | trimmed, at most 100 characters | `null` |
+  | `site.latitude` | degrees, north positive | −90 to 90 | `null` |
+  | `site.longitude` | degrees, east positive | −180 to 180 | `null` |
+  | `site.timeZone` | hours from GMT, west negative | −12 to 14 (decimals allowed, for example 5.5) | `null` |
+  | `site.elevation` | metres (shown in project units) | −300 to below 8900 | `null` |
+
+  The ranges are the EnergyPlus IDD's, so a later export never has to reject a value solid accepted.
+- **Operation** (T7): `setSiteSettings(model, { northAngle?, site? })` returns the same model object when nothing changes (no undo step), and otherwise a new model that keeps the same `rooms` array (so `deriveSurfaces` is not recomputed).
+- **Commands** (T22): `project.openSettings` (`p s`, toolbar "Project settings") opens the dialog. `project.applySettings { northAngle?, site? }` validates everything, returns `bad-args` with the field and its range on error, and otherwise runs one `transact('Project settings')`. Without arguments it opens the dialog (no-argument rule).
+- **Dialog** (T22, `src/ui/ProjectSettingsDialog.tsx`, modal, D32): a north angle field and the five site fields, each blank when unset. It works on a draft with inline validation, and Save is disabled while a field is invalid. Save runs `project.applySettings` once; Cancel and Esc discard the draft. Elevation is shown and typed in the project's units. Two notes: "Units, grid and snap are in Preferences" and "solid keeps these for a later EnergyPlus export. Phase 1 does not use them."
 
 ---
 
@@ -635,13 +817,15 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
     - `src/App.tsx` (layout regions): T1 only;
     - `src/core/**`: T2;
     - `src/clipboard/types.ts`: T2 (types only), then T15a;
-    - `src/testing/hook.ts`: T2, extended by T9, T12, T15b and T18 in sequence;
+    - `src/testing/hook.ts`: T2, extended by T9, T11 (rev 2: `surfaces()`), T12, T15b and T18 in sequence;
     - `src/main.tsx`: T1, T2, T21, T8, in that order;
     - `src/canvas/Viewport.tsx`: T1 stub, then T9, T11 (tool wiring and legend), T15b (paste preview routing);
     - `src/features/clipboard/commands.ts`: T15a, then T15b;
-    - `src/ui/DialogHost.tsx`: T1 stub, T8.
+    - `src/ui/DialogHost.tsx`: T1 stub, T8, then T22 (rev 2: the `project` dialog);
+    - rev 2: `src/model/surfaces.ts` and `src/model/invariants.ts`: T6, then T18 only for a measured perf fix;
+    - rev 2: `src/model/site.ts`: T7.
   - Later tasks fill in their own components and files, which T1 created as stubs.
-- **B. Commands only.** UI, canvas and keyboard code may read state (`useAppState`, `getState`, `subscribe`) and call `registry.run`. They may not import `src/core/store.ts`'s write functions or `src/core/history.ts`. ESLint `no-restricted-imports` enforces this for `src/ui/**`, `src/canvas/**`, `src/keyboard/**`, `src/prefs/**`, `src/clipboard/**` and `src/features/**/!(commands).ts*`. `src/clipboard/pipeline.ts` changes state only through the `CommandContext` that a command passes in. `src/prefs/storage.ts` only reads state and writes localStorage. The reviewer checks each PR for new action paths that bypass the registry (A12).
+- **B. Commands only.** UI, canvas and keyboard code may read state (`useAppState`, `getState`, `subscribe`) and call `registry.run`. They may not import `src/core/store.ts`'s write functions or `src/core/history.ts`. ESLint `no-restricted-imports` enforces this for `src/ui/**`, `src/canvas/**`, `src/keyboard/**`, `src/prefs/**`, `src/clipboard/**` and every file under `src/features/**` except files named exactly `commands.ts` (rev 2: only `commands.ts` is exempt, not `commands.tsx`, matching T1's ESLint config). `src/clipboard/pipeline.ts` changes state only through the `CommandContext` that a command passes in. `src/prefs/storage.ts` only reads state and writes localStorage. The reviewer checks each PR for new action paths that bypass the registry (A12).
 - **C. Keymap independence (A11).** Nothing under `packages/keymap/` imports from outside the package. It has no runtime `dependencies`, and it uses no React and no app types. `npm run check:keymap` must pass.
 - **D. Tests.**
   - Unit tests sit next to the code (`*.test.ts`) or in `packages/keymap/test/`. The tester adds `*.tester.test.ts` beside them.
@@ -649,9 +833,9 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
   - Every behaviour in an acceptance criterion has an automated test, unless the criterion says "manual".
   - e2e tests use real `page.keyboard` and `page.mouse` input for the behaviour under test.
 - **E. Browsers.** Every e2e criterion passes in the `firefox` and `chromium` projects in the sandbox (tester), and in `firefox` and `chrome` in CI. Firefox runs headed under Xvfb.
-- **F. Merge.** A task merges only on a green `ci` job at the PR's exact head. T19 is docs-only and merges on review, because `paths-ignore` means no CI runs for it.
+- **F. Merge.** A task merges only on a green `ci` job at the PR's exact head. T19 is docs-only and merges on review, because `paths-ignore` means no CI runs for it. The same holds for T23 (rev 2).
 - **G. Project data.** Phase 1 needs no external data. Fixtures are small, synthetic and committed (for example the 50-room project in T18). Bulky generated output (Playwright reports, traces, perf logs) stays git-ignored. If it needs to be kept, it goes to `/Volumes/Samsung USB/hermes/data/solid/` (ignore `._*` files there) and is never committed.
-- **H. fluid.** Do no work on the fluid repo. Reading its docs is fine (T19). If solid needs something from fluid, post an issue or comment on jwiens-agent/fluid.
+- **H. fluid.** Do no work on the fluid repo. Reading its docs is fine (T23). If solid needs something from fluid, post an issue or comment on jwiens-agent/fluid.
 - **I. Dependencies.** Runtime dependencies for the app are `react`, `react-dom` and `three` only. Dev tooling is fine. Install no system software on the owner's Mac.
 
 ---
@@ -663,7 +847,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 **Goal:** an empty app that builds, lints, tests and runs in both browsers on every PR, plus the empty `packages/keymap` package.
 
 **Build:**
-- Root: `package.json` (npm workspaces `["packages/*"]`, scripts from §3.7, `engines.node >=22.12`), `.nvmrc` (24), `.gitignore` (`node_modules`, `dist`, `playwright-report`, `test-results`, `*.tsbuildinfo`), `tsconfig.json` (project references) + `tsconfig.app.json` + `tsconfig.node.json`, `vite.config.ts` (React plugin, alias `@solid/keymap` → `packages/keymap/src/index.ts`), `vitest.config.ts` (projects `app` and `keymap`), `eslint.config.js` (typescript-eslint recommended, react-hooks, rule B and rule C import restrictions), `.prettierrc`, `playwright.config.ts` (§3.7), `scripts/check-keymap-standalone.mjs`, `scripts/e2e-firefox.mjs` (xvfb wrapper).
+- Root: `package.json` (npm workspaces `["packages/*"]`, scripts from §3.7, `engines.node` `^22.22.2 || ^24.15.0 || >=26.0.0` (D20)), `.nvmrc` (24), `.gitignore` (`node_modules`, `dist`, `playwright-report`, `test-results`, `*.tsbuildinfo`), `tsconfig.json` (project references) + `tsconfig.app.json` + `tsconfig.node.json`, `vite.config.ts` (React plugin, alias `@solid/keymap` → `packages/keymap/src/index.ts`), `vitest.config.ts` (projects `app` and `keymap`), `eslint.config.js` (typescript-eslint recommended, react-hooks, rule B and rule C import restrictions), `.prettierrc`, `playwright.config.ts` (§3.7), `scripts/check-keymap-standalone.mjs`, `scripts/e2e-firefox.mjs` (xvfb wrapper).
 - App: `index.html`, `src/main.tsx`, `src/App.tsx` with the layout regions:
   - toolbar (top), viewport (centre), Inspector (right), status bar (bottom);
   - combo panel (over the viewport, bottom-left) and a dialog host.
@@ -691,7 +875,8 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 **Build:** as in §3.2.
 - `src/core/command.ts` (types, including `keyContext` and `modes`), `registry.ts` (with the mode guard, D23), `state.ts` (AppState with `project.settings`, `mode`, `clipboard`, `prefs`, and the built-in defaults from §3.5 and §3.9), `store.ts` (immutable store: `initStore(initial)`, `getState`, `subscribe`, `useAppState(selector)` via `useSyncExternalStore`; its write functions are internal to `src/core`), `history.ts` (model snapshots, 500-step cap, `canUndo`/`canRedo`, `clear()`), `context.ts` (builds `CommandContext` with `transact`, `setSelection`, `setTool`, `setMode`, `setProjectSettings`, `setPrefs`, `setClipboard`, and a `UiPort` that later tasks implement).
 - `src/core/registerAll.ts` (the `import.meta.glob` loader).
-- `src/model/types.ts`: the types from §3.5, types only. `src/clipboard/types.ts`: the types from §3.10, types only.
+- `src/model/types.ts`: the types from §3.5, types only, including rev 2's `Vec3`, `Site` and the `Model` fields `northAngle` and `site`. `src/clipboard/types.ts`: the types from §3.10, types only.
+- Rev 2: `src/core/state.ts` holds the empty model `{ rooms: [], northAngle: 0, site: { name: null, latitude: null, longitude: null, timeZone: null, elevation: null } }` as the built-in initial model, and `DialogId` includes `'project'` (§3.2).
 - `src/features/edit/commands.ts`: `edit.undo` and `edit.redo` with their default keys.
 - `src/testing/hook.ts`: `window.__solid` with `run`, `state`, `commands`, `log`.
 
@@ -709,6 +894,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 5. e2e: `window.__solid.commands()` lists `edit.undo` and `edit.redo` in both browsers.
 6. Mode guard unit tests (D23), with test-only commands: in `pastePreview` mode a default command returns `ran: false, reason: 'mode'` and `isEnabled` is false; a command with `modes: ['idle', 'pastePreview']` runs in both; `setMode` adds no undo step.
 7. Unit: `setProjectSettings({ units: 'SI' })` changes `project.settings.units` and `prefs.units` together and adds no undo step. `setPrefs` changes only `prefs`. `setClipboard` adds no undo step (D24, D13).
+8. Unit (rev 2): the initial model is the empty model of §3.5. A test-only command that changes only `northAngle` through `transact` is one undo step, and undo restores 0 (D31).
 
 **Files:** `src/core/**`, `src/model/types.ts`, `src/clipboard/types.ts`, `src/features/edit/commands.ts`, `src/testing/hook.ts`, `src/main.tsx` (install the hook and registerAll, `initStore` with the built-in defaults), `e2e/commands.spec.ts`. **Depends on:** T1. **Parallel with:** T3.
 
@@ -820,27 +1006,31 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 
 **Files:** `packages/keymap/src/{dom,recorder,storage,index}.ts`, `packages/keymap/test/{dom,recorder,storage,readme}.test.ts`, `packages/keymap/README.md`, `packages/keymap/examples/**`. **Depends on:** T20. **Parallel with:** T7 or T21.
 
-### T6 — Model: rooms, faces, units, surface typing
+### T6 — Model: rooms, surfaces, partners, boundary conditions, units (rev 2)
 
-**Goal:** the pure model behind R5.2–R5.4 and R6.1.
+**Goal:** the pure model behind R5.2–R5.4, R5.13 and R6.1: every surface as a polygon with an outward normal, its boundary condition, its partners and overlaps, and its type, all derived from the rooms (§3.13).
 
-**Build:** `src/model/room.ts` (`createRoom`, `faceRect(room, face)`, `faceNormal`, `roomBounds`, `modelBounds`), `typing.ts` (`typeSurfaces`, memoized), `units.ts` (format and parse, §3.5), `geometry.ts` (EPS, rounding, rectangle overlap).
+**Build:** `src/model/room.ts` (`createRoom`, `faceBounds(room, face)`, `faceNormal`, `roomBounds`, `modelBounds`), `geometry.ts` (EPS, rounding, interval overlap, `rectPolygon` with the §3.13 vertex table, Newell normal), `surfaces.ts` (`deriveSurfaces`, `surfaceId`, memoized on `model.rooms`; it replaces revision 1's `typing.ts`), `invariants.ts` (`checkSurfaceInvariants`), `units.ts` (format and parse, §3.5, plus `formatArea`), and a test-only helper `src/model/testFixtures.ts` with `box()` and the §3.13 fixtures.
 
 **Acceptance criteria** (unit tests):
-1. One room: floor, roof and four external walls (A1).
-2. Two rooms sharing a full wall: both walls are internal. The same with a partial overlap: still internal (R5.4). Rooms touching only at a corner edge, or walls in the same plane facing the same way: external (A2).
-3. A room stacked on top with an overlapping footprint: the lower top becomes a ceiling and the upper bottom stays a floor. A 1 cm gap leaves a roof (A2).
-4. An override wins over the automatic type, is reported as `overridden`, and stays on that face key after the room changes size. Removing it brings back the automatic type (R5.3, A3 model part).
-5. Units: formatting and parsing each listed form, round-trips at 1/16" and 1 mm, and rejection of bad input with a message (R6.1).
-6. Typing 50 rooms takes under 5 ms in Vitest (logged, not asserted strictly: CI machines vary; it fails only above 50 ms).
+1. One room: floor, roof and four external walls (A1). Rev 2: the floor is `ground` and the rest `outdoors` (fixture S1).
+2. Two rooms sharing a full wall: both walls are internal. The same with a partial overlap: still internal (R5.4). Rooms touching only at a corner edge, or walls in the same plane facing the same way: external (A2). (Fixtures F1, P1, C1, C3.)
+3. A room stacked on top with an overlapping footprint: the lower top becomes a ceiling and the upper bottom stays a floor. A 1 cm gap leaves a roof (A2). (Fixtures ST1, ST4.)
+4. An override wins over the automatic type, is reported as `overridden`, and stays on that face key after the room changes size. Removing it brings back the automatic type (R5.3, A3 model part). Rev 2: an override never changes `boundary` or `partners`.
+5. Units: formatting and parsing each listed form, round-trips at 1/16" and 1 mm, and rejection of bad input with a message (R6.1). `formatArea` in ft² and m².
+6. Rev 2, vertex order (R5.13, V2): for every face of a room with non-zero origin and unequal width, depth and height, the vertices equal the §3.13 table, lie in the face's plane, and their Newell normal equals `normal` and points away from the room's centre. S1's south wall equals the I/O Reference example.
+7. Rev 2, partners and overlaps (R5.13): every expectation in the §3.13 fixture table holds: **full** (F1), **partial** in plan and in height (P1, P2), **corner-only** and tolerance (C1, C2, C3), **three in a row** and two partners on one wall (R3, T2), and **stacked** rooms for floor/ceiling partners: full, partial, one over two, gap, raised and below grade (ST1–ST4). The test compares the overlap vertices exactly where the table lists them, and areas and `full` flags everywhere.
+8. Rev 2: `checkSurfaceInvariants` returns `[]` for every fixture. Hand-broken sets (a partner link removed on one side, an overlap with its vertex order not reversed, a wrong boundary condition, a flipped normal) each give a violation naming the surface.
+9. Rev 2: `deriveSurfaces` returns the same object for the same `rooms` array, and a model that differs only in `northAngle` or `site` but shares the `rooms` array gets the same object too.
+10. Deriving surfaces for 50 rooms (5 × 5 × 2 storeys, all adjacent) takes under 2 ms in Vitest (logged, not asserted strictly: CI machines vary; it fails only above 50 ms).
 
-**Files:** `src/model/{room,typing,units,geometry}.ts` and their `*.test.ts`. **Depends on:** T2 (`types.ts`). **Parallel with:** T4 or T20.
+**Files:** `src/model/{room,geometry,surfaces,invariants,units,testFixtures}.ts` and their `*.test.ts`. **Depends on:** T2 (`types.ts`). **Parallel with:** T4 or T20.
 
-### T7 — Model: edit operations
+### T7 — Model: edit operations, site operations, surfaces correct through every operation (rev 2)
 
-**Goal:** the pure operations behind R5.6–R5.10.
+**Goal:** the pure operations behind R5.6–R5.10 and R6.4, and the proof that surfaces, partners and overlaps stay correct through every operation and through undo and redo (R5.13, A13.1).
 
-**Build:** `src/model/ops.ts`: `pushFace` (partner set, clamp, snapping helper), `moveRooms`, `duplicateRooms`, `deleteRooms`, `setRoomProps` (name, base, height, width, depth, with the same clamp), `setTypeOverride` / `clearTypeOverride`, `addRoom`.
+**Build:** `src/model/ops.ts`: `pushFace` (partner set from `deriveSurfaces`, D29; clamp; snapping helper), `moveRooms`, `duplicateRooms`, `deleteRooms`, `setRoomProps` (name, base, height, width, depth, with the same clamp), `setTypeOverride` / `clearTypeOverride`, `addRoom`, and rev 2's `setSiteSettings`. `src/model/site.ts` (rev 2): `normalizeNorthAngle`, `validateSite` and the ranges of §3.14.
 
 **Acceptance criteria** (unit tests):
 1. Pushing a wall out by 1 step grows the room by 1 step. Pulling it in shrinks it. Top and bottom change the height or the base (R5.6, R5.7).
@@ -849,8 +1039,19 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 4. Snapping: `snapValue` is absolute on the grid when snap is on, and the identity when off.
 5. `duplicateRooms` gives new ids, `" copy"` names, kept overrides and the offset in x, y and z (z shifts the base). A zero offset gives rooms at exactly the same coordinates. `moveRooms` changes x and y only.
 6. Every op returns the same `Model` object when nothing changed (so `transact` adds no step), and never mutates its input (frozen inputs in the tests).
+7. Rev 2, scripted cases on the §3.13 fixtures (R5.13, A13.1):
+   - F1, `moveRooms([B], {x: 1})`: A:east and B:west lose their partners and become external and `outdoors`;
+   - P1, `pushFace(A, north, +1)`: A:east's overlap with B:west grows from y 1–3 to y 1–4 (area 9), on both sides;
+   - F1, pushing A:east by +1 moves B:west too, and the partner link stays full with the new geometry;
+   - R3, `deleteRooms([B])`: A:east and C:west become `outdoors`;
+   - F1, `duplicateRooms([B], {x: 4})`: B:east partners the copy's west wall;
+   - ST1, `setRoomProps(U, {base: 3.5})`: A:top becomes a roof and U:bottom `outdoors`; `setRoomProps(A, {base: 1})` makes A:bottom `outdoors`;
+   - a wall overridden to internal with no partner moves alone when pushed; a wall overridden to external that has a partner still moves its partner (D29).
+8. Rev 2, random sequences (R5.13): with a seeded PRNG written in the test (no new dependency), 200 sequences of 20 operations drawn from `addRoom`, `pushFace`, `moveRooms`, `duplicateRooms`, `deleteRooms` and `setRoomProps` on a 1 m grid, starting from R3 and ST1. After every operation, `checkSurfaceInvariants` returns `[]`, and `deriveSurfaces(m)` deep-equals `deriveSurfaces(structuredClone(m))` (a fresh computation without the memo). A failure prints the seed and the operation list.
+9. Rev 2, undo and redo (R5.13 "undo and redo restore them"): the same kind of sequences run as test-only commands through T2's registry and history. After each undo, the derived set deep-equals the one recorded before that operation; after each redo, the one recorded after it.
+10. Rev 2, site (R6.4, §3.14): `normalizeNorthAngle` maps −30 → 330, 360 → 0 and 400 → 40. `validateSite` accepts nulls and the range ends (−90, 90, −180, 180, −12, 14, −300 m), and rejects latitude 90.5, longitude −181, time zone 14.5, elevation 8900 m, a non-string name, a 101-character name and `NaN`, each with a message naming the field and its range. `setSiteSettings` with unchanged values returns the same model, and otherwise keeps the same `rooms` array.
 
-**Files:** `src/model/ops.ts`, `src/model/ops.test.ts`. **Depends on:** T6. **Parallel with:** T20 or T5.
+**Files:** `src/model/ops.ts`, `src/model/site.ts`, `src/model/ops.test.ts`, `src/model/ops.surfaces.test.ts`, `src/model/site.test.ts`. **Depends on:** T6. **Parallel with:** T20 or T5.
 
 ### T21 — User preferences store, grid and units commands
 
@@ -962,15 +1163,16 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 - `src/canvas/sceneSync.ts`: room meshes, per-type colours and the override marker. `src/canvas/Legend.tsx` is a small colour legend over the viewport.
 - `src/canvas/tools/drawBox.ts` with the height field (`src/ui/HeightPrompt.tsx`).
 - `src/features/room/commands.ts`: `room.drawBox`. Without arguments it activates the tool. With arguments it adds the room through `ops.addRoom` in one `transact`. Default key `b`.
+- Rev 2: `src/testing/hook.ts` gains `surfaces()` (§3.6): `{ surfaces, violations }` from `deriveSurfaces` and `checkSurfaceInvariants`. `sceneSync.ts` takes face colours from `deriveSurfaces(model)` (`type.effective`).
 
 **Acceptance criteria:**
-1. e2e (both browsers): `b`, then two clicks on the grid, then a height of `12'` and Enter creates one room with snapped corners and a height of 3.6576 m. Its six faces are typed floor, roof and 4 external walls in `__solid.state()` (A1).
-2. e2e: drawing a second room sharing a wall makes both walls internal. Drawing a room starting on the first room's roof stacks it (base = the lower top), and the lower top becomes a ceiling (A2).
+1. e2e (both browsers): `b`, then two clicks on the grid, then a height of `12'` and Enter creates one room with snapped corners and a height of 3.6576 m. Its six faces are typed floor, roof and 4 external walls in `__solid.surfaces()` (A1). Rev 2: the floor is `ground`, the others `outdoors`, and `violations` is empty.
+2. e2e: drawing a second room sharing a wall makes both walls internal. Drawing a room starting on the first room's roof stacks it (base = the lower top), and the lower top becomes a ceiling (A2). Rev 2: the shared walls are each other's partners, as are the lower top and the upper bottom, all with boundary `surface`.
 3. e2e: the canvas pixel at a face's `screenPoint` has that face type's colour (one check per type, `readPixels`).
 4. e2e: Esc during drawing cancels and adds no undo step. One draw is one undo step: undo removes the room and redo restores it (R5.11).
 5. The toolbar "Draw box" button does the same as `b` (A6 pattern).
 
-**Files:** `src/canvas/{sceneSync.ts,Legend.tsx}`, `src/canvas/tools/drawBox.ts`, `src/canvas/Viewport.tsx` (tool wiring and legend only), `src/ui/HeightPrompt.tsx`, `src/features/room/commands.ts`, `e2e/draw.spec.ts`. **Depends on:** T7, T10. **Parallel with:** T16 or T17.
+**Files:** `src/canvas/{sceneSync.ts,Legend.tsx}`, `src/canvas/tools/drawBox.ts`, `src/canvas/Viewport.tsx` (tool wiring and legend only), `src/ui/HeightPrompt.tsx`, `src/features/room/commands.ts`, `src/testing/hook.ts` (rev 2: `surfaces()`), `e2e/draw.spec.ts`. **Depends on:** T7, T10. **Parallel with:** T16, T17 or T22.
 
 ### T12 — Selection
 
@@ -993,7 +1195,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 4. e2e: with a room selected, Shift+middle-drag orbits about that room's bbox centre (`camera().pivot`). With nothing selected, it orbits about the model's centre (R4.5, A10).
 5. Picking 50 rooms takes under 2 ms per raycast (logged).
 
-**Files:** `src/canvas/{picking,sceneSync}.ts`, `src/canvas/tools/select.ts`, `src/features/selection/commands.ts`, `src/testing/hook.ts`, `e2e/selection.spec.ts`. **Depends on:** T11. **Parallel with:** T17.
+**Files:** `src/canvas/{picking,sceneSync}.ts`, `src/canvas/tools/select.ts`, `src/features/selection/commands.ts`, `src/testing/hook.ts`, `e2e/selection.spec.ts`. **Depends on:** T11. **Parallel with:** T17 or T22.
 
 ### T13 — Surface drag and nudge
 
@@ -1007,16 +1209,16 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 **Acceptance criteria:**
 1. e2e (both browsers): selecting a wall and dragging it 2.4 grid steps outward ends 2 steps out (snapped). The room size and `__solid.log()` show exactly one `surface.push`, and one undo restores the size (A4, R2.3).
 2. e2e: ArrowRight moves a selected surface out 1 step. Shift+ArrowLeft moves it in 10 steps (clamped at one grid step) (A4, R5.9).
-3. e2e: dragging a shared wall keeps both rooms adjacent, and their walls stay internal (R5.8).
+3. e2e: dragging a shared wall keeps both rooms adjacent, and their walls stay internal (R5.8). Rev 2: they are still each other's partners, the overlap in `__solid.surfaces()` matches the new geometry, and `violations` is empty (R5.13).
 4. e2e: with a room selected (`s r`), ArrowUp moves it 1 step north and Shift+ArrowRight moves it 10 steps east (R5.7).
 5. e2e: snap off, then a drag gives an unsnapped result.
 6. e2e: Esc during a drag restores the preview and adds no step.
 
 **Files:** `src/canvas/tools/select.ts`, `src/features/{surface,nudge}/commands.ts`, `e2e/edit-surface.spec.ts`. **Depends on:** T12. **Parallel with:** T15a.
 
-### T14 — Inspector
+### T14 — Inspector (rev 2: boundary conditions, partners, overlaps)
 
-**Goal:** R5.12, R5.3 (override UI), A3, and unit-aware display of every length (R6.1).
+**Goal:** R5.12, R5.3 (override UI), A3, unit-aware display of every length (R6.1), and rev 2's read-only surface geometry: boundary condition, partners and overlaps (R5.13, A13.1).
 
 **Build:**
 - `src/ui/Inspector.tsx`:
@@ -1029,6 +1231,13 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
   - Without arguments, each of these focuses its field.
 - Lengths are shown and parsed in the project's current units (`project.settings.units`). The units commands themselves come from T21.
 - Invalid input shows a message and runs nothing.
+- Rev 2, read-only surface geometry, all from `deriveSurfaces(state.project.model)` (§3.13), in components under `src/ui/inspector/`:
+  - **Boundary condition** row for a selected surface: "Outdoors", "Ground" or "Surface (faces another room)". It is plain text, not a field, and no command changes it.
+  - **Partners** list when the boundary is `surface`: one row per partner with the partner room's name and face ("Room 2 · West wall"), the overlap size and area in the current units ("6' 0" × 10' 0" · 60.00 ft²"), and a "full" or "partial" tag. Each row is a button that runs `selection.selectSurface { roomId, face }` with source `inspector`, so the user can jump to the partner.
+  - **Geometry** disclosure, collapsed by default: the outward normal ("+x, east"), the area, the four vertices in order ("counterclockwise, seen from outside"), and each overlap's four vertices.
+  - When the type is overridden and disagrees with the boundary (for example "Internal wall" with boundary Outdoors), a one-line note: "The boundary condition comes from the geometry, not from the type."
+  - With one room selected: a **Surfaces** table with one row per face (face, effective type with the override marker, boundary condition, partner count). Each row selects that surface (`selection.selectSurface`).
+  - Wall names use plan directions (north = +y, §3.5).
 
 **Acceptance criteria:**
 1. e2e: setting the type of an external wall to internal shows it as overridden. It survives pushing that wall, adding a neighbour room, and undo/redo of those edits. "Reset to automatic" restores the automatic type, and that reset can itself be undone (A3).
@@ -1036,8 +1245,12 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 3. e2e: an invalid entry (`abc`) shows an error and adds no step.
 4. e2e: the Inspector reflects keyboard nudges right away.
 5. Unit: each new command's no-argument behaviour focuses the right field (through a `UiPort` spy).
+6. Rev 2, e2e (both browsers, A13.1): open a fixture (through `__solid.run('file.open', { text })`) with A, a room B sharing only part of A's east wall, and a room C stacked on A. Click A's east wall: the Inspector shows boundary "Surface" and one partner, "B · West wall", tagged partial, whose size and area equal the overlap in `__solid.surfaces()`. Clicking that partner row selects B's west wall, which lists A's east wall. A's bottom shows "Ground", C's bottom "Surface" with partner "A · Top", and C's top "Outdoors".
+7. Rev 2, e2e (A13.1, moving, resizing and undo through real input): select room B (`s r` from its wall) and press ArrowRight: A's east wall shows "Outdoors" and no partners. Ctrl+Z: the partner and its overlap are back exactly as before. Ctrl+Y: gone again. Ctrl+Z once more, then select A's north wall and push it out with ArrowUp: A's east-wall overlap grows by one grid step, in the Inspector and in `__solid.surfaces()`. Raising A's base elevation by one step in the Inspector makes A's bottom "Outdoors"; undo makes it "Ground". `violations` is empty after every step.
+8. Rev 2, e2e: overriding A's east wall to External wall leaves its boundary "Surface" and its partner list unchanged, and shows the note. The Geometry disclosure lists four vertices whose order matches `__solid.surfaces()`.
+9. Rev 2, unit: boundary labels, normal labels, overlap sizes and areas format correctly in IP and SI. The Surfaces table lists six rows in the order bottom, top, north, south, east, west.
 
-**Files:** `src/ui/Inspector.tsx` (+ CSS), `src/features/room/commands.ts` (property commands), `src/features/surface/commands.ts` (type commands), `e2e/inspector.spec.ts`. **Depends on:** T13. **Parallel with:** T15a or T15b.
+**Files:** `src/ui/Inspector.tsx` (+ CSS), `src/ui/inspector/**` (rev 2), `src/features/room/commands.ts` (property commands), `src/features/surface/commands.ts` (type commands), `e2e/inspector.spec.ts`, `e2e/inspector-surfaces.spec.ts` (rev 2), `e2e/fixtures/partial-and-stacked.solid.json` (rev 2). **Depends on:** T13. **Parallel with:** T15a or T15b.
 
 ### T15a — Clipboard format, paste pipeline, copy, cut, delete, paste in place
 
@@ -1062,6 +1275,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 5. e2e: cut then undo restores the room with the same id. Delete then redo removes it again (R5.11).
 6. e2e: with only a surface selected, `Ctrl+C`, `Ctrl+X` and `Delete` report "not available" and change nothing, and the clipboard stays as it was (Q6).
 7. e2e: Backspace deletes like Delete. Backspace inside a pending combo edits the combo instead (R3.3).
+8. Rev 2, e2e (A13.1, deleting and undoing): with room B sharing part of A's east wall (a two-room project written inline in the spec and opened through `file.open` with `text`; T14 may run at the same time, so this spec does not share T14's fixture file), select B and press Delete: in `__solid.surfaces()` A's east wall is `outdoors` with no partners. Ctrl+Z brings the partner and the same overlap back. Cut B (Ctrl+X), then paste in place (Ctrl+V): the pasted room has a new id, and A's east wall partners its west wall with the same overlap as before. `violations` is empty after every step.
 
 **Files:** `src/clipboard/{format,pipeline}.ts`, `src/clipboard/strategies/inPlace.ts` (+ tests), `src/clipboard/types.ts` (only if a type needs a fix), `src/features/clipboard/commands.ts`, `e2e/clipboard.spec.ts`. **Depends on:** T12, T17 (`validateRoom`). **Parallel with:** T13 or T14.
 
@@ -1117,14 +1331,14 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 
 **Files:** `src/ui/shortcuts/**`, `src/features/keymap/commands.ts`, `e2e/shortcut-manager.spec.ts`. **Depends on:** T8. **Parallel with:** T10 or T11.
 
-### T17 — Save, Open, New
+### T17 — Save, Open, New (rev 2: north angle and site in the file)
 
-**Goal:** R6.2, R6.3 (project side), A13.
+**Goal:** R6.2, R6.3 (project side), A13, and rev 2's file side of R6.4 and A13.1.
 
 **Build:**
-- `src/model/project.ts` (§3.8), including `validateRoom` for T15a.
+- `src/model/project.ts` (§3.8), including `validateRoom` for T15a. Rev 2: it writes and reads `northAngle` and `site`, validates them with `validateSite` from `src/model/site.ts` (T7), and writes no derived surface data (D26).
 - `src/features/file/commands.ts`:
-  - `file.new` asks for confirmation if the project has changed, then starts an empty model with `settingsFromPrefs(state.prefs)` (T21);
+  - `file.new` asks for confirmation if the project has changed, then starts the empty model (rev 2: `northAngle` 0, empty site) with `settingsFromPrefs(state.prefs)` (T21);
   - `file.save` downloads the file, with the project's settings;
   - `file.open { text }` loads the given text, and without arguments opens the picker. The opened project uses the file's units, grid size and snap, and the preferences do not change (D24).
 - After a new or open, the history is cleared and the selection is empty.
@@ -1137,8 +1351,32 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 4. e2e: `Ctrl+S` and `Ctrl+O` do not trigger the browser's own save/open dialogs (`preventDefault`).
 5. e2e (R6.3, A13): with preferences IP / 1 ft / snap on, open a file saved with SI / 0.5 m / snap off. The project shows SI, 0.5 m and snap off, and `state.prefs` is unchanged. `Alt+N` (new) then gives IP / 1 ft / snap on again.
 6. Unit: changing units, grid or snap marks the project as changed, so `file.new` asks for confirmation.
+7. Rev 2, unit (R6.4): a model with `northAngle` 30 and the full Denver site of §3.8 round-trips exactly; a model with an empty site round-trips with `null`s. A file without `northAngle` and `site` opens with 0 and an empty site. A non-finite `northAngle` and each out-of-range site field of §3.14 are rejected with a message naming the field. The saved JSON has no surface, partner or boundary keys.
+8. Rev 2, unit (R5.13, A13.1): for the §3.13 fixtures R3, T2 and ST3, `deriveSurfaces` of the reopened model deep-equals `deriveSurfaces` of the saved one (ids, vertices, boundaries, partners and overlaps).
+9. Rev 2, e2e (R6.4, A13.1): open a file with `northAngle` 30 and the Denver site, Save it, reload, Open the download: `__solid.state().project.model.northAngle` and `.site` are unchanged. `Alt+N` gives `northAngle` 0 and an empty site. (The dialog that edits them is T22.)
+10. Rev 2, unit: a change to `northAngle` or `site` marks the project as changed.
 
-**Files:** `src/model/project.ts` (+ test), `src/features/file/commands.ts`, `src/features/file/dirty.ts` (compares the current `ProjectState`, model and settings, with the one last saved, opened or created, and installs the `beforeunload` guard), `e2e/file.spec.ts`. **Depends on:** T6, T8, T21. **Parallel with:** T11 or T12.
+**Files:** `src/model/project.ts` (+ test), `src/features/file/commands.ts`, `src/features/file/dirty.ts` (compares the current `ProjectState`, model and settings, with the one last saved, opened or created, and installs the `beforeunload` guard), `e2e/file.spec.ts`. **Depends on:** T6, T7 (rev 2: `site.ts`), T8, T21. **Parallel with:** T11 or T12.
+
+### T22 — Project settings: north angle and site (new in rev 2)
+
+**Goal:** R6.4 in the UI: the Project settings dialog and its undoable command (§3.14, D31, D32), and A13.1's "north angle and site data survive save and open".
+
+**Build:**
+- `src/features/project/commands.ts`: `project.openSettings` (`p s`, toolbar entry "Project settings", opens dialog `project`) and `project.applySettings { northAngle?, site? }` (validates with `validateSite` and `normalizeNorthAngle` from T7, returns `bad-args` with the field and range, otherwise one `transact('Project settings')` through `setSiteSettings`; with no arguments it opens the dialog).
+- `src/ui/ProjectSettingsDialog.tsx`: the modal dialog of §3.14, working on a draft. North angle in degrees; site name, latitude, longitude, time zone and elevation, each blank when unset; elevation in the project's units through `units.ts`. Inline validation; Save disabled while a field is invalid; Save runs `project.applySettings` once with source `dialog`; Cancel and Esc discard. The two notes of §3.14.
+- `src/ui/DialogHost.tsx`: render `ProjectSettingsDialog` for `dialog === 'project'`.
+
+**Acceptance criteria:**
+1. Unit: `project.applySettings { northAngle: 30, site: { name: 'Denver', latitude: 39.75, longitude: -104.87, timeZone: -7, elevation: 1610.26 } }` is one undo step. Undo restores 0 and an empty site, and redo re-applies. The same values again add no step. `northAngle: -30` stores 330. Latitude 91, longitude −181, time zone 15, elevation −301 m and `NaN` each return `bad-args` naming the field and its range, and change nothing.
+2. Unit: `project.applySettings` with no arguments, and `project.openSettings`, set `dialog` to `project`. Neither adds an undo step.
+3. e2e (both browsers, R6.4): `p s` opens Project settings. Type north 30, name "Denver", latitude 39.75, longitude −104.87, time zone −7 and elevation `5283'` (IP), then Save. `__solid.state().project.model` holds them, with elevation 1610.258 m ± 1 mm. After the dialog closes, one Ctrl+Z restores every field at once and Ctrl+Y re-applies them.
+4. e2e (A13.1): after step 3, Ctrl+S, reload, then Open the downloaded file through the file chooser. The model's `northAngle` and `site` are unchanged, and reopening the dialog shows the same values (elevation in the project's units).
+5. e2e: latitude `95` shows an inline message and disables Save. Cancel and Esc each close the dialog with no change and no undo step. Clearing a field and saving stores `null` for it.
+6. e2e: the toolbar "Project settings" button opens the same dialog as `p s`. While the dialog is open, shortcuts are paused (D16). After `u t`, the elevation field shows metres.
+7. Unit: the dialog shows no units, grid or snap fields, and shows the note pointing to Preferences.
+
+**Files:** `src/features/project/commands.ts` (+ test), `src/ui/ProjectSettingsDialog.tsx` (+ CSS, + test), `src/ui/DialogHost.tsx`, `e2e/project-settings.spec.ts`. **Depends on:** T7, T8, T17. **Parallel with:** T11 or T12.
 
 ---
 
@@ -1150,7 +1388,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 
 **Build:**
 - `e2e/fixtures/rooms-50.solid.json`: 25 rooms in a 5×5 grid, ×2 storeys, all adjacent. A script generates it.
-- `__solid.perf()`: per-event main-thread time (command + typing + scene sync, through `performance.measure`) and rAF frame intervals.
+- `__solid.perf()`: per-event main-thread time (command + surface derivation + scene sync, through `performance.measure`) and rAF frame intervals.
 - `e2e/perf.spec.ts` runs scripted orbit, pan, drag, 20 nudges, and a paste-at-cursor ghost of 10 rooms following 50 pointer moves, on the fixture.
 - Fix any hot spots found.
 
@@ -1160,32 +1398,55 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
    - frame interval p95 ≤ 34 ms during a scripted orbit.
    The PR and TEST_REPORT.md record median and p95 per browser.
 2. CI runs `perf.spec.ts` in report-only mode (it logs the numbers and never fails on them, because runner hardware varies). The sandbox numbers are the gate.
-3. Each nudge on the fixture is still one undo step. Surface types are correct after 20 nudges (a regression check).
+3. Each nudge on the fixture is still one undo step. Surface types are correct after 20 nudges (a regression check). Rev 2: `__solid.surfaces().violations` is empty after the nudges, and the fixture's partner count (every shared wall, floor and ceiling pair) is as generated. The drag preview's per-move time includes `deriveSurfaces` on the preview model.
 4. Manual, by the owner in the T19 walk: no visible lag on the owner's Mac in Firefox and Chrome (R4.6).
 
-**Files:** `e2e/perf.spec.ts`, `e2e/fixtures/**`, `scripts/make-fixture-50.mjs`, `src/testing/hook.ts`, plus any perf fixes, listed in the PR (normally `src/canvas/sceneSync.ts`, `src/canvas/ghost.ts`, `src/model/typing.ts`). **Depends on:** T13, T14, T15b, T17.
+**Files:** `e2e/perf.spec.ts`, `e2e/fixtures/rooms-50.solid.json`, `scripts/make-fixture-50.mjs`, `src/testing/hook.ts`, plus any perf fixes, listed in the PR (normally `src/canvas/sceneSync.ts`, `src/canvas/ghost.ts`, rev 2: `src/model/surfaces.ts`). **Depends on:** T13, T14, T15b, T17. **Parallel with:** T23.
 
-### T19 — Docs, FLUID_INTERFACE.md, Phase 1 acceptance walk
+### T23 — Design notes: ENERGYPLUS_INTERFACE.md and FLUID_INTERFACE.md (new in rev 2, docs only)
 
-**Goal:** R7, A14, and a recorded walk of A1–A14 and A6.1.
+**Goal:** R7.2, R7.3 and R7.4: two design notes, not contracts, that agree with each other and with the model as built (D33).
 
 **Build (docs only):**
-- `README.md`: what solid is, requirements, install, run, build, test, e2e (with the sandbox notes), and the project layout.
-- `docs/OWNER_GUIDE.md`: the screen layout; drawing rooms; selecting; drag and nudge; the Inspector and overrides; units and grid; navigation and the orbit cube; **Preferences** (units, grid and snap as defaults for new projects, and mouse gesture bindings with the reserved plain left/right clicks); copy, cut and the **three paste modes** with the preview keys; the shortcut manager (both shortcut kinds, combos, contexts, conflicts, export/import); save/open; the default shortcut table and the default gesture table. Short sentences, with steps the owner can follow.
-- `docs/FLUID_INTERFACE.md` (R7.2), a sketch and not a contract:
-  - solid will export per-room results keyed by solid's room `id` and `name`, with geometry summaries (floor area, volume, external wall/roof areas by orientation) and, in a later phase, loads (heating and cooling peak, perhaps hourly; open question SPEC §8);
+- `docs/ENERGYPLUS_INTERFACE.md` (R7.3), with one section per SPEC bullet:
+  1. **Model mapping.** A table from solid to EnergyPlus objects and fields: room → `Zone` (and whether to use `Space`); surface type → `BuildingSurface:Detailed` Surface Type (`Floor`, `Wall`, `Ceiling`, `Roof`); boundary condition → Outside Boundary Condition (`Outdoors` with sun and wind exposure, `Ground`, `Surface` with the partner piece in Outside Boundary Condition Object), and the other EnergyPlus values a later phase may want (`Adiabatic`, `Foundation`, the slab and basement preprocessors); partners and **splitting** (the algorithm of §3.13 "Later splitting", and why EnergyPlus needs it, V1); vertex order (`GlobalGeometryRules` UpperLeftCorner, Counterclockwise, and the Relative or World choice); `northAngle` → `Building` North Axis, and why it is ignored with World coordinates (V4); site → `Site:Location` (V5); surface naming (unique names from room names and faces, or ids).
+  2. **Planned route.** solid writes epJSON with one `ZoneHVAC:IdealLoadsAirSystem` per room (with its equipment connections and thermostat), no HVAC system, and design days, runs EnergyPlus, and reads the room loads from its output. Spawn of EnergyPlus later takes the same building, but as an IDF at Spawn's pinned EnergyPlus version, and it removes HVAC objects itself (V6). The note names the conversion step and leaves the version question open.
+  3. **Shading.** EnergyPlus computes shading from geometry. The inputs solid will need later: windows and doors (`FenestrationSurface:Detailed`), overhangs and fins, site shading (neighbours, trees), and blind or shade controls. Each with its EnergyPlus object family and what solid's model would need to hold.
+  4. **Loads direction** (the owner's direction, SPEC §8): a single peak heating and cooling load per room is acceptable only for the first loads round; the target is transient loads on **monthly design days, cooling and heating**. Monthly cooling design conditions exist as published climatic design data; monthly heating design days do not, so solid will likely generate them from weather data. The note lists at least three options for generating them (for example: statistics of the weather file per month; the coldest actual days per month from the weather file run as weather-file days; a design-day shape fitted to monthly extremes), with the pros, cons and open questions of each, including the weather data source.
+  - A **Sources** section: each EnergyPlus statement names the I/O Reference section (and version) or source file it rests on. It includes §2's V1–V6.
+- `docs/FLUID_INTERFACE.md` (R7.2, R7.4), a sketch and not a contract:
+  - the hand-off is a **time series per room, per design day**, for heating and for cooling. A single peak load per room is the special case of the first round (for example a series of one value per design day), so neither project builds around a single number;
+  - a sketch of the JSON shape: rooms keyed by solid's room `id` and `name`, design days with their kind (heating or cooling), month and time step, and per room and design day the sensible (and, if available, latent) load series with units;
   - how a fluid `room` object could pick these up (a JSON file imported into fluid, matched by an id field stored on the fluid room), which fields fluid would need, and what stays open;
-  - written by reading fluid's docs read-only. Nothing is changed in fluid. Questions for fluid go to an issue on jwiens-agent/fluid only if one is actually needed.
-- `packages/keymap/README.md`: final check against the code, including the gesture module.
-- `docs/ACCEPTANCE.md`: a table of A1–A14 and A6.1, each with the test(s) that cover it, the tester's sandbox result in Firefox and Chromium, the CI Chrome result, and the owner's manual checklist (§9).
+  - written by reading fluid's docs read-only. Nothing is changed in fluid. Questions for fluid go to an issue on jwiens-agent/fluid only if one is actually needed (rule H).
+- Each note links to the other and to SPEC §8.
 
 **Acceptance criteria:**
-1. Every A1–A14 and A6.1 row in `docs/ACCEPTANCE.md` names its automated tests and their results at `main`'s current head in both sandbox browsers and in CI (A12, A14).
-2. Following the README from a clean clone works (the tester follows it word for word).
-3. The owner guide covers every R3.8 default, every paste preview key, every default gesture binding and every toolbar command (a tester checks this against `registry.list()` and `src/prefs/gestures.ts`).
-4. `docs/FLUID_INTERFACE.md` exists, says it is a sketch, and names its open questions (R7.2).
+1. `docs/ENERGYPLUS_INTERFACE.md` exists, says it is a design note and not a contract, and has a section for each of the four R7.3 bullets with the content listed above. The reviewer checks it bullet by bullet against SPEC R7.3.
+2. Every EnergyPlus object, field and value named in the note exists in the EnergyPlus version the note cites (the reviewer spot-checks at least five against the IDD). The mapping table agrees with §3.13 and §3.14 and with the code on `main` (type names, boundary values, vertex order, `northAngle` meaning).
+3. The heating design-day section lists at least three options, each with pros, cons and open questions, and names the open questions of SPEC §8.
+4. `docs/FLUID_INTERFACE.md` says it is a sketch, describes the hand-off as time series per room per design day for heating and cooling with the single peak as a special case (R7.4), and names its open questions (R7.2).
+5. The PR changes only these two files.
 
-**Files:** `README.md`, `docs/OWNER_GUIDE.md`, `docs/FLUID_INTERFACE.md`, `docs/ACCEPTANCE.md`, `packages/keymap/README.md`. **Depends on:** T16, T18.
+**Files:** `docs/ENERGYPLUS_INTERFACE.md`, `docs/FLUID_INTERFACE.md`. **Depends on:** T7, T17, T22 (so the note matches the model, the file and the dialog as built). **Parallel with:** T14 or T18.
+
+### T19 — Docs, Phase 1 acceptance walk
+
+**Goal:** R7.1, A14, and a recorded walk of A1–A14, A6.1 and A13.1 (rev 2). The two interface notes moved to T23 (D33).
+
+**Build (docs only):**
+- `README.md`: what solid is, requirements, install, run, build, test, e2e (with the sandbox notes), and the project layout, with links to the two interface notes.
+- `docs/OWNER_GUIDE.md`: the screen layout; drawing rooms; selecting; drag and nudge; the Inspector and overrides; rev 2: **boundary conditions, partners and overlaps** in the Inspector (what Outdoors, Ground and Surface mean, what "partial" means, that the boundary comes from the geometry and not the type, and that a partly shared surface is not split in Phase 1); units and grid; navigation and the orbit cube; **Preferences** (units, grid and snap as defaults for new projects, and mouse gesture bindings with the reserved plain left/right clicks); rev 2: **Project settings** (north angle as EnergyPlus's North Axis, plan north versus true north, and the site fields); copy, cut and the **three paste modes** with the preview keys; the shortcut manager (both shortcut kinds, combos, contexts, conflicts, export/import); save/open; the default shortcut table and the default gesture table. Short sentences, with steps the owner can follow.
+- `packages/keymap/README.md`: final check against the code, including the gesture module.
+- `docs/ACCEPTANCE.md`: a table of A1–A14, A6.1 and A13.1, each with the test(s) that cover it, the tester's sandbox result in Firefox and Chromium, the CI Chrome result, and the owner's manual checklist (§9).
+
+**Acceptance criteria:**
+1. Every A1–A14, A6.1 and A13.1 row in `docs/ACCEPTANCE.md` names its automated tests and their results at `main`'s current head in both sandbox browsers and in CI (A12, A14). The A13.1 row names at least T6 AC 7, T7 AC 8–9, T14 AC 6–7, T15a AC 8, T17 AC 9 and T22 AC 4.
+2. Following the README from a clean clone works (the tester follows it word for word).
+3. The owner guide covers every R3.8 default, every paste preview key, every default gesture binding and every toolbar command (a tester checks this against `registry.list()` and `src/prefs/gestures.ts`), and rev 2's boundary conditions and Project settings.
+4. The README links `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` (written in T23).
+
+**Files:** `README.md`, `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md`, `packages/keymap/README.md`. **Depends on:** T16, T18, T23.
 
 ---
 
@@ -1216,10 +1477,15 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | R5.10 copy/cut/paste, paste modes, pipeline | T7 (duplicate), T15a, T15b, with T3/T4/T8 (contexts) and T2 (modes) |
 | R5.11 undo/redo coverage | T2, T11, T13, T14, T15a, T15b |
 | R5.12 Inspector | T14 |
+| R5.13 EnergyPlus-ready geometry: polygons, normals, vertex order, boundary conditions, partners, overlaps, kept through edits and undo/redo (rev 2) | T6 (derivation, fixtures, invariants), T7 (correct through every op, undo/redo), T11 (`surfaces()` hook), T13 (drag keeps partners), T14 (Inspector), T15a (delete, cut, paste), T17 (save/open), T18 (perf, regression), T23 (mapping note) |
 | R6.1 units | T6, T21, T14 |
 | R6.2 save/open | T17 |
 | R6.3 user preferences | T2 (state), T21, T10, T17 |
-| R7.1, R7.2 docs | T5, T19 |
+| R6.4 north angle and site (rev 2) | T2 (`Model` fields), T7 (`site.ts`, `setSiteSettings`), T17 (file), T22 (dialog and undoable command) |
+| R7.1 README, owner guide, keymap README | T5, T19 |
+| R7.2 FLUID_INTERFACE.md | T23 (moved from T19 in rev 2) |
+| R7.3 ENERGYPLUS_INTERFACE.md (rev 2) | T23 |
+| R7.4 load hand-off as time series per room per design day (rev 2) | T23 |
 | A1, A2 | T6, T11 |
 | A3 | T6, T14 |
 | A4 | T13 |
@@ -1233,6 +1499,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | A11 | T1, T3, T20, T5 |
 | A12 | T2 (rule B), review of every PR, T19 |
 | A13 | T17, T21, T10 |
+| A13.1 (rev 2) | boundary conditions shown: T14 AC 6; partners and overlaps incl. a partly shared wall: T6 AC 7, T14 AC 6; moving, resizing, deleting and undoing: T7 AC 7–9, T13 AC 3, T14 AC 7, T15a AC 8; north angle and site survive save and open: T17 AC 7 and 9, T22 AC 4; walk: T19 |
 | A14 | T1, T19 |
 
 ---
@@ -1246,6 +1513,9 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 3. Do middle-mouse pan, Shift+middle orbit and Ctrl+middle zoom work with the owner's mouse? In Preferences, rebind orbit to a right-button drag (for example Alt+right) and pan to Shift+left: do they work, with no context menu? Is a plain left or right click refused? (Trackpad gestures are out of scope. On a Mac, Ctrl+left click is often turned into a right click by the system, risk K10.)
 4. Paste at cursor (`Ctrl+Shift+V`) and paste adjacent (`p a`): does the ghost follow smoothly, do the arrow keys, PageUp/PageDown and Tab pick the side you expect (D25), and do Enter, a click and Esc behave as expected?
 5. Set SI units and a 0.5 m grid, reload: does a new project start with them? Open an older IP project: does it keep IP and its own grid (R6.3)?
+6. Rev 2 (A13.1, R5.13): draw room A, a room B that shares only part of A's east wall, and a room C on top of A. Select A's east wall: does the Inspector show "Surface" and B's west wall as a partial partner with a sensible overlap size? Do A's floor, C's floor and C's roof show Ground, Surface and Outdoors? Move B away, resize A, delete B, and undo each: do the boundary conditions and partners follow every time? Is the wording clear enough to explain a partly shared wall?
+7. Rev 2 (R6.4): open Project settings (`p s`), enter a north angle and your site, save the project, reload and open it: are the values there? Does one Ctrl+Z undo a settings change? Does the dialog make clear that Phase 1 stores these only for a later EnergyPlus export?
+8. Rev 2 (R7.3, R7.4): read `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md`. Do they match your direction on loads (monthly heating and cooling design days, time series per room)? Which heating design-day option should the loads phase start with?
 
 ---
 
@@ -1259,18 +1529,22 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 | K4 | Non-QWERTY layouts: shortcuts follow physical key positions | Accepted for Phase 1. The manager shows what was captured. `navigator.keyboard.getLayoutMap()` labels can come later (Chrome only) |
 | K5 | Software GL in the sandbox and CI is slower than the owner's GPU | The perf gate measures main-thread time and uses sandbox numbers. CI is report-only. The owner checks the feel (§9) |
 | K6 | Float drift with the 0.3048 m grid | Rounding to 1e-6 m after every op, EPS of 0.5 mm, and unit tests with long nudge sequences |
-| K7 | Overlapping room volumes are allowed and may type oddly. Paste in place creates them on purpose | Out of scope for Phase 1. A later phase may validate them. The pasted rooms are selected, so the next move separates them |
-| K8 | CI time grows with e2e | Target under 6 of the 10 minutes. Specs share fixtures through `__solid.run('file.open', {text})` instead of drawing through the UI each time. Revision 1 adds about four e2e specs (prefs, preferences, paste preview, more navigation); the T15b and T10 PRs report the job time |
+| K7 | Overlapping room volumes are allowed and may type oddly. Paste in place creates them on purpose | Out of scope for Phase 1. A later phase may validate them. The pasted rooms are selected, so the next move separates them. Rev 2: with overlapping volumes, one surface's partner overlaps can overlap each other, so the invariants never assume they are disjoint, and a later export must resolve them before splitting (§3.13) |
+| K8 | CI time grows with e2e | Target under 6 of the 10 minutes. Specs share fixtures through `__solid.run('file.open', {text})` instead of drawing through the UI each time. Revision 1 adds about four e2e specs (prefs, preferences, paste preview, more navigation); revision 2 adds two (`inspector-surfaces`, `project-settings`) and a few steps elsewhere. The T15b, T10, T14 and T22 PRs report the job time |
 | K9 | TypeScript 7 and typescript-eslint compatibility | D19: T1 picks the newest pair that works and records it |
 | K10 | Some mouse chords never reach the page: on macOS, Ctrl+left click is usually turned into a right click (context menu); some Linux desktops take Alt+drag or Meta+drag to move windows | The defaults use only the middle button. The Preferences dialog captures what the browser actually delivers, so the user sees at once if a chord does not arrive. The owner checks it on the Mac (§9). CI under Xvfb has no window manager, so tests are not affected |
 | K11 | A modal paste preview could leave the user "stuck" | The preview panel always shows the current keys, Esc (or its rebound key) always cancels, the toolbar explains why other commands are blocked, and gestures and view commands still work (D23) |
 | K12 | Left-button gestures with modifiers (for example Shift+Left for pan) overlap with Shift-click selection | The 4 px click-versus-drag rule (§3.6): a click without movement still goes to the tool. T9 tests it |
+| K13 | (rev 2) The drag preview recomputes `deriveSurfaces` on every pointer move | The derivation is O(n²) with cheap checks (about 7,400 for 50 rooms) and is memoized per `rooms` array. T6 logs its time for 50 rooms, and T18 measures it inside the drag pointermove budget. If it ever matters, the preview can skip it, because the canvas only needs types for colours |
+| K14 | (rev 2) SPEC R5.13 says each surface is "stored" as a polygon; this plan derives it (D26) | The polygon, normal, boundary and partners are a pure function of the stored rooms, exposed through one model API, and cannot disagree with them. The owner can still ask for a derived block in the file (Q12) |
+| K15 | (rev 2) A later export needs things Phase 1 does not model: split pieces, below-grade walls, constructions, unique EnergyPlus names | Phase 1 keeps the data the split needs (overlaps in each surface's plane, D28). T23 lists the rest as open questions for the loads phase |
+| K16 | (rev 2) Spawn takes an IDF at a pinned EnergyPlus version, not epJSON (V6) | Not a Phase 1 concern. T23 records the conversion step and the version question |
 
 ---
 
 ## 11. Owner decisions (2026-12-08) and remaining open questions
 
-The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are recorded here and applied throughout this revision.
+The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are recorded here and applied throughout this revision. Spec amendment 2 (PR #4, also 2026-12-08) added R5.13, R6.4, R7.3, R7.4 and A13.1; revision 2 applies it (see the top of this plan), and Q12–Q15 below are the questions it left open.
 
 | # | Question | Owner decision | Where it is applied |
 | --- | --- | --- | --- |
@@ -1290,3 +1564,7 @@ The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are rec
 | Q9 | Default key for paste adjacent (SPEC gives none), and its side mapping | `p a`; Up/Down = north/south, Right/Left = east/west, PageUp/PageDown = above/below, Tab/Shift+Tab cycle (D25) |
 | Q10 | During a paste preview, should other shortcuts (for example undo) still work? | No. The preview keys, the mouse gestures and the view commands work. Every other command says "Finish or cancel the paste first" until the paste is placed or cancelled (D22, D23) |
 | Q11 | Zoom has no drag default in SPEC | `Ctrl+Middle` drag. The wheel always zooms as well |
+| Q12 | (rev 2) Should the project file also carry the derived surfaces (polygons, boundary conditions, partners, overlaps), for example for external tools? | No. The file holds the rooms; everything derived is recomputed on Open, so it cannot disagree with them (D26, §3.8). A read-only derived block could be added later without a schema break |
+| Q13 | (rev 2) A room with a negative base elevation (below grade): what are its boundary conditions? SPEC defines `ground` only for a floor at base 0 | Its floor is `ground` when nothing is below it (D30). Its walls stay `outdoors` or `surface` in Phase 1, because a partly buried wall would need splitting. The alternative is to forbid negative base elevations in Phase 1 |
+| Q14 | (rev 2) How should site and north angle be edited? SPEC says "a project settings panel" | A modal Project settings dialog (`p s`, toolbar), with one Save = one undo step (D32). The alternative is a non-modal panel where each field is its own undo step |
+| Q15 | (rev 2) Which direction does `northAngle` measure? SPEC gives only "degrees, default 0" | EnergyPlus's Building North Axis: clockwise from true north to the model's +y (V4, D31), so a later export copies it unchanged |
