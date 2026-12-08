@@ -1,10 +1,18 @@
 # solid: Plan for v1 Phase 1
 
-**Status:** revision 2 (architect), for owner review
+**Status:** revision 3 (architect), for owner review
 **Date:** 2026-12-08
-**Inputs:** `SPEC.md` with Spec amendments 1 and 2 (`main` 805783d), `README.md` (empty). T1 (scaffold and CI, PR #5) is in progress. No other task has started.
+**Inputs:** `SPEC.md` with Spec amendments 1, 2 and 3 (`main` e983a92), `README.md`. T1 (scaffold and CI, PR #5) is merged. T3 (PR #8) is in fix round 1. T2 starts now from the revision 2 text. No other task has started.
 
 This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, project settings, copy and paste, a performance pass and the docs.
+
+**Revision 3 (2026-12-08)** applies Spec amendment 3 (PR #9): context-dependent shortcuts (R3.9), the new shortcut-manager bullet in R3.6 and the updated A9. It also records the owner's approval of Q8–Q15 as defaulted. What changed:
+
+- **A command's context is command metadata (D34, owner decision Q16).** `Command.keyContext` (T2, unchanged) is the only source of a command's keyboard context. `BindingTable` gains an optional command → context map, so a command outside `global` that has no default shortcut still gets its context when the user binds it, when stored overrides are loaded and when a keymap file is imported (§3.3). **T4** adds the map to the package. **T8** builds it from `registry.list()` and passes it in, and gives T16 a draft table built the same way.
+- **Shortcut manager (R3.6, A9, D35).** Every binding chip shows its context. A shortcut that is also bound to a command in another context gets a "shared" marker that names the other command and its context. Searching by keys lists every command on those keys, with its context. The same keys twice in one context stay a conflict and block Save. The same keys in two contexts are allowed, shown and never flagged as a conflict (T16). T15b, the first task with a real second context, checks all of it in both browsers with the default arrow keys and with a new binding made in the manager.
+- **Open plan follow-ups.** The D20 Node range and the rule B glob (only files named `commands.ts` are exempt) were already folded into revision 2. I checked both against `main` (`package.json` and `eslint.config.js`). Revision 3 adds the one detail that was missing: T1's config also exempts unit-test files (`*.test.ts`, `*.test.tsx`) from rule B (§4).
+
+**Changes to tasks.** **T2 does not change**: `keyContext` on `Command` and `list()` reporting it are already in its text (§3.2, T2 AC 1). **T1 and T3 do not change** (T1 is merged, and T3 stays at its current scope in fix round 1). **T4** gains the context map (one more file and one more acceptance criterion). **T5** documents it in the README. **T8** passes the map in from the registry and adds `createDraft()` for T16. **T16** gets the context display, the shared marker and search by keys across contexts. **T15b** gets the real-browser A9 checks and now lists T13 as a dependency, because its acceptance criteria already use the nudge commands. This does not move the schedule, because T13 and T15a run side by side. **T19** names the A9 tests and gets one more owner check. No other task changes, and no task needs owner approval before merge. Each change is marked "(rev 3)" in its section.
 
 **Revision 2 (2026-12-08)** applies Spec amendment 2 (PR #4): EnergyPlus-ready geometry (R5.13), site and orientation (R6.4), the EnergyPlus design note (R7.3) and the time-series load hand-off (R7.4, A13.1). What changed:
 
@@ -31,13 +39,13 @@ This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. 
 | T1 | Scaffold and CI | — | — | no |
 | T2 | Command API: registry, app store, undo history, modes | T1 | T3 | no |
 | T3 | keymap: chords, sequences, binding table, contexts, conflicts | T1 | T2 | no |
-| T4 | keymap: combo matcher with active contexts | T3 | T6 | no |
+| T4 | keymap: combo matcher with active contexts (rev 3: command → context map) | T3 | T6 | no |
 | T20 | keymap: mouse gesture bindings | T4 | T6 or T7 | no |
 | T5 | keymap: DOM adapter, recorder, storage, README and API docs | T20 | T7 or T21 | no |
 | T6 | Model: rooms, surfaces, partners, boundary conditions, units (rev 2) | T2 | T4 or T20 | no |
 | T7 | Model: edit operations, site ops, surfaces correct through every op (rev 2) | T6 | T20 or T5 | no |
 | T21 | User preferences store, grid and units commands | T2, T20 | T5 | no |
-| T8 | App shell and keyboard wiring | T2, T5, T21 | T9 | no |
+| T8 | App shell and keyboard wiring (rev 3: context map from the registry) | T2, T5, T21 | T9 | no |
 | T9 | Canvas: renderer, grid, camera navigation with gesture bindings | T2, T21 | T8 | no |
 | T10 | Orbit cube, view commands, Preferences dialog | T8, T9 | T16 | no |
 | T11 | Draw box and room rendering (rev 2: `surfaces()` hook) | T7, T10 | T16, T17 or T22 | no |
@@ -45,8 +53,8 @@ This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. 
 | T13 | Surface drag and nudge | T12 | T15a | no |
 | T14 | Inspector (rev 2: boundary conditions, partners, overlaps) | T13 | T15a or T15b | no |
 | T15a | Clipboard format, paste pipeline, copy, cut, delete, paste in place | T12, T17 | T13 or T14 | no |
-| T15b | Paste previews: paste at cursor and paste adjacent | T15a, T16 | T14 | no |
-| T16 | Shortcut manager | T8 | T10, T11 | no |
+| T15b | Paste previews: paste at cursor and paste adjacent (rev 3: real-browser A9 checks) | T13, T15a, T16 | T14 | no |
+| T16 | Shortcut manager (rev 3: contexts, shared shortcuts) | T8 | T10, T11 | no |
 | T17 | Save, Open, New (rev 2: north angle and site in the file) | T6, T7, T8, T21 | T11 or T12 | no |
 | T22 | Project settings: north angle and site (new in rev 2) | T7, T8, T17 | T11 or T12 | no |
 | T18 | Responsiveness with 50 rooms | T13, T14, T15b, T17 | T23 | no |
@@ -64,7 +72,9 @@ lane 2:      T3 ─ T4 ─ T20 ─ T5 ─ T8 ─ T16 ─ T17 ─ T22 ─ T15a �
 
 In revision 1, lane 2 idled for about one task after T17, because T15a waits for T12 from lane 1. T22 fills that slot, so it costs no schedule time (D32). T23 is docs only and runs beside T18. T6, T7 and T14 grow in revision 2 and sit on lane 1, the longer lane, so revision 2 lengthens the critical path by roughly one task in total. T22 and T23 add nothing to it.
 
-No task needs the owner's approval before merge. Nothing here migrates data, handles credentials, reaches the network at runtime, or deletes existing features. Revision 1 adds browser storage (`solid.prefs.v1`), but there is no released version and no stored data to migrate yet. Revision 2 adds two fields to the project file's schema version 1, which is not released either, so no migration is needed. The owner approves this plan, and later reads the T19 acceptance walk (§9).
+Revision 3 changes no lane. T4 and T16 grow a little on lane 2, the shorter lane. T15b now also waits for T13. T13 and T15a run side by side, so T13 is normally done when T15a is. If it is not, T15b waits for it.
+
+No task needs the owner's approval before merge. Nothing here migrates data, handles credentials, reaches the network at runtime, or deletes existing features. Revision 1 adds browser storage (`solid.prefs.v1`), but there is no released version and no stored data to migrate yet. Revision 2 adds two fields to the project file's schema version 1, which is not released either, so no migration is needed. Revision 3 changes no stored format: overrides stay keyed by command id (§3.3). The owner approves this plan, and later reads the T19 acceptance walk (§9).
 
 ---
 
@@ -227,13 +237,17 @@ parseSequence('Ctrl+Shift+Z' | 's r' | 'Shift+ArrowUp'): Sequence;   // throws o
 formatSequence(seq): string;                                          // inverse of parse
 sequenceEquals(a, b): boolean;
 
-// keymap.ts (T3)
+// keymap.ts (T3; the third constructor argument is rev 3, added by T4)
 class BindingTable {
-  constructor(defaults: Binding[], overrides?: Overrides);   // a command's context comes from its defaults
+  constructor(defaults: Binding[], overrides?: Overrides, opts?: BindingTableOptions);
+  //   a command's context: opts.contexts[id] if given, else the context of its defaults, else 'global' (D34)
   all(): Binding[]; forCommand(id): Sequence[]; commandsFor(seq, context?): string[];
   set(commandId, seqs: Sequence[]): void;      // replaces that command's bindings, keeps its context
   reset(commandId?): void;                     // one command, or all
   overrides(): Overrides;                      // only what differs from the defaults
+}
+interface BindingTableOptions {               // rev 3 (T4, D34)
+  contexts?: Readonly<Record<string /* command id */, string /* context */>>;   // read with Object.entries
 }
 type Overrides = Record<string /* command id */, string[] /* formatted sequences; [] = unbound */>;
 findConflicts(bindings: Binding[]): Conflict[];       // { keys, context, commands[] }: same keys, same context, different commands
@@ -266,7 +280,17 @@ createLocalStorageStore(key: string): { load(): Overrides | null; save(o): void;
 - **single**: one chord of a named key, with or without modifiers. Examples: `Delete`, `ArrowUp`, `Shift+ArrowUp`, `F2`, `PageUp`.
 - Anything else is invalid, for example punctuation keys or a combo with a modifier in it. Punctuation depends on the keyboard layout, so Phase 1 leaves it out.
 
-**Contexts** (D22): every binding belongs to one context, `'global'` unless its command says otherwise (`keyContext`). The matcher only considers bindings whose context is active. When two active contexts bind the same keys, the more specific context (earlier in the list) wins. The app layers contexts: while a paste preview shows, the active list is `['pastePreview', 'global']`, so preview keys win, global keys still match, and the registry's mode guard (D23) decides whether a global command may run. (A user of the package can also make one context active alone to block everything else.) Conflicts are checked per context, so `ArrowLeft` can be `nudge.left` globally and `paste.side.left` in the paste preview.
+**Contexts** (D22, R3.9): every binding belongs to one context, `'global'` unless its command says otherwise (`keyContext`). The matcher only considers bindings whose context is active. When two active contexts bind the same keys, the more specific context (earlier in the list) wins. The app layers contexts: while a paste preview shows, the active list is `['pastePreview', 'global']`, so preview keys win, global keys still match, and the registry's mode guard (D23) decides whether a global command may run. (A user of the package can also make one context active alone to block everything else.) Conflicts are checked per context, so `ArrowLeft` can be `nudge.left` globally and `paste.side.left` in the paste preview.
+
+**Where a command's context comes from** (rev 3, D34, owner decision Q16). The context is part of the command's definition (`Command.keyContext`, §3.2), not of its bindings, so it is known even when the command has no default shortcut (R3.9). `BindingTable` takes it through `opts.contexts`, a map from command id to context:
+
+- A command's context is `opts.contexts[id]` when the map has it. Otherwise it is the context of the command's default bindings, as in T3. Otherwise it is `'global'`.
+- The constructor throws, naming the command and both contexts, when a default binding's `context` (with `undefined` read as `'global'`) differs from the map's entry for that command. The constructor also throws on a context that is not a non-empty string. Both are programming errors, so the app finds them at startup.
+- The context never changes after construction: `set`, `reset` and stored overrides all keep it. So a `pastePreview` command with no defaults that the user binds to `ArrowLeft` is bound in `pastePreview`, both now and after a reload or an import.
+- Without `opts`, the table behaves exactly as in T3.
+- The app builds the map from `registry.list()`, with one entry per registered command (`keyContext ?? 'global'`). It builds the default bindings from the same commands with the same contexts, so the two cannot disagree (T8, `src/keyboard/bindings.ts`).
+
+**Shared shortcuts** (rev 3, R3.6, R3.9, A9, D35): one shortcut may be bound to several commands in different contexts. This is allowed, it is not a conflict, and the shortcut manager shows it (T16). In the defaults, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` and `Escape` are each bound once in `global` and once in `pastePreview` (§3.4). Only the same keys on two different commands in the **same** context are a conflict (`findConflicts`, unchanged).
 
 **Matcher rules** (R3.3; T4's tests cover each line). "Bound" means bound in an active context (D22); bindings in inactive contexts are invisible to every rule below.
 
@@ -292,7 +316,7 @@ createLocalStorageStore(key: string): { load(): Overrides | null; save(o): void;
 
 **Recorder** (shortcut capture in the manager): a first chord with a modifier, or a named key, completes at once. Letters and digits accumulate as a combo until Enter. Esc cancels and Backspace removes the last key.
 
-**Persistence** (R3.7): the app stores only the overrides, under localStorage key `solid.keymap.v1`. A command listed in the overrides uses exactly those sequences, and `[]` means unbound. Every other command keeps its defaults, so commands added later still get their defaults. Overrides are keyed by command id, and a command's context is fixed by the command, so contexts need no change to this format. Export and import use the same JSON. Import loads into the manager's draft, and nothing is saved until the user clicks Save. This store holds keyboard bindings only. User preferences, including mouse gestures, have their own store (§3.11, owner decision Q5).
+**Persistence** (R3.7): the app stores only the overrides, under localStorage key `solid.keymap.v1`. A command listed in the overrides uses exactly those sequences, and `[]` means unbound. Every other command keeps its defaults, so commands added later still get their defaults. Overrides are keyed by command id, and a command's context is fixed by the command (D34), so contexts need no change to this format. Export and import use the same JSON. Import loads into the manager's draft, and nothing is saved until the user clicks Save. This store holds keyboard bindings only. User preferences, including mouse gestures, have their own store (§3.11, owner decision Q5).
 
 ### 3.4 Default bindings
 
@@ -332,6 +356,8 @@ Defaults live next to each command (`defaultKeys`). A unit test (T8) asserts tha
 | `paste.side.next` / `.prev` | `Tab` / `Shift+Tab` | R5.10 "cycling with a key" |
 | `paste.confirm` | `Enter` | R5.10 |
 | `paste.cancel` | `Escape` | R5.10 |
+
+The arrow keys and `Escape` are bound in both contexts. That is R3.9's own example: the arrows nudge normally and choose the side during paste adjacent. The manager shows each pair as shared, not as a conflict (§3.3, D35).
 
 Meta (Cmd) does not mirror Ctrl in any default (owner decision Q1). All other commands start unbound, and every one of them can be bound in the manager. Pan, orbit and zoom are not commands and are not in this table. Their mouse bindings are in §3.9.
 
@@ -664,7 +690,7 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | D19 | TypeScript: the newest version that `typescript-eslint` supports (7.x if supported, else the latest 5.x/6.x) | The lint toolchain must parse the code. T1 records the versions it chose |
 | D20 | Node 24 in CI, `engines.node: "^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0"` (rev 2: matches T1's implementation, from the T1 assessment) | The current LTS. The range admits only the Node lines the toolchain supports, at their current patch levels |
 | D21 | The gesture-binding model is a separate module in `packages/keymap` (`gesture.ts`). The gesture list, defaults, reserved rule, storage, camera and UI stay in the app | Same problem as key bindings (modifiers, canonical strings, overrides, conflicts), reusable by other projects, no dependencies, covered by the standalone check. See §3.9 for the rejected options |
-| D22 | Key bindings have a **context** (default `global`). The matcher takes the active contexts, most specific first; the dispatcher uses `['pastePreview', 'global']` while a preview shows | Preview keys must be reassignable bindings (R5.10) that reuse Arrow keys, Enter, Tab and Esc without conflicting with nudge and selection, and without stealing Tab when no preview shows. Layering keeps view shortcuts working during a preview |
+| D22 | Key bindings have a **context** (default `global`). The matcher takes the active contexts, most specific first; the dispatcher uses `['pastePreview', 'global']` while a preview shows | Preview keys must be reassignable bindings (R5.10) that reuse Arrow keys, Enter, Tab and Esc without conflicting with nudge and selection, and without stealing Tab when no preview shows. Layering keeps view shortcuts working during a preview. Rev 3: SPEC R3.9 now requires contexts, and D34 and D35 build on this decision |
 | D23 | Modal modes (`state.mode`) with a registry-level mode guard. Commands declare the modes they may run in | During a preview, a toolbar click or a stray shortcut cannot change the model under the ghost. Later modal tools can reuse it |
 | D24 | Units, grid and snap are settings, not undo steps. Explicit changes write the project and the preferences together. Opening a file never changes the preferences | R6.3: new projects start from what the user last chose, and opened projects keep their own values. Undoing a unit switch would leave project and preferences out of step |
 | D25 | Paste adjacent sides follow the plan view: Right/Left = east/west, Up/Down = north/south (back/front, as for room nudges), PageUp/PageDown = above/below | Matches D11's room move and the orbit cube's Front (looking from −y). All of them are rebindable |
@@ -676,6 +702,8 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | D31 | (rev 2) `northAngle` and `site` live in `Model`, so `transact` makes their edits undoable (D8). They are not `ProjectSettings` and not user preferences. `northAngle` has EnergyPlus's Building North Axis meaning, and the site fields have `Site:Location`'s meanings and ranges | R6.4 says the edits are undoable commands, while settings and preferences are not undo steps (D24). Matching EnergyPlus exactly makes a later export a copy, not a conversion (V4, V5) |
 | D32 | (rev 2) Site and north angle are edited in a modal **Project settings** dialog with a draft. Save runs one command, `project.applySettings`, which is one undo step. It is its own task, T22, in lane 2 after T17 | Lane 2 idled for one task after T17 (waiting for T12), so T22 costs no schedule time. T14 (the Inspector, the other candidate) is on the critical path and already grows with R5.13. T17 stays focused on file I/O, and T22 needs T17's save/open for its round-trip test. A draft with one Save gives one undo step for one dialog visit, like the Preferences dialog |
 | D33 | (rev 2) `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` are written together in their own docs task, T23, instead of in T19 | The EnergyPlus note needs domain reading, and the two notes must agree on the load hand-off (R7.4). A separate docs-only task runs beside T18 with no file overlap and keeps T19 to one session |
+| D34 | (rev 3) A command's keyboard context is command metadata (`Command.keyContext`, T2). `BindingTable` takes an optional command → context map (`opts.contexts`), and the app builds it from `registry.list()` (T8). **T4** adds the map to the package | R3.9: a command's context "is known even when the command has no default shortcut". Deriving it from the defaults (T3) would put a no-default `pastePreview` command in `global` the first time the user binds it. The owner agreed (Q16). Rejected: a registry rule that every command outside `global` must have defaults, because it forbids exactly the command R3.9 describes. Why T4: T3 is in fix round 1 and must not grow; T4 has not started, is next in the keymap lane, is small, and its matcher is the first consumer of `Binding.context`; T5 then documents the option in the README with the rest of the API; T8 is app code and already large, and a package change there would mix the package and the app in one PR |
+| D35 | (rev 3) The shortcut manager shows a context tag on every binding chip, a "shared" marker on keys that are also bound to a command in another context, and a key search that lists every command on the captured keys across all contexts, each with its context. Conflicts stay per context (D22) and are the only thing that blocks Save | R3.6 and A9 as amended: a cross-context share is allowed and must be visible, and must not look like an error. A separate marker style keeps a share apart from a conflict at a glance |
 
 ### 3.13 EnergyPlus-ready surfaces (R5.13, rev 2)
 
@@ -823,9 +851,11 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
     - `src/features/clipboard/commands.ts`: T15a, then T15b;
     - `src/ui/DialogHost.tsx`: T1 stub, T8, then T22 (rev 2: the `project` dialog);
     - rev 2: `src/model/surfaces.ts` and `src/model/invariants.ts`: T6, then T18 only for a measured perf fix;
-    - rev 2: `src/model/site.ts`: T7.
+    - rev 2: `src/model/site.ts`: T7;
+    - rev 3: `packages/keymap/src/keymap.ts`: T3, then T4 (the context map only);
+    - rev 3: `src/keyboard/bindings.ts`: T8. T16 only calls it (`createDraft()`, `apply`, `export`, `import`).
   - Later tasks fill in their own components and files, which T1 created as stubs.
-- **B. Commands only.** UI, canvas and keyboard code may read state (`useAppState`, `getState`, `subscribe`) and call `registry.run`. They may not import `src/core/store.ts`'s write functions or `src/core/history.ts`. ESLint `no-restricted-imports` enforces this for `src/ui/**`, `src/canvas/**`, `src/keyboard/**`, `src/prefs/**`, `src/clipboard/**` and every file under `src/features/**` except files named exactly `commands.ts` (rev 2: only `commands.ts` is exempt, not `commands.tsx`, matching T1's ESLint config). `src/clipboard/pipeline.ts` changes state only through the `CommandContext` that a command passes in. `src/prefs/storage.ts` only reads state and writes localStorage. The reviewer checks each PR for new action paths that bypass the registry (A12).
+- **B. Commands only.** UI, canvas and keyboard code may read state (`useAppState`, `getState`, `subscribe`) and call `registry.run`. They may not import `src/core/store.ts`'s write functions or `src/core/history.ts`. ESLint `no-restricted-imports` enforces this for `src/ui/**`, `src/canvas/**`, `src/keyboard/**`, `src/prefs/**`, `src/clipboard/**` and every file under `src/features/**` except files named exactly `commands.ts` (rev 2: only `commands.ts` is exempt, not `commands.tsx`, matching T1's ESLint config). Unit-test files (`*.test.ts`, `*.test.tsx`, which includes the tester's `*.tester.test.ts`) are exempt too, because tests set up state directly (rev 3: this matches T1's ESLint config, which revision 2 did not mention). `src/clipboard/pipeline.ts` changes state only through the `CommandContext` that a command passes in. `src/prefs/storage.ts` only reads state and writes localStorage. The reviewer checks each PR for new action paths that bypass the registry (A12).
 - **C. Keymap independence (A11).** Nothing under `packages/keymap/` imports from outside the package. It has no runtime `dependencies`, and it uses no React and no app types. `npm run check:keymap` must pass.
 - **D. Tests.**
   - Unit tests sit next to the code (`*.test.ts`) or in `packages/keymap/test/`. The tester adds `*.tester.test.ts` beside them.
@@ -928,11 +958,12 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 
 **Files:** `packages/keymap/src/{chord,sequence,keymap,conflicts,index}.ts`, `packages/keymap/test/{chord,sequence,keymap,conflicts}.test.ts`. **Depends on:** T1. **Parallel with:** T2.
 
-### T4 — keymap: combo matcher with active contexts
+### T4 — keymap: combo matcher with active contexts (rev 3: command → context map)
 
-**Goal:** R3.3 as a pure state machine, with the active contexts of D22.
+**Goal:** R3.3 as a pure state machine, with the active contexts of D22. Rev 3: the binding table learns each command's context from a map, so a command with no defaults keeps its context (R3.9, D34).
 
 **Build:** `packages/keymap/src/matcher.ts` as in §3.3, rules 1–5, with `opts.contexts`.
+- Rev 3 (D34): the third `BindingTable` constructor argument, `opts.contexts` (a command → context map), in `packages/keymap/src/keymap.ts`, with the rules of §3.3 "Where a command's context comes from". Export the type `BindingTableOptions` from `index.ts`. Nothing else in `keymap.ts` changes, and T3's tests pass unchanged.
 
 **Acceptance criteria:** one unit test per rule (A8, A12), with bindings `Ctrl+z`, `s r`, `s`, `g s`, `b`, `ArrowUp`, `Shift+ArrowUp`, `Escape` (all `global`):
 1. `Ctrl+z` runs at once. `ArrowUp` and `Shift+ArrowUp` run at once.
@@ -951,8 +982,15 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
     - with `['preview']`, `ArrowUp`, `Escape`, `Enter` and `Tab` run the preview bindings, and `Ctrl+z` and `b` do not run anything;
     - with `['preview', 'global']`, `ArrowUp` runs the preview binding and `Ctrl+z` runs the global one;
     - the active contexts are read on each feed, so a change between keys is honoured.
+13. Rev 3, command → context map (R3.9, D34), unit tests in `packages/keymap/test/keymap.contexts.test.ts`. Use global defaults `nudge.left` = `ArrowLeft` and `edit.undo` = `Ctrl+z`, a command `preview.side` with the default `Tab` in context `preview`, and a command `preview.extra` with **no** defaults. Build the table with `opts.contexts` `{ 'preview.side': 'preview', 'preview.extra': 'preview' }`:
+    - `set('preview.extra', [ArrowLeft])`: `all()` lists it with context `preview`. `findConflicts(all())` is empty, because `nudge.left` has `ArrowLeft` in `global`. A matcher over the table runs `nudge.left` for ArrowLeft with `['global']`, and `preview.extra` with `['preview', 'global']`;
+    - `set('preview.extra', [Tab])` gives one conflict, `{ keys: Tab, context: 'preview', commands: ['preview.side', 'preview.extra'] }` (the order of `commands` is not asserted);
+    - stored overrides `{ 'preview.extra': ['ArrowLeft'] }` passed to the constructor load in `preview`. So does a table rebuilt from `overrides()` after a `set`;
+    - `reset('preview.extra')` and `reset()` leave it unbound and still in `preview`; binding it again uses `preview`;
+    - a default binding whose context differs from the map (`preview.side` mapped to `other`) makes the constructor throw, naming the command and both contexts. A map entry that is an empty string or not a string throws too;
+    - a command in neither the defaults nor the map is `global`, as in T3. Without `opts`, every T3 test passes unchanged.
 
-**Files:** `packages/keymap/src/matcher.ts`, `packages/keymap/src/index.ts`, `packages/keymap/test/matcher.test.ts`. **Depends on:** T3. **Parallel with:** T6.
+**Files:** `packages/keymap/src/matcher.ts`, `packages/keymap/src/index.ts`, `packages/keymap/test/matcher.test.ts`, rev 3: `packages/keymap/src/keymap.ts` (the context map only) and `packages/keymap/test/keymap.contexts.test.ts`. **Depends on:** T3. **Parallel with:** T6.
 
 ### T20 — keymap: mouse gesture bindings
 
@@ -983,7 +1021,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
   - what it is and how to install it (`npm pack` or a git dependency; not published to npm yet, owner decision Q7);
   - a 20-line framework-free usage example;
   - the rules of the three shortcut kinds and of combo mode;
-  - binding contexts and how to make a modal context active (D22);
+  - binding contexts and how to make a modal context active (D22). Rev 3: the `contexts` option of `BindingTable` (`BindingTableOptions`), with a short example of a command that has no default shortcut but belongs to a modal context, and the rule that one shortcut may be bound in several contexts while the same keys twice in one context are a conflict (R3.9, D34);
   - mouse gesture bindings: the chord format, `GestureTable`, reserved chords and conflicts, with a 10-line example (§3.9);
   - the JSON formats;
   - an **API reference** with one heading per public export.
@@ -1000,7 +1038,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
    - the detach function removes the listener (R3.5).
 2. Recorder tests: `Ctrl+Shift+z` completes at once; `s`, `r`, Enter completes `s r`; Backspace edits; Esc cancels; `ArrowUp` completes at once.
 3. Storage tests: serialize then parse round-trips. Parse rejects a wrong `format`, an unknown `version`, a non-string sequence and an invalid sequence, each with a clear message. The localStorage store works against jsdom's storage (R3.7).
-4. A unit test imports `*` from `src/index.ts` and checks that every runtime export name, including the gesture exports from T20, appears as a heading in `README.md`.
+4. A unit test imports `*` from `src/index.ts` and checks that every runtime export name, including the gesture exports from T20, appears as a heading in `README.md`. Rev 3: the reviewer checks that the `BindingTable` entry documents `opts.contexts` (D34).
 5. `npm run check:keymap` passes. `packages/keymap/package.json` has no `dependencies` (A11, owner decision Q7).
 6. Manual, by the tester: `examples/vanilla.html` served from `packages/keymap/` with the built `dist/` runs a combo in Firefox and Chromium. The tester records this in TEST_REPORT.md.
 
@@ -1077,13 +1115,13 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 
 **Files:** `src/prefs/**` (+ tests), `src/features/{prefs,grid,units}/commands.ts`, `src/main.tsx`, `e2e/prefs.spec.ts`. **Depends on:** T2, T20. **Parallel with:** T5.
 
-### T8 — App shell and keyboard wiring
+### T8 — App shell and keyboard wiring (rev 3: context map from the registry)
 
-**Goal:** keys and toolbar both drive the registry, the combo panel is visible, and bindings persist (R2.2, R3.4, R3.5, R3.7, R3.8).
+**Goal:** keys and toolbar both drive the registry, the combo panel is visible, and bindings persist (R2.2, R3.4, R3.5, R3.7, R3.8). Rev 3: every command's context reaches the binding table from the registry, even without defaults (R3.9, D34).
 
 **Build:**
-- `src/keyboard/dispatcher.ts`: builds the `BindingTable` from every command's `defaultKeys` and `keyContext` plus the stored overrides, attaches `attachKeymap(window, …)`, and runs matches with `source: 'keyboard'`. It passes `contexts: () => state.mode.kind === 'idle' ? ['global'] : [state.mode.kind, 'global']` to the matcher, so a modal mode's bindings win over global ones (D22). It is paused while `state.dialog` is set. It also shows "not available" for disabled commands, and "Finish or cancel the paste first" for `reason: 'mode'`.
-- `src/keyboard/bindings.ts`: a small store holding the current `BindingTable`, with `apply(overrides)`, `export()`, `import(json)` and `resetAll()`, saved to `solid.keymap.v1`. The shortcut manager (T16) uses it.
+- `src/keyboard/dispatcher.ts`: builds the `BindingTable` from every command's `defaultKeys` and `keyContext` plus the stored overrides (through `bindings.ts`, below), attaches `attachKeymap(window, …)`, and runs matches with `source: 'keyboard'`. It passes `contexts: () => state.mode.kind === 'idle' ? ['global'] : [state.mode.kind, 'global']` to the matcher, so a modal mode's bindings win over global ones (D22). It is paused while `state.dialog` is set. It also shows "not available" for disabled commands, and "Finish or cancel the paste first" for `reason: 'mode'`.
+- `src/keyboard/bindings.ts`: a small store holding the current `BindingTable`, with `apply(overrides)`, `export()`, `import(json)` and `resetAll()`, saved to `solid.keymap.v1`. The shortcut manager (T16) uses it. Rev 3 (D34): one function, `tableInputs(commands = registry.list())`, returns `{ defaults, contexts }`. `contexts` has one entry per registered command, `keyContext ?? 'global'`, built with `Object.fromEntries`. `defaults` holds each `defaultKeys` entry parsed, with the same context. Every table the app builds comes from it: `new BindingTable(defaults, overrides, { contexts })`. That covers the startup table, the table after `apply`, `import` and `resetAll`, and `createDraft()`, which returns a fresh table with the current overrides for the manager's draft (T16). `createDraft()` reads `registry.list()` each time it is called, so it sees commands registered later (for example by a test).
 - `src/ui/Toolbar.tsx`: rendered from `registry.list()` entries that have `toolbar`. The tooltip shows the name and the current shortcut(s), and disabled commands are greyed out. Each button calls `registry.run(id, undefined, 'toolbar')`.
 - `src/ui/StatusBar.tsx`: the last command and its result, messages (including `ui.notify`), units, and snap state.
 - `src/ui/ComboPanel.tsx`: while a combo is pending, shows the keys typed so far and each candidate's keys and command name. A complete match shows "Enter → <name>". It uses `aria-live="polite"`.
@@ -1101,6 +1139,12 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 5. Unit: the defaults test above. The dispatcher pauses while `state.dialog` is set. A disabled command's shortcut is consumed and reports "not available".
 6. Unit (D22, D23): with test-only commands bound to `ArrowUp` in `global` and in a test context, and `state.mode` set to that context, `ArrowUp` runs only the context's command. A global shortcut whose command does not allow the mode is consumed and reports "Finish or cancel the paste first". A global command that allows the mode runs. Back in `idle`, `ArrowUp` runs the global command.
 7. e2e: `u t` and `g s` from the keyboard switch the units and snap shown in the status bar (T21's commands, R3.8 defaults).
+8. Unit, rev 3 (R3.9, D34): register a test-only command `test.previewOnly` with `keyContext: 'pastePreview'`, `modes: ['pastePreview']` and **no** `defaultKeys`, and a global test-only command bound to `Alt+j` by default:
+   - `tableInputs()` maps `test.previewOnly` to `pastePreview` and every registered command without `keyContext` to `global`;
+   - after `bindings.apply({ 'test.previewOnly': ['Alt+j'] })`, `bindings` holds `Alt+j` for it in `pastePreview`, and the default set plus this binding has no conflict;
+   - through the dispatcher, `Alt+j` runs the global command in `idle` and `test.previewOnly` with `state.mode` set to `pastePreview`;
+   - a fresh `bindings` store loaded from what was saved in `solid.keymap.v1` (jsdom storage), and a store after `import` of the exported JSON, both keep `test.previewOnly` in `pastePreview`;
+   - `createDraft()` returns a table with the same bindings and contexts as the current one, and changing the draft does not change the current table.
 
 **Files:** `src/keyboard/**`, `src/ui/{Toolbar,StatusBar,ComboPanel,DialogHost}.tsx` (+ CSS modules), `src/ui/PreferencesDialog.tsx` and `src/ui/shortcuts/ShortcutManager.tsx` (stubs only), `src/features/tool/commands.ts`, `src/features/keymap/commands.ts`, `src/ui/Inspector.tsx` (the test input only), `src/main.tsx`, `e2e/keyboard.spec.ts`. **Depends on:** T2, T5, T21. **Parallel with:** T9.
 
@@ -1279,9 +1323,9 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 
 **Files:** `src/clipboard/{format,pipeline}.ts`, `src/clipboard/strategies/inPlace.ts` (+ tests), `src/clipboard/types.ts` (only if a type needs a fix), `src/features/clipboard/commands.ts`, `e2e/clipboard.spec.ts`. **Depends on:** T12, T17 (`validateRoom`). **Parallel with:** T13 or T14.
 
-### T15b — Paste previews: paste at cursor and paste adjacent
+### T15b — Paste previews: paste at cursor and paste adjacent (rev 3: real-browser A9 checks)
 
-**Goal:** the two interactive paste modes of R5.10, with the ghost, the modal preview and its reassignable keys (A6.1, §3.10, D22, D23, D25).
+**Goal:** the two interactive paste modes of R5.10, with the ghost, the modal preview and its reassignable keys (A6.1, §3.10, D22, D23, D25). Rev 3: as the first task with real commands in a second context, it also checks context-dependent shortcuts end to end in both browsers (R3.9, A9, D35).
 
 **Build:**
 - `src/clipboard/strategies/atCursor.ts` and `adjacent.ts` (§3.10 table), registered with the pipeline.
@@ -1298,20 +1342,28 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 3. e2e: `p a` shows the ghost on the right (east, touching). ArrowUp moves it to the back (north), PageUp above (base = the original's top), PageDown below. Tab cycles right, back, left, front, above, below, and Shift+Tab goes back. Enter places it. Placed on the right, the shared walls of the original and the copy become internal. Placed above, the original's roof becomes a ceiling (A6.1, A2).
 4. e2e: a plain left click also confirms paste adjacent. Esc cancels it with no change.
 5. e2e: while a paste-adjacent preview shows, ArrowLeft moves the ghost and does not nudge anything; `Ctrl+Z` and a click on the toolbar Undo button both report "Finish or cancel the paste first" and change nothing (D22, D23). Pan and orbit gestures and `v t` still work, and the preview is still there afterwards.
-6. e2e (shortcut manager, R3.6): rebind `paste.side.next` to `Space`, Save: the next preview cycles with Space, and Tab no longer cycles. `ArrowLeft` on `paste.side.left` and on `nudge.left` is not shown as a conflict. Binding `Enter` to `paste.cancel` as well as `paste.confirm` is shown as a conflict. The preview panel shows the new keys.
+6. e2e (shortcut manager, R3.6): rebind `paste.side.next` to `Space`, Save: the next preview cycles with Space, and Tab no longer cycles. `ArrowLeft` on `paste.side.left` and on `nudge.left` is not shown as a conflict. Binding `Enter` to `paste.cancel` as well as `paste.confirm` is shown as a conflict. The preview panel shows the new keys. Rev 3 (R3.9, A9, D35), with the default bindings, both browsers: the `ArrowLeft` chips on `nudge.left` and `paste.side.left` show "Global" and "Paste preview", and each has the shared marker naming the other command. The same holds for `Escape` on `selection.clear` and `paste.cancel`. Capture-searching `ArrowLeft` lists exactly `nudge.left` · Global and `paste.side.left` · Paste preview. Save stays enabled throughout.
 7. e2e: the toolbar "Paste at cursor" and "Paste adjacent" buttons start the same previews as the keys. After clicking the "Paste adjacent" button, Enter places the copy and does not click the button again.
 8. Unit: `adjacent` offsets for every side on a two-room group (bounding-box based); `atCursor` with snap on and off; both strategies with options (`{ side }`, `{ at }`) place at once without a preview; without a pointer position, `atCursor` starts on the originals.
+9. Rev 3, e2e (both browsers, R3.9, A9: "binding one shortcut to two commands in different contexts is allowed … each runs only in its own context"). In the shortcut manager, add `PageUp` to `nudge.up` (global; `PageUp` is `paste.side.above` in the paste preview). No conflict is shown, both `PageUp` chips show their contexts and the shared marker, and Save is enabled. Save. Then:
+   - with a wall selected, `PageUp` pushes it out one step, exactly like ArrowUp (one `nudge.up` in `__solid.log()`, source `keyboard`);
+   - copy a room, `p a`, `PageUp`: the ghost moves above (`ghost()`), the model is unchanged, and the log shows `paste.side.above` and no `nudge.up`. Enter places the copy above;
+   - after a reload, both behaviours still hold.
+   Then bind `PageUp` to `nudge.down` as well: the manager shows a conflict between `nudge.up` and `nudge.down` in Global and disables Save (same context).
 
-**Files:** `src/clipboard/strategies/{atCursor,adjacent}.ts` (+ tests), `src/features/clipboard/commands.ts`, `src/features/paste/commands.ts`, `src/canvas/ghost.ts`, `src/canvas/Viewport.tsx` (paste preview routing only), `src/ui/PastePreviewPanel.tsx`, `src/testing/hook.ts`, `e2e/paste-preview.spec.ts`. **Depends on:** T15a, T16 (AC 6 uses the manager). **Parallel with:** T14.
+**Files:** `src/clipboard/strategies/{atCursor,adjacent}.ts` (+ tests), `src/features/clipboard/commands.ts`, `src/features/paste/commands.ts`, `src/canvas/ghost.ts`, `src/canvas/Viewport.tsx` (paste preview routing only), `src/ui/PastePreviewPanel.tsx`, `src/testing/hook.ts`, `e2e/paste-preview.spec.ts`, rev 3: `e2e/shared-shortcuts.spec.ts` (AC 9). **Depends on:** T15a, T16 (AC 6 and 9 use the manager), rev 3: T13 (AC 5, 6 and 9 use the nudge commands). **Parallel with:** T14.
 
-### T16 — Shortcut manager
+### T16 — Shortcut manager (rev 3: contexts, shared shortcuts)
 
-**Goal:** R3.1, R3.6, R3.7 in the UI (A7, A9).
+**Goal:** R3.1, R3.6, R3.7 and R3.9 in the UI (A7, A9).
 
-**Build:** `src/ui/shortcuts/ShortcutManager.tsx` (+ components) in the dialog host. `keymap.openManager` opens it. It works on a **draft** of the binding overrides:
+**Build:** `src/ui/shortcuts/ShortcutManager.tsx` (+ components) in the dialog host. `keymap.openManager` opens it. It works on a **draft** of the binding overrides, a table from `bindings.createDraft()` (T8), so every command, including one with no defaults, has its own context in the draft (D34):
 - **List and search:** every command from `registry.list()`, grouped by category, with name, description and binding chips. Commands with a `keyContext` other than `global` show it ("Active only during a paste preview"). One search box matches the command name, the description or the formatted keys. A "search by keys" toggle captures a key press with the recorder and filters by it. Pan, orbit and zoom are not commands, so they are not listed. A note links to Preferences for mouse gestures (R4.4).
+- **Contexts on every binding** (rev 3, R3.6, D35): each binding chip shows its context as a tag, for example `Ctrl+Z · Global` or `ArrowLeft · Paste preview`. The labels come from `src/ui/shortcuts/contexts.ts`: `global` → "Global", `pastePreview` → "Paste preview", and any other context id is shown as it is.
+- **Shared shortcuts** (rev 3, R3.9, D35): a chip whose keys are also bound to a different command in another context gets a "shared" marker. It names each other command and its context ("Also: Side left · Paste preview"). It uses its own neutral style, not the conflict style, it is not counted in the conflict summary, and it never disables Save. While keys are being captured for a command, the capture preview also says which commands in other contexts already use them.
+- **Search by keys** (rev 3): the result lists every command bound to exactly the captured keys, in every context, one row per command and context, each with the command name and the context tag. It does not filter by the context of the command being edited.
 - **Add, edit, remove:** capture through `createRecorder`, with a live preview of the keys. A chip can be removed.
-- **Conflicts** (A9): `findConflicts` per context (D22). Shown inline on both commands, plus a summary at the top, each with a "remove the other binding" action. **Save is disabled while exact conflicts exist.** The same keys in two contexts are not a conflict. Browser-reserved shortcuts get a warning, but are not blocked.
+- **Conflicts** (A9): `findConflicts` per context (D22). Shown inline on both commands, plus a summary at the top, each with a "remove the other binding" action. **Save is disabled while exact conflicts exist.** The same keys in two contexts are not a conflict (they are shared, above). Browser-reserved shortcuts get a warning, but are not blocked.
 - **Reset:** "Reset" per command and "Reset all" restore the defaults.
 - **Save and Cancel:** Save runs `keymap.apply { overrides }`. Cancel discards the draft.
 - **Export and import:** Export downloads `solid-keymap.json`. Import reads a file into the draft and shows any errors.
@@ -1323,13 +1375,19 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
    - after a reload they still work;
    - export, then Reset all, then import the file, then Save: the new bindings are back (A7).
    `Ctrl+Shift+R` is a hard reload in both browsers, so the test first checks that capturing it shows the browser-reserved warning. It then uses `Ctrl+Alt+R` for `selection.selectRoom` instead.
-2. e2e: binding `Ctrl+Y` to `edit.copy` shows a conflict with `edit.redo` on both rows and disables Save. Removing one makes Save available (A9).
-3. e2e: searching "undo" finds `edit.undo`. Capture-searching Ctrl+Z also finds it.
+2. e2e: binding `Ctrl+Y` to `edit.copy` shows a conflict with `edit.redo` on both rows, names the context ("Global"), and disables Save. Removing one makes Save available (A9).
+3. e2e: searching "undo" finds `edit.undo`. Capture-searching Ctrl+Z lists `edit.undo` with the context tag "Global". Rev 3: capture-searching `Ctrl+Y` lists `edit.redo` · Global.
 4. e2e: global shortcuts do not fire while the manager is open (D16). Esc closes it without saving.
 5. e2e: Reset on one command restores only that command's defaults.
-6. e2e: the manager lists no pan, orbit or zoom entry, and shows the note pointing to Preferences (R4.4). Unit, with test-only commands in a second context: the same keys in two contexts are not a conflict, and the same keys twice in one context are (D22).
+6. e2e: the manager lists no pan, orbit or zoom entry, and shows the note pointing to Preferences (R4.4). Rev 3: every binding chip shown has a context tag. (At this point every real command is `global`, so cross-context checks with real commands are in T15b AC 6 and 9.)
+7. Rev 3, component test (jsdom with `@testing-library/react`, both already dev dependencies; R3.6, R3.9, A9). Register the app's commands (`registerAll`) and these test-only commands: `test.a` (`global`, default `ArrowLeft`), `test.b` (`keyContext: 'testPreview'`, default `ArrowLeft`), `test.c` (`keyContext: 'testPreview'`, **no** defaults) and `test.d` (`global`, no defaults). Each bullet below starts from a freshly rendered manager:
+   - the `ArrowLeft` chips of `test.a` and `test.b` show "Global" and "testPreview", and each has the shared marker naming the other command and its context. No conflict is shown, the conflict summary is empty, and Save is enabled;
+   - capture-searching `ArrowLeft` lists `test.a` · Global and `test.b` · testPreview (plus any other command bound to `ArrowLeft`, each with its context);
+   - binding `ArrowLeft` to `test.c` (no defaults) shows a conflict between `test.b` and `test.c` in testPreview and disables Save. `test.a` stays shared, not in conflict. This proves that `test.c` has its context without defaults (D34). Removing the binding enables Save again;
+   - binding `ArrowLeft` to `test.d` shows a conflict with `test.a` in Global and disables Save;
+   - adding `Ctrl+Y` to `test.b` shows no conflict with `edit.redo`, and both `Ctrl+Y` chips show the shared marker. Save is enabled, and a `registry.onRun` spy sees `keymap.apply` with `test.b: ['ArrowLeft', 'Ctrl+y']` in its overrides.
 
-**Files:** `src/ui/shortcuts/**`, `src/features/keymap/commands.ts`, `e2e/shortcut-manager.spec.ts`. **Depends on:** T8. **Parallel with:** T10 or T11.
+**Files:** `src/ui/shortcuts/**` (rev 3: `contexts.ts` and the component test), `src/features/keymap/commands.ts`, `e2e/shortcut-manager.spec.ts`. **Depends on:** T8. **Parallel with:** T10 or T11.
 
 ### T17 — Save, Open, New (rev 2: north angle and site in the file)
 
@@ -1436,12 +1494,12 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 
 **Build (docs only):**
 - `README.md`: what solid is, requirements, install, run, build, test, e2e (with the sandbox notes), and the project layout, with links to the two interface notes.
-- `docs/OWNER_GUIDE.md`: the screen layout; drawing rooms; selecting; drag and nudge; the Inspector and overrides; rev 2: **boundary conditions, partners and overlaps** in the Inspector (what Outdoors, Ground and Surface mean, what "partial" means, that the boundary comes from the geometry and not the type, and that a partly shared surface is not split in Phase 1); units and grid; navigation and the orbit cube; **Preferences** (units, grid and snap as defaults for new projects, and mouse gesture bindings with the reserved plain left/right clicks); rev 2: **Project settings** (north angle as EnergyPlus's North Axis, plan north versus true north, and the site fields); copy, cut and the **three paste modes** with the preview keys; the shortcut manager (both shortcut kinds, combos, contexts, conflicts, export/import); save/open; the default shortcut table and the default gesture table. Short sentences, with steps the owner can follow.
+- `docs/OWNER_GUIDE.md`: the screen layout; drawing rooms; selecting; drag and nudge; the Inspector and overrides; rev 2: **boundary conditions, partners and overlaps** in the Inspector (what Outdoors, Ground and Surface mean, what "partial" means, that the boundary comes from the geometry and not the type, and that a partly shared surface is not split in Phase 1); units and grid; navigation and the orbit cube; **Preferences** (units, grid and snap as defaults for new projects, and mouse gesture bindings with the reserved plain left/right clicks); rev 2: **Project settings** (north angle as EnergyPlus's North Axis, plan north versus true north, and the site fields); copy, cut and the **three paste modes** with the preview keys; the shortcut manager (both shortcut kinds, combos, contexts, conflicts, export/import; rev 3: the context tag on each binding, shortcuts shared across contexts such as the arrow keys for nudge and paste side, and why a share is not a conflict); save/open; the default shortcut table and the default gesture table. Short sentences, with steps the owner can follow.
 - `packages/keymap/README.md`: final check against the code, including the gesture module.
 - `docs/ACCEPTANCE.md`: a table of A1–A14, A6.1 and A13.1, each with the test(s) that cover it, the tester's sandbox result in Firefox and Chromium, the CI Chrome result, and the owner's manual checklist (§9).
 
 **Acceptance criteria:**
-1. Every A1–A14, A6.1 and A13.1 row in `docs/ACCEPTANCE.md` names its automated tests and their results at `main`'s current head in both sandbox browsers and in CI (A12, A14). The A13.1 row names at least T6 AC 7, T7 AC 8–9, T14 AC 6–7, T15a AC 8, T17 AC 9 and T22 AC 4.
+1. Every A1–A14, A6.1 and A13.1 row in `docs/ACCEPTANCE.md` names its automated tests and their results at `main`'s current head in both sandbox browsers and in CI (A12, A14). The A13.1 row names at least T6 AC 7, T7 AC 8–9, T14 AC 6–7, T15a AC 8, T17 AC 9 and T22 AC 4. Rev 3: the A9 row names at least T3 AC 5, T4 AC 13, T8 AC 8, T16 AC 2 and 7, and T15b AC 6 and 9.
 2. Following the README from a clean clone works (the tester follows it word for word).
 3. The owner guide covers every R3.8 default, every paste preview key, every default gesture binding and every toolbar command (a tester checks this against `registry.list()` and `src/prefs/gestures.ts`), and rev 2's boundary conditions and Project settings.
 4. The README links `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` (written in T23).
@@ -1458,12 +1516,13 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 | R1.2 keymap package | T3, T4, T20, T5 |
 | R1.3 CI on PRs | T1 |
 | R2.1–R2.4 command API, undo, list | T2 (+ every feature task registers its commands) |
-| R3.1, R3.6 bind anything, manager | T3, T16, T15b (preview keys) |
+| R3.1, R3.6 bind anything, manager | T3, T4 (rev 3: a command with no defaults keeps its context when bound), T8, T16, T15b (preview keys) |
 | R3.2, R3.3 modifier shortcuts and combos | T3, T4, T8 |
 | R3.4 combo panel | T8 |
 | R3.5 editable fields | T5, T8 |
 | R3.7 persistence, export/import | T5, T8, T16 |
 | R3.8 defaults | T8 (+ each command's task) |
+| R3.9 context-dependent shortcuts (rev 3) | T2 (`keyContext` on `Command`), T3 (contexts in bindings, conflicts per context), T4 (matcher contexts; command → context map, D34), T8 (dispatcher contexts; map from the registry), T16 (context tags, shared marker, key search across contexts, D35), T15b (real preview keys; real-browser checks), T5 and T19 (docs) |
 | R4.1 grid, snap | T9, T21, T10 |
 | R4.2 orbit cube | T10 |
 | R4.3 middle pan, Shift+middle orbit, wheel zoom | T9 |
@@ -1494,7 +1553,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 | A6.1 | T15a (in place), T15b (at cursor, adjacent, Esc) |
 | A7 | T16 |
 | A8 | T4, T8, T12 |
-| A9 | T3, T16 |
+| A9 | same keys in one context are a conflict: T3 AC 5, T16 AC 2 and 7, T15b AC 6 and 9; one shortcut on two commands in different contexts is allowed and shown with both contexts: T16 AC 7 (component), T15b AC 6 and 9 (both browsers); each runs only in its own context: T4 AC 12–13, T8 AC 6 and 8, T15b AC 9; a command with no defaults keeps its context: T4 AC 13, T8 AC 8, T16 AC 7 (rev 3) |
 | A10 | T9, T10, T12, T20, T21 |
 | A11 | T1, T3, T20, T5 |
 | A12 | T2 (rule B), review of every PR, T19 |
@@ -1516,6 +1575,7 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 6. Rev 2 (A13.1, R5.13): draw room A, a room B that shares only part of A's east wall, and a room C on top of A. Select A's east wall: does the Inspector show "Surface" and B's west wall as a partial partner with a sensible overlap size? Do A's floor, C's floor and C's roof show Ground, Surface and Outdoors? Move B away, resize A, delete B, and undo each: do the boundary conditions and partners follow every time? Is the wording clear enough to explain a partly shared wall?
 7. Rev 2 (R6.4): open Project settings (`p s`), enter a north angle and your site, save the project, reload and open it: are the values there? Does one Ctrl+Z undo a settings change? Does the dialog make clear that Phase 1 stores these only for a later EnergyPlus export?
 8. Rev 2 (R7.3, R7.4): read `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md`. Do they match your direction on loads (monthly heating and cooling design days, time series per room)? Which heating design-day option should the loads phase start with?
+9. Rev 3 (R3.9, A9): open the shortcut manager (`k m`) and search by keys for ArrowLeft. Do you see both Nudge left (Global) and Side left (Paste preview), and is it clear that sharing a key across contexts is fine while the same key twice in one context is a conflict? Bind PageUp, which the paste preview uses for "above", to Nudge up as well: does PageUp nudge normally, and does it still move the ghost above during paste adjacent?
 
 ---
 
@@ -1530,7 +1590,7 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 | K5 | Software GL in the sandbox and CI is slower than the owner's GPU | The perf gate measures main-thread time and uses sandbox numbers. CI is report-only. The owner checks the feel (§9) |
 | K6 | Float drift with the 0.3048 m grid | Rounding to 1e-6 m after every op, EPS of 0.5 mm, and unit tests with long nudge sequences |
 | K7 | Overlapping room volumes are allowed and may type oddly. Paste in place creates them on purpose | Out of scope for Phase 1. A later phase may validate them. The pasted rooms are selected, so the next move separates them. Rev 2: with overlapping volumes, one surface's partner overlaps can overlap each other, so the invariants never assume they are disjoint, and a later export must resolve them before splitting (§3.13) |
-| K8 | CI time grows with e2e | Target under 6 of the 10 minutes. Specs share fixtures through `__solid.run('file.open', {text})` instead of drawing through the UI each time. Revision 1 adds about four e2e specs (prefs, preferences, paste preview, more navigation); revision 2 adds two (`inspector-surfaces`, `project-settings`) and a few steps elsewhere. The T15b, T10, T14 and T22 PRs report the job time |
+| K8 | CI time grows with e2e | Target under 6 of the 10 minutes. Specs share fixtures through `__solid.run('file.open', {text})` instead of drawing through the UI each time. Revision 1 adds about four e2e specs (prefs, preferences, paste preview, more navigation); revision 2 adds two (`inspector-surfaces`, `project-settings`) and a few steps elsewhere; revision 3 adds one short spec (`shared-shortcuts`, T15b). The T15b, T10, T14 and T22 PRs report the job time |
 | K9 | TypeScript 7 and typescript-eslint compatibility | D19: T1 picks the newest pair that works and records it |
 | K10 | Some mouse chords never reach the page: on macOS, Ctrl+left click is usually turned into a right click (context menu); some Linux desktops take Alt+drag or Meta+drag to move windows | The defaults use only the middle button. The Preferences dialog captures what the browser actually delivers, so the user sees at once if a chord does not arrive. The owner checks it on the Mac (§9). CI under Xvfb has no window manager, so tests are not affected |
 | K11 | A modal paste preview could leave the user "stuck" | The preview panel always shows the current keys, Esc (or its rebound key) always cancels, the toolbar explains why other commands are blocked, and gestures and view commands still work (D23) |
@@ -1544,7 +1604,7 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 
 ## 11. Owner decisions (2026-12-08) and remaining open questions
 
-The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are recorded here and applied throughout this revision. Spec amendment 2 (PR #4, also 2026-12-08) added R5.13, R6.4, R7.3, R7.4 and A13.1; revision 2 applies it (see the top of this plan), and Q12–Q15 below are the questions it left open.
+The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are recorded here and applied throughout this revision. Spec amendment 2 (PR #4, also 2026-12-08) added R5.13, R6.4, R7.3, R7.4 and A13.1; revision 2 applies it, and Q12–Q15 were the questions it left open. On 2026-12-08 the owner also approved revision 2 (PR #7) and **approved Q8–Q15 as defaulted**, and decided **Q16** (the context of a command with no defaults) together with Spec amendment 3 (PR #9), which revision 3 applies.
 
 | # | Question | Owner decision | Where it is applied |
 | --- | --- | --- | --- |
@@ -1555,16 +1615,14 @@ The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are rec
 | Q5 | Where are units, grid size and snap kept? | **In the project file and as persistent user preferences.** New projects start from the preferences; opened projects use their own values (SPEC R6.3) | §3.8, §3.11, D14, D24, T21, T10, T17 |
 | Q6 | Copy, cut and delete with only surfaces selected | **Do nothing** | §3.10, T15a |
 | Q7 | npm publishing | **Not in Phase 1.** `packages/keymap` stays publish-ready: no dependencies, and the standalone check stays | §3.3, §3.7, T5, T20 |
+| Q8 | When the user changes units, grid or snap in an **opened** project, should that also update the preferences for new projects? | **Yes**, as defaulted (approved 2026-12-08): every explicit change writes both. Only opening a file leaves the preferences alone | D24, §3.11, T21, T17 |
+| Q9 | Default key for paste adjacent (SPEC gives none), and its side mapping | **`p a`; Up/Down = north/south, Right/Left = east/west, PageUp/PageDown = above/below, Tab/Shift+Tab cycle**, as defaulted (approved 2026-12-08) | §3.4, D25, T15b |
+| Q10 | During a paste preview, should other shortcuts (for example undo) still work? | **No**, as defaulted (approved 2026-12-08). The preview keys, the mouse gestures and the view commands work. Every other command says "Finish or cancel the paste first" until the paste is placed or cancelled | D22, D23, T8, T15b |
+| Q11 | Zoom has no drag default in SPEC | **`Ctrl+Middle` drag**, as defaulted (approved 2026-12-08). The wheel always zooms as well | §3.9, T21, T9 |
+| Q12 | (rev 2) Should the project file also carry the derived surfaces (polygons, boundary conditions, partners, overlaps), for example for external tools? | **No**, as defaulted (approved 2026-12-08). The file holds the rooms; everything derived is recomputed on Open, so it cannot disagree with them. A read-only derived block could be added later without a schema break | D26, §3.8, K14, T17 |
+| Q13 | (rev 2) A room with a negative base elevation (below grade): what are its boundary conditions? SPEC defines `ground` only for a floor at base 0 | **Its floor is `ground` when nothing is below it; its walls stay `outdoors` or `surface` in Phase 1**, as defaulted (approved 2026-12-08). A partly buried wall would need splitting | D30, §3.13 (ST4), T6 |
+| Q14 | (rev 2) How should site and north angle be edited? SPEC says "a project settings panel" | **A modal Project settings dialog** (`p s`, toolbar), with one Save = one undo step, as defaulted (approved 2026-12-08) | D32, §3.14, T22 |
+| Q15 | (rev 2) Which direction does `northAngle` measure? SPEC gives only "degrees, default 0" | **EnergyPlus's Building North Axis**: clockwise from true north to the model's +y, as defaulted (approved 2026-12-08), so a later export copies it unchanged | V4, D31, §3.14, T23 |
+| Q16 | (rev 3; raised in the T3 assessment, PR #8) Where does a command's keyboard context come from when the command has no default shortcut? T3 takes it from the default bindings, so such a command would land in `global` when the user binds it | **The context is command metadata** (`keyContext`), and `BindingTable` takes an optional command → context map, as the architect recommended (owner, 2026-12-08; also SPEC R3.9, Spec amendment 3). T4 adds the map, and T8 passes it in from the registry. T3 does not change | §3.3, D34, T4, T5, T8, T16 |
 
-**Remaining open questions** (defaults chosen; the plan proceeds with them, and none blocks a task):
-
-| # | Question | Default in this plan |
-| --- | --- | --- |
-| Q8 | When the user changes units, grid or snap in an **opened** project, should that also update the preferences for new projects? | Yes: every explicit change writes both. Only opening a file leaves the preferences alone (D24) |
-| Q9 | Default key for paste adjacent (SPEC gives none), and its side mapping | `p a`; Up/Down = north/south, Right/Left = east/west, PageUp/PageDown = above/below, Tab/Shift+Tab cycle (D25) |
-| Q10 | During a paste preview, should other shortcuts (for example undo) still work? | No. The preview keys, the mouse gestures and the view commands work. Every other command says "Finish or cancel the paste first" until the paste is placed or cancelled (D22, D23) |
-| Q11 | Zoom has no drag default in SPEC | `Ctrl+Middle` drag. The wheel always zooms as well |
-| Q12 | (rev 2) Should the project file also carry the derived surfaces (polygons, boundary conditions, partners, overlaps), for example for external tools? | No. The file holds the rooms; everything derived is recomputed on Open, so it cannot disagree with them (D26, §3.8). A read-only derived block could be added later without a schema break |
-| Q13 | (rev 2) A room with a negative base elevation (below grade): what are its boundary conditions? SPEC defines `ground` only for a floor at base 0 | Its floor is `ground` when nothing is below it (D30). Its walls stay `outdoors` or `surface` in Phase 1, because a partly buried wall would need splitting. The alternative is to forbid negative base elevations in Phase 1 |
-| Q14 | (rev 2) How should site and north angle be edited? SPEC says "a project settings panel" | A modal Project settings dialog (`p s`, toolbar), with one Save = one undo step (D32). The alternative is a non-modal panel where each field is its own undo step |
-| Q15 | (rev 2) Which direction does `northAngle` measure? SPEC gives only "degrees, default 0" | EnergyPlus's Building North Axis: clockwise from true north to the model's +y (V4, D31), so a later export copies it unchanged |
+**Remaining open questions:** none. Revision 3 raises no new question: R3.9, R3.6 and A9 settle the manager's behaviour, and D34 and D35 record how the plan builds it.
