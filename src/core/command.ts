@@ -73,8 +73,14 @@ export interface CommandContext {
   setSelection(items: SelectionItem[]): void;
   setTool(tool: ToolId): void;
   setMode(mode: Mode): void;
-  /** Writes the project AND the same keys in prefs (D24). Not an undo step. */
-  setProjectSettings(patch: Partial<ProjectSettings>): void;
+  /**
+   * Writes the project AND the same keys in prefs (D24). Not an undo step. `prefsExtra` merges
+   * other prefs into the same publication, so one write covers both.
+   */
+  setProjectSettings(
+    patch: Partial<ProjectSettings>,
+    prefsExtra?: { gestures?: UserPrefs['gestures'] },
+  ): void;
   /** Prefs only. Not an undo step. */
   setPrefs(patch: Partial<UserPrefs>): void;
   /** Copy and cut only. Not an undo step. */

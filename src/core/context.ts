@@ -78,7 +78,10 @@ export function createContext(): CommandContext {
     setMode(mode: Mode) {
       replaceState({ ...getState(), mode });
     },
-    setProjectSettings(patch: Partial<ProjectSettings>) {
+    setProjectSettings(
+      patch: Partial<ProjectSettings>,
+      prefsExtra?: { gestures?: UserPrefs['gestures'] },
+    ) {
       const s = getState();
       const only: Partial<ProjectSettings> = {};
       for (const k of SETTING_KEYS)
@@ -86,7 +89,11 @@ export function createContext(): CommandContext {
       replaceState({
         ...s,
         project: { ...s.project, settings: { ...s.project.settings, ...only } },
-        prefs: { ...s.prefs, ...only },
+        prefs: {
+          ...s.prefs,
+          ...only,
+          ...(prefsExtra?.gestures !== undefined ? { gestures: prefsExtra.gestures } : {}),
+        },
       });
     },
     setPrefs(patch: Partial<UserPrefs>) {
