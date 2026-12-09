@@ -304,7 +304,7 @@ describe('AC8/9 seeded random ops, independent generator', () => {
           expect(deriveSurfaces(history[i]!)).toEqual(recorded[i]);
         }
       }
-    });
+    }, 120_000);
   }
   it('float drift: 1000 nudges out and back are exact', () => {
     let m = mk(rm('A', 0, 0, 4, 3));

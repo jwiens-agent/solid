@@ -29,3 +29,9 @@ None by my file plus the developer's. AC9 through the real registry relies on th
 ## Handoff notes
 - Handoff is correct and followable. `git status` showed an uncommitted two-line edit to OWNER_GUIDE.md in the worktree (a "Kanban card" line); I did not commit it.
 - The PR had no CI checks before my push (developer commits skip CI); see CI result in the card.
+
+## CI (head 8286b75): FAIL, check `ci` (run 48200101741)
+`npm test` on the runner: 5 failed, 727 passed. All five are `TestTimeoutError: Test timed out in 5000ms`:
+- `src/model/ops.surfaces.test.ts:310` (1 case) and `:396` (2 cases): the developer's 200x20 random sequences (R3, ST1 and the undo/redo run), no per-test timeout.
+- `src/model/t7.tester.test.ts:259` (2 cases): my own random loops, same cause. I fixed mine with a 120 s timeout in the next commit.
+Locally these pass (the model suite takes about 11 s) but the default 5 s limit is too tight on the runner. The developer's tests need an explicit timeout (or fewer/lighter iterations).
