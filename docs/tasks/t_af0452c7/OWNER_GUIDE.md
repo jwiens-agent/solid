@@ -59,3 +59,5 @@ Open <http://localhost:8080/examples/vanilla.html>.
 - `jsdom` does not implement `isContentEditable`, so `contenteditable` is detected through the attribute (and its ancestors). Real browsers also report `isContentEditable`, which the adapter checks first.
 - `README` says "git dependency": the package lives in `packages/keymap`, so a plain `npm install github:...` installs the whole repo; the tarball route (`npm pack`) is the reliable one until the package is published.
 - Outside `packages/keymap`: `package-lock.json` (one line for the new devDependency) and one expectation in `src/round1.tester.test.ts` (the devDependency list now includes `jsdom`).
+
+Kanban card: t_af0452c7
