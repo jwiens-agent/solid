@@ -1,12 +1,38 @@
+import { gestureChordFromEvent } from '@solid/keymap';
 import { useEffect, useRef } from 'react';
-import { WebGLRenderer } from 'three';
+import { getState, subscribe } from '../core/store';
+import { gestureTable } from '../prefs/gestures';
+import { cameraController, orbitPivot } from './camera';
+import {
+  PointerRouter,
+  pointerTracker,
+  zoomAnchor,
+  groundPointAt,
+  type PointerInput,
+} from './pointer';
+import { BACKGROUND_COLOR, SceneRenderer, setViewportProbe } from './renderer';
+import './tools/select';
+import { getTool } from './tools/types';
 
-/** Background colour of the 3D viewport. The e2e smoke test reads a pixel and compares it. */
-export const BACKGROUND_COLOR = 0x2b303b;
+export { BACKGROUND_COLOR };
+
+function inputFrom(e: PointerEvent, rect: DOMRect): PointerInput {
+  return {
+    pointerId: e.pointerId,
+    button: e.button,
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+    ctrlKey: e.ctrlKey,
+    altKey: e.altKey,
+    shiftKey: e.shiftKey,
+    metaKey: e.metaKey,
+  };
+}
 
 /**
- * Stub: creates a WebGLRenderer and clears to the background colour. T9 replaces the body.
- * `preserveDrawingBuffer` lets the smoke test read a pixel back; T9 may drop it.
+ * Mounts the renderer and routes pointer and wheel events (PLAN §3.6). The gesture table comes
+ * from the user's preferences on every press, so a change in Preferences applies at once.
+ * Plain left and plain right are never navigation; the table cannot hold them.
  */
 export function Viewport() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -14,22 +40,116 @@ export function Viewport() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    renderer.setClearColor(BACKGROUND_COLOR, 1);
-    const resize = () => {
-      const { clientWidth, clientHeight } = canvas;
-      renderer.setPixelRatio(1);
-      renderer.setSize(clientWidth, clientHeight, false);
-      renderer.clear();
+    const renderer = new SceneRenderer(canvas, cameraController);
+    const rect = () => canvas.getBoundingClientRect();
+    const settings = () => getState().project.settings;
+
+    const ndc = (x: number, y: number) => {
+      const w = Math.max(1, canvas.clientWidth);
+      const h = Math.max(1, canvas.clientHeight);
+      return { x: (x / w) * 2 - 1, y: -((y / h) * 2 - 1) };
     };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
+
+    const router = new PointerRouter({
+      controller: cameraController,
+      gestureFor: (input) => {
+        const chord = gestureChordFromEvent(input);
+        return chord ? gestureTable(getState().prefs).gestureFor(chord) : null;
+      },
+      pivot: () => orbitPivot(getState()),
+      zoomAnchor: (x, y) => {
+        renderer.syncCamera();
+        const p = ndc(x, y);
+        return zoomAnchor(renderer.camera, cameraController, p.x, p.y);
+      },
+      viewportHeight: () => Math.max(1, canvas.clientHeight),
+      tool: () => getTool(getState().tool),
+      toolsEnabled: () => getState().mode.kind === 'idle',
+      ground: (x, y) => {
+        renderer.syncCamera();
+        const p = ndc(x, y);
+        const hit = groundPointAt(renderer.camera, p.x, p.y);
+        return hit ? { x: hit.x, y: hit.y } : null;
+      },
+    });
+
+    const syncSettings = () => renderer.setGridSize(settings().gridSize);
+    syncSettings();
+    const unsubscribe = subscribe(syncSettings);
+
+    setViewportProbe(() => ({
+      frames: renderer.frames(),
+      gridSize: renderer.gridSize(),
+      toolEvents: router.toolEventCounts(),
+    }));
+
+    const onDown = (e: PointerEvent) => {
+      const input = inputFrom(e, rect());
+      if (!router.pointerDown(input)) return;
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // The pointer is already gone; the up or cancel event ends the press.
+      }
+    };
+    const onMove = (e: PointerEvent) => {
+      const r = rect();
+      renderer.syncCamera();
+      pointerTracker.update(renderer.camera, e.clientX, e.clientY, r, settings());
+      router.pointerMove(inputFrom(e, r));
+    };
+    const onUp = (e: PointerEvent) => {
+      router.pointerUp(inputFrom(e, rect()));
+    };
+    const onCancel = () => router.cancel();
+    const onLeave = () => pointerTracker.clear();
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = rect();
+      router.wheel({
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        x: e.clientX - r.left,
+        y: e.clientY - r.top,
+      });
+    };
+    // Phase 1 has no context menu, and right-button drags need the default stopped (§2).
+    const stop = (e: Event) => e.preventDefault();
+    // Firefox on Windows starts autoscroll on a middle-button mousedown.
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onCancel);
+    canvas.addEventListener('lostpointercapture', onCancel);
+    canvas.addEventListener('pointerleave', onLeave);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('contextmenu', stop);
+    canvas.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('blur', onCancel);
+
     return () => {
-      observer.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('lostpointercapture', onCancel);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('contextmenu', stop);
+      canvas.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('blur', onCancel);
+      unsubscribe();
+      setViewportProbe(null);
+      pointerTracker.clear();
+      router.cancel();
       renderer.dispose();
     };
   }, []);
 
-  return <canvas ref={canvasRef} data-testid="viewport" />;
+  return <canvas ref={canvasRef} data-testid="viewport" style={{ touchAction: 'none' }} />;
 }

@@ -1,0 +1,326 @@
+// Pointer handling for the viewport (PLAN §3.6): the cursor's ground point, and the router that
+// decides whether a press is a camera gesture (from the user's gesture bindings, R4.4) or goes
+// to the active tool. Nothing here is bound to a button or modifier; the table decides.
+import { PerspectiveCamera, Vector3 } from 'three';
+import type { GroundPoint } from '../core/command';
+import type { Vec3 } from '../model/types';
+import type { CameraController } from './camera';
+import { snapPoint, type SnapSettings } from './grid';
+import type { Tool, ToolPointerEvent } from './tools/types';
+
+/** A left press with a gesture bound to it starts the gesture only after this many pixels. */
+export const DRAG_THRESHOLD_PX = 4;
+
+const scratchNear = new Vector3();
+const scratchDir = new Vector3();
+const scratchView = new Vector3();
+
+/** The ground plane (z = 0) point under normalised device coordinates, or null on a miss. */
+export function groundPointAt(
+  camera: PerspectiveCamera,
+  ndcX: number,
+  ndcY: number,
+  z = 0,
+): Vec3 | null {
+  // The caller keeps the camera's matrices current.
+  scratchNear.set(ndcX, ndcY, 0.5).unproject(camera);
+  scratchDir.subVectors(scratchNear, camera.position);
+  if (Math.abs(scratchDir.z) < 1e-9) return null;
+  const t = (z - camera.position.z) / scratchDir.z;
+  if (!(t > 0) || !Number.isFinite(t)) return null;
+  return {
+    x: camera.position.x + scratchDir.x * t,
+    y: camera.position.y + scratchDir.y * t,
+    z,
+  };
+}
+
+/**
+ * The point a zoom moves toward: the ground under the cursor if it is in front of the camera
+ * and not absurdly far, else the point under the cursor on the plane through the target.
+ */
+export function zoomAnchor(
+  camera: PerspectiveCamera,
+  controller: CameraController,
+  ndcX: number,
+  ndcY: number,
+): Vec3 {
+  const dist = controller.distance();
+  const hit = groundPointAt(camera, ndcX, ndcY);
+  if (hit) {
+    const away = Math.hypot(
+      hit.x - camera.position.x,
+      hit.y - camera.position.y,
+      hit.z - camera.position.z,
+    );
+    if (away < dist * 50) return hit;
+  }
+  // Plane through the target, facing the camera.
+  scratchNear.set(ndcX, ndcY, 0.5).unproject(camera);
+  scratchDir.subVectors(scratchNear, camera.position).normalize();
+  controller.direction(scratchView);
+  const denom = scratchDir.dot(scratchView);
+  const t = denom > 1e-9 ? dist / denom : dist;
+  return {
+    x: camera.position.x + scratchDir.x * t,
+    y: camera.position.y + scratchDir.y * t,
+    z: camera.position.z + scratchDir.z * t,
+  };
+}
+
+/** Tracks the cursor's snapped ground point, for paste at cursor and draw box. */
+export class PointerTracker {
+  private point: GroundPoint | null = null;
+
+  /** Recomputes the point. `rect` is the canvas's bounding box. A miss clears the point. */
+  update(
+    camera: PerspectiveCamera,
+    clientX: number,
+    clientY: number,
+    rect: { left: number; top: number; width: number; height: number },
+    settings: SnapSettings,
+  ): GroundPoint | null {
+    if (!(rect.width > 0) || !(rect.height > 0)) {
+      this.point = null;
+      return null;
+    }
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1);
+    const hit = groundPointAt(camera, ndcX, ndcY);
+    this.point = hit ? snapPoint(hit, settings) : null;
+    return this.point;
+  }
+
+  clear(): void {
+    this.point = null;
+  }
+
+  /** A copy of the current point, or null when the cursor is off the canvas or misses the ground. */
+  current(): GroundPoint | null {
+    return this.point ? { x: this.point.x, y: this.point.y } : null;
+  }
+}
+
+/** The fields of a pointer event the router reads. */
+export interface PointerInput {
+  pointerId: number;
+  button: number;
+  /** CSS pixels, relative to the viewport's top-left corner. */
+  x: number;
+  y: number;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+}
+
+export interface WheelInput {
+  deltaY: number;
+  /** 0 pixels, 1 lines, 2 pages. */
+  deltaMode: number;
+  x: number;
+  y: number;
+}
+
+export interface ToolEventCounts {
+  down: number;
+  move: number;
+  up: number;
+  click: number;
+}
+
+export interface RouterDeps {
+  controller: CameraController;
+  /** The gesture bound to this press ('pan', 'orbit', 'zoom'), or null. Read from the user's prefs. */
+  gestureFor(input: PointerInput): string | null;
+  /** The orbit pivot, read when an orbit starts (R4.5). */
+  pivot(): Vec3;
+  /** The point a zoom moves toward, for a press at this viewport position. */
+  zoomAnchor(x: number, y: number): Vec3;
+  viewportHeight(): number;
+  /** The active tool, or undefined. */
+  tool(): Tool | undefined;
+  /** False while a paste preview shows: tools get no pointer events (§3.10). */
+  toolsEnabled(): boolean;
+  /** The snapped ground point under a viewport position. */
+  ground(x: number, y: number): GroundPoint | null;
+}
+
+type Active =
+  | {
+      kind: 'pending';
+      id: number;
+      gesture: string;
+      down: PointerInput;
+    }
+  | {
+      kind: 'gesture';
+      id: number;
+      button: number;
+      gesture: string;
+      lastX: number;
+      lastY: number;
+      pivot: Vec3;
+      anchor: Vec3;
+    }
+  | { kind: 'tool'; id: number; down: PointerInput; moved: boolean };
+
+function toolEvent(input: PointerInput, ground: GroundPoint | null): ToolPointerEvent {
+  return {
+    x: input.x,
+    y: input.y,
+    ground,
+    button: input.button,
+    ctrlKey: input.ctrlKey,
+    altKey: input.altKey,
+    shiftKey: input.shiftKey,
+    metaKey: input.metaKey,
+  };
+}
+
+export class PointerRouter {
+  private active: Active | null = null;
+  private readonly counts: ToolEventCounts = { down: 0, move: 0, up: 0, click: 0 };
+
+  constructor(private readonly deps: RouterDeps) {}
+
+  /** A copy of the number of events given to the tool so far. */
+  toolEventCounts(): ToolEventCounts {
+    return { ...this.counts };
+  }
+
+  /** True while a press is being tracked. */
+  isBusy(): boolean {
+    return this.active !== null;
+  }
+
+  /** Returns true when the press was claimed (a gesture is pending or running, or a tool has it). */
+  pointerDown(input: PointerInput): boolean {
+    if (this.active) return false;
+    const gesture = this.deps.gestureFor(input);
+    if (gesture) {
+      if (input.button === 0) {
+        // A left gesture waits for movement, so a plain click still reaches the tool (K12).
+        this.active = { kind: 'pending', id: input.pointerId, gesture, down: { ...input } };
+      } else {
+        this.startGesture(input.pointerId, input.button, gesture, input.x, input.y);
+      }
+      return true;
+    }
+    this.active = { kind: 'tool', id: input.pointerId, down: { ...input }, moved: false };
+    this.sendDown(input);
+    return true;
+  }
+
+  pointerMove(input: PointerInput): void {
+    const a = this.active;
+    if (!a || a.id !== input.pointerId) {
+      if (!a) this.sendMove(input);
+      return;
+    }
+    if (a.kind === 'pending') {
+      if (Math.hypot(input.x - a.down.x, input.y - a.down.y) <= DRAG_THRESHOLD_PX) return;
+      this.startGesture(a.id, a.down.button, a.gesture, a.down.x, a.down.y);
+      this.pointerMove(input);
+    } else if (a.kind === 'gesture') {
+      const dx = input.x - a.lastX;
+      const dy = input.y - a.lastY;
+      a.lastX = input.x;
+      a.lastY = input.y;
+      this.drive(a, dx, dy);
+    } else {
+      if (Math.hypot(input.x - a.down.x, input.y - a.down.y) > DRAG_THRESHOLD_PX) a.moved = true;
+      this.sendMove(input);
+    }
+  }
+
+  pointerUp(input: PointerInput): void {
+    const a = this.active;
+    if (!a || a.id !== input.pointerId || input.button !== this.buttonOf(a)) return;
+    this.active = null;
+    if (a.kind === 'pending') {
+      // No drag happened: the whole press goes to the tool as a click.
+      this.sendDown(a.down);
+      this.sendUp(input);
+      this.sendClick(input);
+    } else if (a.kind === 'tool') {
+      this.sendUp(input);
+      if (!a.moved) this.sendClick(input);
+    }
+  }
+
+  /** The pointer was lost or the window blurred. A running tool press is cancelled, not clicked. */
+  cancel(): void {
+    const a = this.active;
+    this.active = null;
+    if (a?.kind === 'tool' && this.deps.toolsEnabled()) this.deps.tool()?.cancel?.();
+  }
+
+  /** The wheel always zooms toward the cursor (R4.3). */
+  wheel(input: WheelInput): void {
+    const unit = input.deltaMode === 1 ? 16 : input.deltaMode === 2 ? 400 : 1;
+    const delta = input.deltaY * unit;
+    if (!Number.isFinite(delta) || delta === 0) return;
+    const capped = Math.max(-300, Math.min(300, delta));
+    this.deps.controller.zoomWheel(capped, this.deps.zoomAnchor(input.x, input.y));
+  }
+
+  private buttonOf(a: Active): number {
+    return a.kind === 'gesture' ? a.button : a.down.button;
+  }
+
+  private startGesture(id: number, button: number, gesture: string, x: number, y: number): void {
+    this.active = {
+      kind: 'gesture',
+      id,
+      button,
+      gesture,
+      lastX: x,
+      lastY: y,
+      pivot: gesture === 'orbit' ? this.deps.pivot() : { x: 0, y: 0, z: 0 },
+      anchor: gesture === 'zoom' ? this.deps.zoomAnchor(x, y) : { x: 0, y: 0, z: 0 },
+    };
+  }
+
+  private drive(a: Extract<Active, { kind: 'gesture' }>, dx: number, dy: number): void {
+    const c = this.deps.controller;
+    if (a.gesture === 'pan') c.pan(dx, dy, this.deps.viewportHeight());
+    else if (a.gesture === 'orbit') c.orbit(dx, dy, a.pivot);
+    else if (a.gesture === 'zoom') c.zoomDrag(dy, a.anchor);
+  }
+
+  private tool(): Tool | undefined {
+    return this.deps.toolsEnabled() ? this.deps.tool() : undefined;
+  }
+
+  private sendDown(input: PointerInput): void {
+    const tool = this.tool();
+    if (!tool) return;
+    this.counts.down++;
+    tool.pointerDown?.(toolEvent(input, this.deps.ground(input.x, input.y)));
+  }
+
+  private sendMove(input: PointerInput): void {
+    const tool = this.tool();
+    if (!tool) return;
+    this.counts.move++;
+    tool.pointerMove?.(toolEvent(input, this.deps.ground(input.x, input.y)));
+  }
+
+  private sendUp(input: PointerInput): void {
+    const tool = this.tool();
+    if (!tool) return;
+    this.counts.up++;
+    tool.pointerUp?.(toolEvent(input, this.deps.ground(input.x, input.y)));
+  }
+
+  private sendClick(input: PointerInput): void {
+    const tool = this.tool();
+    if (!tool) return;
+    this.counts.click++;
+    tool.click?.(toolEvent(input, this.deps.ground(input.x, input.y)));
+  }
+}
+
+/** The viewport's cursor tracker. Paste at cursor (T15b) and draw box (T11) read it. */
+export const pointerTracker = new PointerTracker();
