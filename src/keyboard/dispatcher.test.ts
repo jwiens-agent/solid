@@ -298,11 +298,11 @@ describe('notices sent during a run are kept (round 1)', () => {
       name: 'Notifies',
       description: 'test',
       category: 'Test',
-      defaultKeys: ['Alt+n'],
+      defaultKeys: ['Alt+m'],
       isEnabled: () => true,
       run: (ctx) => ctx.ui.notify('x'),
     });
-    press('n', { alt: true });
+    press('m', { alt: true });
     expect(getFeedback().last).toMatchObject({ id: 'test.notifies', ran: true });
     expect(getFeedback().message).toBe('x');
   });
