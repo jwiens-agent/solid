@@ -42,4 +42,4 @@ AC1 e2e + unit; AC2 unit (pivot, incl. faces); AC3 e2e rebinding; AC4 unit + e2e
 - The developer's commit has `[skip ci]` as designed; CI ran on my push.
 
 ## CI
-Check `ci` passed on head 515fbc6 (developer 0d53a04 + my tests and report): https://github.com/jwiens-agent/solid/actions/runs/48221566489 (2m1s). Steps lint, unit tests, e2e Firefox (headed under xvfb) and e2e Chrome all succeeded; "Install Firefox (cache miss)" and the report upload were skipped. This report was then updated with the link only (docs-only commit); the CI run of that commit is checked before the verdict.
+CI run for commit 515fbc6, an earlier commit and not the final PR tip (the exact-tip run URL is in the PR handoff comment and the card metadata). Check `ci` passed on head 515fbc6 (developer 0d53a04 + my tests and report): https://github.com/jwiens-agent/solid/actions/runs/48221566489 (2m1s). Steps lint, unit tests, e2e Firefox (headed under xvfb) and e2e Chrome all succeeded; "Install Firefox (cache miss)" and the report upload were skipped. This report was then updated with the link only (docs-only commit); the CI run of that commit is checked before the verdict.

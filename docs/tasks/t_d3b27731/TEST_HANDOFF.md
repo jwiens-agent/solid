@@ -31,6 +31,8 @@ No pinned counts: pass means 0 failed.
 | 10 | Ground point | `src/canvas/pointer.test.ts` "one snapped ground point" | (a) snap on: click `ground` equals `pointerTracker.current()` and is on the grid; (b) snap off: both equal the raw hit, off the grid; (c) with a stationary cursor, `current()` follows a pan, a wheel zoom, a `gridSize` change and snap off without another move; the zoom anchor stays unsnapped | R4.1, R4.5 |
 | 11 | Zoom extents fits | `src/canvas/camera.test.ts` "frameBounds keeps every corner" | At aspects 0.5, 1 and 2 all 8 corners of a 44x4x3 m box project inside NDC [-1, 1] | R4.3 |
 | 9 | View commands | `src/features/view/commands.test.ts` | home returns to (5,-7,5)→origin; zoomExtents frames the whole model (not the selection); empty model goes home | R4.3 |
+| 12 | Press/release with no prior move | `src/canvas/Viewport.test.tsx` (mounted viewport, stubbed renderer) | Pointerdown+pointerup at one point, snap on, no move before: the tool's down, up and click `ground` all deep-equal `pointerTracker.current()` and lie on the grid. A captured drag that moves/ends outside the canvas: `current()` is null; a move back inside tracks again | R4.1, R4.5 |
+| 13 | Zoom extents beyond 2 km | `src/features/view/commands.test.ts` "beyond the 2 km gesture limit" | Two rooms spanning 1,200 m, viewport aspect 0.5, `view.zoomExtents`: every AABB corner within NDC [-1, 1] on both axes and distance > 2000. From that pose one `zoomAt(0.8)` gives distance x 0.8 (no jump to 2000); `zoomAt(1.25)` leaves it unchanged. Existing clamp tests still hold for the normal range | R4.3 |
 
 ## Edge cases to try by hand
 - `npm run dev`, drag with the middle button over the canvas: no autoscroll icon; right-click shows no menu.
@@ -44,3 +46,5 @@ Round 1: fitting to the vertical FOV only fails the aspect test; using the room 
 ## Notes
 - Grid lines are cut into 10-cell segments: SwiftShader (headless Chromium) drew long lines crossing the camera plane wrongly. Do not "simplify" this.
 - `e2e/smoke.spec.ts` now samples a 9x9 block (most common colour) because the grid may cross the centre pixel.
+
+Round 2 mutation checks: removing the tracker update in down/up fails test 12; tracking an off-canvas position instead of clearing fails test 12; clamping `frameBounds` to `MAX_DISTANCE` fails test 13 (both); capping `zoomAt` at `MAX_DISTANCE` only fails the smooth zoom test of 13.

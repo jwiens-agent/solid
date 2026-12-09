@@ -85,8 +85,18 @@ export function Viewport() {
       aspect: renderer.aspect(),
     }));
 
+    // Records the position before routing, so the tracker and the tool's `ground` agree on every
+    // event. A captured pointer outside the canvas clears the tracker instead of tracking it.
+    const track = (e: PointerEvent, r: DOMRect) => {
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (x >= 0 && y >= 0 && x <= r.width && y <= r.height) pointerTracker.move(x, y);
+      else pointerTracker.clear();
+    };
     const onDown = (e: PointerEvent) => {
-      const input = inputFrom(e, rect());
+      const r = rect();
+      track(e, r);
+      const input = inputFrom(e, r);
       if (!router.pointerDown(input)) return;
       e.preventDefault();
       try {
@@ -97,11 +107,13 @@ export function Viewport() {
     };
     const onMove = (e: PointerEvent) => {
       const r = rect();
-      pointerTracker.move(e.clientX - r.left, e.clientY - r.top);
+      track(e, r);
       router.pointerMove(inputFrom(e, r));
     };
     const onUp = (e: PointerEvent) => {
-      router.pointerUp(inputFrom(e, rect()));
+      const r = rect();
+      track(e, r);
+      router.pointerUp(inputFrom(e, r));
     };
     const onCancel = () => router.cancel();
     const onLeave = () => pointerTracker.clear();

@@ -17,7 +17,7 @@ Open the URL. You should see a grid in perspective.
 3. Ctrl+middle-drag up/down, or the wheel: moves toward/away from the point under the cursor.
 4. Right-click on the canvas: no browser menu.
 5. In the browser console: `__solid.run('prefs.setGestures', {gesture:'pan', chords:['Shift+Left']})` then Shift+left-drag pans; a Shift+left click without moving does nothing to the camera. `__solid.camera()` shows the pose; `__solid.viewport()` shows frames and tool events.
-6. `__solid.run('view.home')` and `__solid.run('view.zoomExtents')` return the view. Zoom to extents on a long model keeps all of it on screen even in a narrow window.
+6. `__solid.run('view.home')` and `__solid.run('view.zoomExtents')` return the view. Zoom to extents on a long model keeps all of it on screen even in a narrow window. Zoom extents frames even very large models (over 2 km). Wheel zoom-out stops at 2 km or at the framed distance, whichever is larger; use zoom extents to get back out after zooming in.
 7. `__solid.viewport().frames` stays constant while you leave the page alone (the viewport renders no new frames while idle).
 
 ## Files to read, in order

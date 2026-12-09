@@ -166,7 +166,9 @@ export class CameraController {
     const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
     const halfH = Math.atan(Math.tan(halfV) * a);
     const fit = (radius / Math.sin(Math.min(halfV, halfH))) * 1.15;
-    const dist = clamp(fit, MIN_DISTANCE, MAX_DISTANCE);
+    // MAX_DISTANCE limits gesture zoom-out only; framing may retreat further.
+    const dist = Math.max(fit, MIN_DISTANCE);
+    if (!Number.isFinite(dist)) return;
     this.direction(tmpDir);
     this.target.set(c.x, c.y, c.z);
     this.position.copy(this.target).addScaledVector(tmpDir, -dist);
@@ -242,7 +244,8 @@ export class CameraController {
   zoomAt(factor: number, anchor: Vec3): void {
     if (!(factor > 0) || !Number.isFinite(factor) || !finiteVec(anchor)) return;
     const dist = this.distance();
-    const scale = clamp(dist * factor, MIN_DISTANCE, MAX_DISTANCE) / dist;
+    // A framed distance beyond MAX_DISTANCE can zoom in, but not further out.
+    const scale = clamp(dist * factor, MIN_DISTANCE, Math.max(MAX_DISTANCE, dist)) / dist;
     if (scale === 1) return;
     tmpPivot.set(anchor.x, anchor.y, anchor.z);
     this.position.sub(tmpPivot).multiplyScalar(scale).add(tmpPivot);
