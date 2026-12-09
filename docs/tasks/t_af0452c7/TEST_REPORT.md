@@ -110,3 +110,20 @@ npx tsc -b; npx eslint .; npx prettier --check .; npm run check:keymap   # clean
 
 ### Coverage of the round 2 required changes
 Items 1, 2 and 3 are each covered above. Uncovered: none. The OWNER_GUIDE and README fixes are checked by wording only; I read them against the architect's list only through those patterns.
+
+## Round 3 (card t_53c433b5, developer head 64ef18d)
+
+Tests: `packages/keymap/test/t5.round3.tester.test.ts` (6 cases, all PASS).
+
+| Case | Result |
+|---|---|
+| A11: no file under packages/keymap/test references OWNER_GUIDE/TEST_HANDOFF/TEST_REPORT/docs/tasks or `../../../` | PASS |
+| Shadow section: sibling input outside scope gives no onEnd; combo `s r` still runs | PASS (fails on the round 2 observeRoots: mutant check) |
+| Shadow section: input inside the section cancels exactly once | PASS |
+| Light-DOM element target: sibling input outside gives no cancel | PASS |
+| Document attach: shadow-root input still cancels once | PASS |
+| After detach, root focus does nothing | PASS |
+
+Commands: `git archive HEAD packages/keymap | tar -x -C ~/scratch/t5-r3`, then in packages/keymap `npm install && npm run build && npm test`: 23 files, 535 tests pass (package-only). Root: `npx vitest run` 673 pass before my file; `tsc --noEmit`, `eslint .`, `prettier --check .`, `npm run check:keymap` clean.
+
+Handoff: clear and followable. Chromium steps were not run (jsdom only); they are manual/browser steps.
