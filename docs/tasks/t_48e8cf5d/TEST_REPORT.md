@@ -37,3 +37,6 @@ None. e2e was not run by me (no change to e2e specs).
 
 ## Round 1, re-test after typecheck fix (head 508e22e)
 Developer fixed the two strict-index TS errors in round1.test.ts. Re-ran locally: `npx tsc -b`, eslint, prettier --check and `npx vitest run` all clean/pass, including my 8 round-1 cases in src/prefs/t21.round1.tester.test.ts. CI result is recorded in the card verdict.
+
+## Round 1, re-test after typecheck fix (head 508e22e)
+Developer fixed the two strict-index TS errors in round1.test.ts. Re-ran locally: `npx tsc -b`, eslint, prettier --check and `npx vitest run` (44 files, 878 tests) all clean/pass, including my 8 round-1 cases in src/prefs/t21.round1.tester.test.ts.
