@@ -50,3 +50,20 @@ Open the address `vite` prints.
 - The "unsaved changes" question for New is the browser's own `confirm` box, not a solid dialog.
 - The beforeunload warning is not covered by an automated browser test (browsers only show it after a
   real user interaction); the dirty flag it relies on is unit tested.
+
+## Design note for the architect
+
+- **Async picker vs synchronous registry.** §3.2 already allows `run` to return a `Promise`, so no core
+  change was needed. `file.open` without arguments calls `ctx.ui.pickFile()` first (still inside the key
+  press, so the browser allows the chooser), then loads the text exactly as `file.open { text }` does.
+  The registry reports `ran: true` at once; errors from the chosen file arrive later through `ui.notify`.
+- **Loading a project** (replace project, clear history and selection) needs `replaceState` and
+  `history.clear`. `src/features/file/commands.ts` is a `commands.ts`, so rule B lets it call them; no new
+  `CommandContext` method was added.
+- **Confirmation** uses `window.confirm` (no confirm dialog exists in `DialogId`, and adding one touches
+  `core/state.ts` and `DialogHost`). `file.new { discard: true }` skips it. Say if you want a real dialog.
+- **Outside the Files list:** `src/core/appUiPort.ts` got the real `pickFile` and `download`; one
+  existing dispatcher test moved from `Alt+N` to `Alt+M`.
+- The toolbar button for Save is named "Download project" because tests find the Preferences "Save"
+  button by a substring name.
+- Rooms in the e2e specs come from `file.open { text }`, not the draw tool (T11 not merged).
