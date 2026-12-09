@@ -165,4 +165,4 @@ Head under test: bf6609a (developer) plus this commit (docs/test script only; no
 Commands: `npm run typecheck` (clean), `npm run lint` (clean, includes prettier), `npx prettier --check .` (clean), `npm run check:keymap` (OK), `npx vitest run` (39 files, 687 tests pass), `npm run build -w @solid/keymap`, `node docs/tasks/t_af0452c7/tester/round5-replay.mjs` (Playwright Chromium; both PASS), package-only copy via `git archive HEAD packages/keymap` + `npm install && npm run build && npm test` (27 files, 549 tests pass).
 
 Acceptance criteria: the round-5 items (1 boundary by scope, 2 regression tests, 3 detach test, 4 Chromium replay) are all covered; none uncovered. Handoff note: expected "exactly one onEnd" in the Chromium step is literally true only up to the inner-input click; the final `r` yields an unrelated `no-match` onEnd.
-CI: see PR checks (recorded in the card).
+CI: first run on c6254f5 failed on lint (my replay script lacked an eslint no-undef waiver); fixed in the next commit.

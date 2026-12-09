@@ -1,3 +1,4 @@
+/* eslint-disable no-undef -- standalone Node + browser-evaluated script */
 // Round 5 Chromium replay: real clicks/keys against packages/keymap/dist/index.js.
 // Run: node docs/tasks/t_af0452c7/tester/round5-replay.mjs  (needs `npm run build -w @solid/keymap`)
 import { chromium } from 'playwright';
