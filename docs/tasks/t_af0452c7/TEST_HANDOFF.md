@@ -72,8 +72,22 @@ Run in jsdom with `npx vitest run packages/keymap/test/dom.test.ts` (expect 0 fa
 | 2(a) focus inside a root | Open root with `button1`, `input`, `button2`. Focus `button1`, press `s`, focus the input with `.focus()`, then `button2`, press `r`. No keydown between the focus moves. | Nothing runs. `onEnd` got `cancelled` exactly once (a later `no-match` end for the lone `r` is separate). |
 | 2(b) focus before attach | Same as 2(a), but `button1` gets focus before `attachKeymap`. | Same result as 2(a). |
 | 2(c) after detach | `s`, call detach, focus the input in the root. | `onEnd` not called, combo not cancelled. |
-| 2(d) from outside | `s` in the page, then focus the input inside the root. | `onEnd` gets `cancelled` once, not twice. |
+| 2(d) from outside | Focus something inside the root once, move focus outside, press `s` there, then focus the input inside the root. | `onEnd` gets `cancelled` exactly once, not twice. |
+| Scope: shadow section | `attachKeymap(section)`, `section` inside an open root, with a sibling `input` next to it (outside the section). Focus a button in the section, press `s`, focus the sibling input, then focus another button in the section and press `r`. | No `onEnd` at the sibling focus; `r` completes the combo. Focusing an input *inside* the section instead cancels exactly once. |
+| Scope: light DOM | `attachKeymap(el)`, press `s` on a button in `el`, focus an input outside `el`. | No `onEnd`. |
 | Light-DOM textbox | Button inside a light-DOM `role="textbox"` div, press `Ctrl+Z`. | Runs (non-editable). |
+
+**Chromium focus rules.** The page must have focus first, or `focusin` never fires. Manual: click the page before the steps. Automated (Playwright/CDP): enable focus emulation (`Emulation.setFocusEmulationEnabled`) and assert `document.hasFocus()` is `true` before the steps. When replaying the textbox-host fixture, create the root with `attachShadow({ mode: 'open', delegatesFocus: true })`.
+
+**Package-only check (A11).** Nothing under `packages/keymap/test/` may read outside `packages/keymap/`. Run:
+
+```
+mkdir -p ~/scratch/t5-r3 && cd ~/scratch/t5-r3 && rm -rf pkg && mkdir pkg
+git -C <worktree> archive HEAD packages/keymap | tar -x -C pkg
+cd pkg/packages/keymap && npm install && npm run build && npm test
+```
+
+Expected: install, build and tests all succeed (no ENOENT). The OWNER_GUIDE/TEST_HANDOFF document checks run in the root project (`src/t5.tester.test.ts`).
 
 ### AC2 Recorder (`test/recorder.test.ts`)
 

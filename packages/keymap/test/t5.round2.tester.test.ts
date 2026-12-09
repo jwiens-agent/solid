@@ -191,9 +191,11 @@ describe('R2 item 2: focus moves inside open shadow roots', () => {
     const outside = document.createElement('button');
     document.body.append(outside);
     const { root } = rootWith({}, html);
+    get(root, 'b1').focus(); // observe the root first
     outside.focus();
     press(outside, { key: 's' });
     get(root, 'i').focus();
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
     expect(cancelled(h)).toBe(1);
     get(root, 'b1').focus();
     expect(cancelled(h)).toBe(1);
@@ -216,15 +218,6 @@ describe('R2 item 3: docs', () => {
   it('README API entry: target needs keydown and focusin add/removeEventListener', () => {
     expect(readme).toMatch(/focusin/);
     expect(readme).toMatch(/removeEventListener/);
-  });
-  const guide = rd('../../../docs/tasks/t_af0452c7/OWNER_GUIDE.md');
-  it('OWNER_GUIDE says caller clears its own indicator and tester does not run AC6', () => {
-    expect(guide).toMatch(/onEnd/);
-    expect(guide).toMatch(/matcher\.cancel\(\)/);
-    expect(guide).not.toMatch(/tester (runs|will run) AC6/i);
-  });
-  it('TEST_HANDOFF asks for a Chromium re-run', () => {
-    expect(rd('../../../docs/tasks/t_af0452c7/TEST_HANDOFF.md')).toMatch(/Chromium/);
   });
   it('package stays standalone: no dependencies', () => {
     const pkg = JSON.parse(rd('../package.json'));

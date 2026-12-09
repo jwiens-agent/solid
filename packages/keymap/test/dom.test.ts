@@ -364,10 +364,73 @@ describe('attachKeymap', () => {
 
     it('(d) entering the root from outside cancels once', () => {
       const s = track(setup());
-      const { input } = build();
-      press(document.body, { code: 'KeyS', key: 's' });
+      const { b1, input } = build();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      b1.focus(); // the root is observed first
+      outside.focus();
+      press(outside, { code: 'KeyS', key: 's' });
       input.focus();
       expect(s.onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    describe('attach scope: element target', () => {
+      function attachTo(el: Element) {
+        const matcher = createMatcher(() => table.all());
+        const onRun = vi.fn();
+        const onEnd = vi.fn();
+        const detach = attachKeymap(el, matcher, { onRun, onEnd });
+        detachers.push(detach);
+        return { onRun, onEnd, detach };
+      }
+      function scoped() {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const root = host.attachShadow({ mode: 'open' });
+        const section = document.createElement('section');
+        const b1 = document.createElement('button');
+        const inner = document.createElement('input');
+        const b2 = document.createElement('button');
+        section.append(b1, inner, b2);
+        const sibling = document.createElement('input');
+        root.append(section, sibling);
+        return { section, b1, inner, b2, sibling };
+      }
+
+      it('shadow: a sibling input outside the section does not cancel; the combo completes', () => {
+        const { section, b1, b2, sibling } = scoped();
+        const s = attachTo(section);
+        b1.focus(); // the root is seen only if it is inside the scope
+        press(b1, keyS);
+        sibling.focus();
+        expect(s.onEnd).not.toHaveBeenCalled();
+        b2.focus();
+        press(b2, keyR);
+        expect(s.onRun).toHaveBeenCalledTimes(1);
+      });
+
+      it('shadow: an input inside the section cancels exactly once', () => {
+        const { section, b1, inner, b2 } = scoped();
+        const s = attachTo(section);
+        b1.focus();
+        press(b1, keyS);
+        inner.focus();
+        b2.focus();
+        expect(s.onEnd).toHaveBeenCalledTimes(1);
+        expect((s.onEnd.mock.calls[0]![0] as { reason: string }).reason).toBe('cancelled');
+      });
+
+      it('light DOM: a sibling input outside the element does not cancel', () => {
+        const section = document.createElement('section');
+        const b1 = document.createElement('button');
+        section.append(b1);
+        const sibling = document.createElement('input');
+        document.body.append(section, sibling);
+        const s = attachTo(section);
+        press(b1, { code: 'KeyS', key: 's' });
+        sibling.focus();
+        expect(s.onEnd).not.toHaveBeenCalled();
+      });
     });
   });
 

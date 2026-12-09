@@ -94,11 +94,6 @@ function isShadowRoot(node: unknown): node is { host: unknown } {
   );
 }
 
-/** Shadow roots on the composed path, nearest first. */
-function shadowRootsOf(event: { composedPath?(): unknown[] }): FocusRoot[] {
-  return safePath(event).filter(isShadowRoot) as unknown as FocusRoot[];
-}
-
 /**
  * Every node whose editable state decides the event: the path origin, the host of each shadow root
  * on the path before the retargeted `event.target`, and `event.target`. Light-DOM ancestors are not
@@ -230,7 +225,12 @@ export function attachKeymap(
   const roots = new Set<FocusRoot>();
   function observeRoots(event: { composedPath?(): unknown[] }): void {
     if (!attached) return;
-    for (const root of shadowRootsOf(event)) {
+    // Only roots inside the attach scope: those before `target` on the path. The supplemental
+    // listeners must never hear more than `target` itself hears.
+    const path = safePath(event);
+    const end = path.indexOf(target);
+    if (end < 0) return;
+    for (const root of path.slice(0, end).filter(isShadowRoot) as unknown as FocusRoot[]) {
       if (roots.has(root)) continue;
       roots.add(root);
       root.addEventListener('focusin', onFocusIn);
