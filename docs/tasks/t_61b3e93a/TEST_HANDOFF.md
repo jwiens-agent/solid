@@ -13,9 +13,10 @@ export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
 ## Full suite
 
 - `npm run typecheck && npm run lint` : no output errors.
-- `npm test` : **77 files, 1375 tests pass**.
-- `npm run e2e:chromium` : **62 pass** (7 are `e2e/draw.spec.ts`).
+- `npm test` : **80 files, 1407 tests pass**.
+- `npm run e2e:chromium` : **84 pass** (11 are `e2e/draw.spec.ts`).
 - `npm run e2e:firefox` : **62 pass** (headed; wraps itself in xvfb on Linux).
+- The AC3 colour test read a wrong pixel once in a full Firefox run (passed on rerun alone and with the draw specs); rerun it if it fails.
 - If port 4173 is taken, copy `playwright.config.ts` to a temporary config with another port; do not commit it.
 
 ## Cases (all in `e2e/draw.spec.ts` unless noted)
@@ -45,3 +46,14 @@ Unit tests: `src/canvas/tools/drawBox.test.ts`, `src/canvas/sceneSync.test.tsx`,
 ## Notes
 
 Rooms are named "Room 1", "Room 2"... (T14 will rename). `screenPoint` was added in T11 (not T12) because AC3 needs it.
+
+## Round 1 cases
+
+| # | What | Input | Expected | AC |
+|---|------|-------|----------|----|
+| 10 | Stale gesture, first corner | `b`, one click, move, click toolbar Select (`[data-command="tool.select"]`) | `__solid.drawPreview()` is `{phase:'idle',preview:false}`; then `b` and one click gives phase `second`, no height prompt, no room | M1 |
+| 11 | Stale gesture, height phase | `b`, two clicks, toolbar Select | `height-prompt` gone, preview false, no room | M1 |
+| 12 | Height typed with real keys | Cases 1 and 8 | Pass using `keyboard.type` (select-all, then type; no `fill`) | — |
+| 13 | Unit tests | `drawBox.test.ts`, `pointer.test.ts` | SI default `3.05 m`; leaving the tool resets the gesture; a tool whose down switches tool does not get up/click/cancel sent to the new tool; a taller wall hiding a lower roof gives the ground, an unhidden roof (edges included) stacks | D1, D2, M1, R5.1 |
+
+The edge case "a press exactly on a room's edge counts as on its roof" now reads: only when that roof is the nearest face under the pixel.

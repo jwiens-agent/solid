@@ -2,6 +2,7 @@
 import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
 import { screenPoint, type ScreenPoint } from '../canvas/sceneSync';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
+import { getDrawState, previewBox } from '../canvas/tools/drawBox';
 import type { CommandSource, RunEvent, RunResult } from '../core/command';
 import { registry } from '../core/registry';
 import type { AppState } from '../core/state';
@@ -53,6 +54,8 @@ export interface SolidHook {
   surfaces(): { surfaces: Surface[]; violations: string[] };
   /** Where a face's centre shows on the page, for real mouse clicks and pixel reads (T11). */
   screenPoint(roomId: string, face: FaceKey): ScreenPoint | null;
+  /** The draw box gesture phase and whether the scene draws a preview now (T11, M1). */
+  drawPreview(): { phase: string; preview: boolean };
 }
 
 declare global {
@@ -88,6 +91,10 @@ export function installTestHook(target: Window = window): SolidHook {
       };
     },
     screenPoint,
+    drawPreview: () => {
+      const d = getDrawState();
+      return { phase: d.phase, preview: previewBox(d) !== null };
+    },
     bindings: {
       apply: (o) => bindings.apply(o),
       resetAll: () => bindings.resetAll(),

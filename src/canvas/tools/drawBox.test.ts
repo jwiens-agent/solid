@@ -154,18 +154,34 @@ describe('height validation', () => {
     expect(getDrawState().error).toBeNull();
   });
 
-  it('SI projects use metres and a 3 m default', () => {
+  it('SI projects use metres and a 3.05 m default (R5.1)', () => {
     const s = createInitialState();
     initStore({
       ...s,
       project: { ...s.project, settings: { ...s.project.settings, units: 'SI' } },
     });
-    expect(defaultHeightText()).toBe('3 m');
+    expect(defaultHeightText()).toBe('3.05 m');
     expect(parseHeight('2.4')).toEqual({ ok: true, metres: 2.4 });
   });
 });
 
 describe('Esc (AC4)', () => {
+  it('leaving the tool by any route drops a half-made gesture (M1)', () => {
+    activate();
+    drawBoxTool.pointerDown?.(at(20, 10));
+    expect(getDrawState().phase).toBe('down');
+    registry.run('tool.select', undefined, 'test');
+    expect(getDrawState().phase).toBe('idle');
+    activate();
+    drawBoxTool.pointerDown?.(at(20, 10));
+    drawBoxTool.pointerUp?.(at(20, 10));
+    drawBoxTool.pointerDown?.(at(60, 40));
+    expect(getDrawState().phase).toBe('height');
+    registry.run('tool.select', undefined, 'test');
+    expect(getDrawState().phase).toBe('idle');
+    expect(getState().project.model.rooms).toHaveLength(0);
+  });
+
   it('cancels the drawing in every phase, leaves the tool and adds no undo step', () => {
     for (const steps of [0, 1, 2, 3]) {
       initStore(createInitialState());
@@ -248,6 +264,27 @@ describe('work plane (A2)', () => {
     expect(
       pickTopElevation([lower], { origin: { x: 2, y: 1, z: 20 }, dir: { x: 0, y: 0, z: 1 } }),
     ).toBeNull();
+  });
+
+  it('a wall that hides a lower roof gives the ground; an unhidden roof still stacks (D1)', () => {
+    const tall = createRoom({
+      id: 'T',
+      name: 'T',
+      x: 5,
+      y: 0,
+      width: 2,
+      depth: 3,
+      base: 0,
+      height: 10,
+    });
+    // A ray from the east lands on lower's roof edge (x=4, z=3) when nothing is in the way.
+    const onRoof = { origin: { x: 8, y: 1, z: 7 }, dir: { x: -1, y: 0, z: -1 } };
+    expect(pickTopElevation([lower], onRoof)).toBe(3);
+    // The taller room's east wall (x=7) is hit first, so it hides the roof: the ground.
+    expect(pickTopElevation([lower, tall], onRoof)).toBeNull();
+    // Straight down onto the roof, nothing hiding it: still stacks, edges included.
+    expect(pickTopElevation([lower, tall], ray(2, 1))).toBe(3);
+    expect(pickTopElevation([lower, tall], ray(4, 3))).toBe(3);
   });
 
   it('a first press on a roof sets the work plane to that top', () => {

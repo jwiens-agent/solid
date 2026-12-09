@@ -5,7 +5,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { GroundPoint } from '../../core/command';
 import { registry } from '../../core/registry';
-import { getState } from '../../core/store';
+import { getState, subscribe } from '../../core/store';
 import { DRAG_THRESHOLD_PX, groundPointAt, viewportNdc, type GroundSource } from '../pointer';
 import { snapPoint } from '../grid';
 
@@ -68,9 +68,9 @@ export function resetDraw(): void {
   for (const l of [...listeners]) l();
 }
 
-/** The default room height in the project's units: 10 ft or 3 m. */
+/** The default room height in the project's units: 10 ft or 3.05 m. */
 export function defaultHeight(): number {
-  return getState().project.settings.units === 'IP' ? 10 * FOOT : 3;
+  return getState().project.settings.units === 'IP' ? 10 * FOOT : 3.05;
 }
 
 function unitSystem(): 'ip' | 'si' {
@@ -134,20 +134,54 @@ export function createDrawBoxHost(src: GroundSource): DrawBoxHost {
   };
 }
 
-/** The elevation of the nearest room top face the ray crosses, or null. */
+/**
+ * The elevation of the top face a press lands on, or null for the ground. The nearest hit
+ * among all six faces of every room box decides: a top face gives its elevation, a wall (or
+ * nothing) gives the ground, so a taller room hides the roof behind it. Edges are inclusive.
+ */
 export function pickTopElevation(rooms: readonly Room[], ray: Ray): number | null {
-  if (Math.abs(ray.dir.z) < 1e-9) return null;
-  let best: { t: number; z: number } | null = null;
+  const org = [ray.origin.x, ray.origin.y, ray.origin.z];
+  const dir = [ray.dir.x, ray.dir.y, ray.dir.z];
+  let best: { t: number; top: number | null } | null = null;
   for (const r of rooms) {
-    const z = round6(r.base + r.height);
-    const t = (z - ray.origin.z) / ray.dir.z;
-    if (!(t > 0) || !Number.isFinite(t)) continue;
-    const x = ray.origin.x + ray.dir.x * t;
-    const y = ray.origin.y + ray.dir.y * t;
-    if (x < r.x || x > r.x + r.width || y < r.y || y > r.y + r.depth) continue;
-    if (!best || t < best.t) best = { t, z };
+    const lo = [r.x, r.y, r.base];
+    const hi = [r.x + r.width, r.y + r.depth, round6(r.base + r.height)];
+    let tMin = 0;
+    let tMax = Infinity;
+    let enter = -1; // axis of the entry face
+    let miss = false;
+    for (let i = 0; i < 3; i++) {
+      const o = org[i] ?? 0;
+      const d = dir[i] ?? 0;
+      const l = lo[i] ?? 0;
+      const h = hi[i] ?? 0;
+      if (Math.abs(d) < 1e-12) {
+        if (o < l || o > h) {
+          miss = true;
+          break;
+        }
+        continue;
+      }
+      let t1 = (l - o) / d;
+      let t2 = (h - o) / d;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      // On a tie (a ray through an edge) the top face wins: top edges are inclusive.
+      if (t1 > tMin || (i === 2 && t1 === tMin && (dir[2] ?? 0) < 0)) {
+        tMin = t1;
+        enter = i;
+      }
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) {
+        miss = true;
+        break;
+      }
+    }
+    if (miss || !(tMax > 0) || !Number.isFinite(tMin)) continue;
+    // Entry through the top face: the ray comes down onto it.
+    const top = enter === 2 && (dir[2] ?? 0) < 0 ? (hi[2] ?? null) : null;
+    if (!best || tMin < best.t) best = { t: tMin, top };
   }
-  return best ? best.z : null;
+  return best ? best.top : null;
 }
 
 export interface Footprint {
@@ -267,6 +301,11 @@ export const drawBoxTool: Tool = {
 };
 
 registerTool(drawBoxTool);
+
+// Any way of leaving the tool drops a half-made gesture, so it cannot come back stale (M1).
+subscribe(() => {
+  if (getState().tool !== 'drawBox') resetDraw();
+});
 
 /**
  * Esc while the draw box tool is active cancels the drawing, in the capture phase so it works

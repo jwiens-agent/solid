@@ -20,6 +20,7 @@ interface RoomInfo {
   height: number;
 }
 interface Hook {
+  drawPreview(): { phase: string; preview: boolean };
   run(id: string, args?: unknown): { ran: boolean; reason?: string };
   state(): { tool: string; project: { model: { rooms: RoomInfo[] } } };
   camera(): { animating: boolean };
@@ -131,6 +132,12 @@ async function clickAt(page: Page, p: { x: number; y: number }) {
   await page.mouse.up();
 }
 
+/** Replaces the focused height with real key presses (select all, then type). */
+async function typeHeight(page: Page, text: string) {
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(text);
+}
+
 /** b, two clicks, a height and Enter. */
 async function drawBox(
   page: Page,
@@ -143,7 +150,7 @@ async function drawBox(
   await clickAt(page, a);
   await clickAt(page, b);
   await expect(page.getByTestId('height-input')).toBeVisible();
-  if (h !== undefined) await page.getByTestId('height-input').fill(h);
+  if (h !== undefined) await typeHeight(page, h);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('height-prompt')).toHaveCount(0);
 }
@@ -190,7 +197,7 @@ test.describe('draw box (T11)', () => {
     const input = page.getByTestId('height-input');
     await expect(input).toBeVisible();
     await expect(input).toBeFocused();
-    await input.fill("12'");
+    await typeHeight(page, "12'");
     await page.keyboard.press('Enter');
 
     const list = await rooms(page);
@@ -424,6 +431,42 @@ test.describe('draw box (T11)', () => {
     const log = await hook(page, (h) => h.log().filter((e) => e.id === 'room.drawBox'));
     expect(log.map((e) => e.source)).toEqual(['toolbar', 'mouse', 'keyboard']);
     expect(log.every((e) => e.ran)).toBe(true);
+  });
+
+  test('toolbar Select after the first corner drops the gesture (M1)', async ({ page }) => {
+    await load(page);
+    await view(page, 'view.top');
+    const m = await topMapping(page);
+    await page.keyboard.press('b');
+    await clickAt(page, m.at(m.g0.x - 4 * STEP, m.g0.y - 3 * STEP));
+    const far = m.at(m.g0.x + 4 * STEP, m.g0.y + 3 * STEP);
+    await page.mouse.move(far.x, far.y);
+    expect(await hook(page, (h) => h.drawPreview())).toEqual({ phase: 'second', preview: true });
+    await page.locator('[data-command="tool.select"]').click();
+    expect(await tool(page)).toBe('select');
+    expect(await hook(page, (h) => h.drawPreview())).toEqual({ phase: 'idle', preview: false });
+    // b and one click must start a new first corner, not open the height prompt.
+    await page.keyboard.press('b');
+    await clickAt(page, m.at(m.g0.x + 4 * STEP, m.g0.y + 3 * STEP));
+    await expect(page.getByTestId('height-prompt')).toHaveCount(0);
+    expect(await hook(page, (h) => h.drawPreview().phase)).toBe('second');
+    expect(await rooms(page)).toHaveLength(0);
+  });
+
+  test('toolbar Select in the height phase drops the prompt and adds no room (M1)', async ({
+    page,
+  }) => {
+    await load(page);
+    await view(page, 'view.top');
+    const m = await topMapping(page);
+    await page.keyboard.press('b');
+    await clickAt(page, m.at(m.g0.x - 4 * STEP, m.g0.y - 3 * STEP));
+    await clickAt(page, m.at(m.g0.x + 4 * STEP, m.g0.y + 3 * STEP));
+    await expect(page.getByTestId('height-prompt')).toBeVisible();
+    await page.locator('[data-command="tool.select"]').click();
+    await expect(page.getByTestId('height-prompt')).toHaveCount(0);
+    expect(await hook(page, (h) => h.drawPreview())).toEqual({ phase: 'idle', preview: false });
+    expect(await rooms(page)).toHaveLength(0);
   });
 
   test('the legend lists the five surface types', async ({ page }) => {
