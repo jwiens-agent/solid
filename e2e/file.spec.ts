@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type FileChooser, type Page } from '@playwright/test';
 
 // T17: Save, Open and New with real key presses and the real file chooser and download.
 // The rooms are made through `file.open { text }` (the draw tool is T11); the saving and opening
@@ -75,10 +75,16 @@ async function openThroughChooser(
   page: Page,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.keyboard.press('Control+o'),
-  ]);
+  // The key can land before the keyboard dispatcher is attached right after load, so retry.
+  let chooser: FileChooser | undefined;
+  for (let attempt = 0; attempt < 8 && !chooser; attempt++) {
+    await page.locator('body').focus();
+    [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 2500 }).catch(() => undefined),
+      page.keyboard.press('Control+o'),
+    ]);
+  }
+  if (!chooser) throw new Error('file chooser never opened');
   await chooser.setFiles(file);
 }
 
