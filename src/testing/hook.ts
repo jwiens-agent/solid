@@ -1,4 +1,6 @@
 // window.__solid: the test hook for unit and e2e tests (PLAN T2).
+import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
+import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import type { CommandSource, RunEvent, RunResult } from '../core/command';
 import { registry } from '../core/registry';
 import type { AppState } from '../core/state';
@@ -19,6 +21,10 @@ export interface SolidHook {
   state(): AppState;
   commands(): CommandInfo[];
   log(): RunEvent[];
+  /** Camera pose, the orbit pivot it would use now, and whether a view animation runs (T9). */
+  camera(): CameraInfo;
+  /** Frames drawn, the drawn grid's size and tool event counts; null before the canvas mounts (T9). */
+  viewport(): ViewportInfo | null;
 }
 
 declare global {
@@ -44,6 +50,8 @@ export function installTestHook(target: Window = window): SolidHook {
         defaultKeys: [...(c.defaultKeys ?? [])],
       })),
     log: () => [...log],
+    camera: () => cameraController.info(orbitPivot(getState())),
+    viewport: viewportInfo,
   };
   target.__solid = hook;
   return hook;

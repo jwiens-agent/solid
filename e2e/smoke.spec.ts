@@ -23,11 +23,19 @@ test('loads, shows the layout and a cleared WebGL canvas', async ({ page, browse
     const renderer = String(
       ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
     );
-    const pixel = new Uint8Array(4);
-    const x = Math.floor(gl.drawingBufferWidth / 2);
-    const y = Math.floor(gl.drawingBufferHeight / 2);
-    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    return { renderer, pixel: Array.from(pixel) };
+    // The grid may cross the centre, so read a small block and take its most common colour.
+    const size = 9;
+    const block = new Uint8Array(size * size * 4);
+    const x = Math.floor(gl.drawingBufferWidth / 2) - 4;
+    const y = Math.floor(gl.drawingBufferHeight / 2) - 4;
+    gl.readPixels(x, y, size, size, gl.RGBA, gl.UNSIGNED_BYTE, block);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < block.length; i += 4) {
+      const key = `${block[i]},${block[i + 1]},${block[i + 2]},${block[i + 3]}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const [best = '0,0,0,0'] = [...counts.entries()].sort((p, q) => q[1] - p[1])[0] ?? [];
+    return { renderer, pixel: best.split(',').map(Number) };
   });
 
   expect(info, 'a WebGL2 context exists on the viewport canvas').not.toBeNull();
