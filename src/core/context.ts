@@ -3,7 +3,7 @@ import type { ClipboardPayload } from '../clipboard/types';
 import type { Model } from '../model/types';
 import type { CommandContext, UiPort } from './command';
 import * as history from './history';
-import type { Mode, ProjectSettings, SelectionItem, ToolId, UserPrefs } from './state';
+import type { DialogId, Mode, ProjectSettings, SelectionItem, ToolId, UserPrefs } from './state';
 import { commitState, emitStore, getState, replaceState } from './store';
 
 const noop = () => {};
@@ -116,6 +116,11 @@ function notifyAll(): void {
   } finally {
     history.notify();
   }
+}
+
+/** Internal to src/core: the UI port opens and closes dialogs (D16). Not an undo step. */
+export function setDialog(dialog: DialogId | null): void {
+  replaceState({ ...getState(), dialog });
 }
 
 /** Internal to src/core: undo and redo restore the model and the selection. */
