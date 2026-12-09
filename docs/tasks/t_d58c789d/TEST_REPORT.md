@@ -51,3 +51,21 @@ The handoff was accurate and could be followed. Not verified: plain Esc cannot b
 ## CI
 
 See the verdict on the card for the CI check results on the final head.
+
+## Round 1 (card t_6358e9a8), head 487b3dc plus this commit
+
+New file: `e2e/shortcut-manager.round1.tester.spec.ts` (5 cases, chromium and firefox, all pass):
+
+| Case | Result |
+|---|---|
+| Item 3: Preferences link opens directly with a clean draft | pass |
+| Item 3: with unsaved changes it asks; Keep editing keeps the draft; Discard opens Preferences, nothing saved | pass |
+| Item 4: capture hint says plain Esc cannot be recorded and names Reset, Reset all, import; Esc cancels capture only, second Esc closes | pass |
+| Item 2: keyboard only, Alt+C then Enter adds a chip; Alt+C then Esc adds none | pass |
+| Item 1 (real app): `view.orbitToSelection` listed, no gesture ids | pass |
+
+Item 1 mutation: adding `test('view.pan', undefined)` to the component test setup makes "shows the paste-preview note and no pan, orbit or zoom entry" fail (1 failed, 19 passed); reverted.
+
+Commands: `npm run typecheck && npm run lint && npm test --silent && npm run build && npm run check:keymap` (clean); `npx vitest run` (76 files, 1367 tests pass, includes the developer's component tests for items 2-4 against T10's real commands); `npx prettier --check .` clean; `npm run e2e:chromium` (72 passed, 67 plus my 5); `npm run e2e:firefox` (72 passed).
+
+Uncovered criteria: none. Not verified by me: the OWNER_GUIDE manual check "remove Esc from Clear selection" (command not registered on this branch; the developer's component test uses `test.e`). Handoff was accurate.
