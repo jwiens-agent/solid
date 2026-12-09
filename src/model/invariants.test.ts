@@ -3,7 +3,7 @@ import { checkSurfaceInvariants } from './invariants';
 import { deriveSurfaces, makeSurfaceSet } from './surfaces';
 import type { Surface } from './surfaces';
 import { box, fixtures, modelOf } from './testFixtures';
-import type { Vec3 } from './types';
+import type { Room, Vec3 } from './types';
 
 /** A deep, mutable copy of the derived surfaces, for breaking by hand. */
 function copyAll(model = fixtures.F1()): Surface[] {
@@ -84,5 +84,99 @@ describe('checkSurfaceInvariants', () => {
     const out = violations(all);
     expect(out.some((m) => m.startsWith('A:east:') && m.includes('outside'))).toBe(true);
     expect(out.some((m) => m.startsWith('B:east:') && m.includes('Z:west'))).toBe(true);
+  });
+  it('returns [] for every §3.13 fixture', () => {
+    for (const [name, make] of Object.entries(fixtures)) {
+      expect(checkSurfaceInvariants(make()), name).toEqual([]);
+    }
+  });
+});
+
+describe('geometric partner check (independent of surfaces.ts)', () => {
+  /** Drop the A:east <-> B:west link on both sides, keeping boundary and type consistent. */
+  function dropLink(all: Surface[]): void {
+    for (const id of ['A:east', 'B:west']) {
+      const s = find(all, id);
+      s.partners = [];
+      s.boundary = 'outdoors';
+      s.type = { auto: 'externalWall', effective: 'externalWall', overridden: false };
+    }
+  }
+  it('flags a partner link dropped on both sides', () => {
+    const all = copyAll();
+    dropLink(all);
+    const out = violations(all);
+    expect(out).toContain('A:east: missing partner B:west');
+    expect(out).toContain('B:west: missing partner A:east');
+  });
+  it('flags overlaps shrunk the same way on both sides', () => {
+    const all = copyAll();
+    for (const id of ['A:east', 'B:west']) {
+      const p = find(all, id).partners[0]!;
+      p.overlap = p.overlap.map((v) => ({ ...v, y: v.y === 0 ? 1 : 2 })) as Vec3[];
+      p.area = 3;
+      p.full = false;
+    }
+    const out = violations(all);
+    expect(out.some((m) => m.startsWith('A:east:') && m.includes('true intersection'))).toBe(true);
+    expect(out.some((m) => m.startsWith('B:west:') && m.includes('true intersection'))).toBe(true);
+    expect(out.some((m) => m.startsWith('A:east:') && m.includes('area'))).toBe(true);
+  });
+  it('flags a partner rewritten to a non-opposite face, with the back-link changed', () => {
+    const all = copyAll();
+    const a = find(all, 'A:east');
+    const b = find(all, 'B:west');
+    a.partners = [{ ...a.partners[0]!, surfaceId: 'B:north', face: 'north' }];
+    find(all, 'B:north').partners = [{ ...b.partners[0]!, surfaceId: 'A:east', face: 'east' }];
+    b.partners = [];
+    const out = violations(all);
+    expect(out).toContain('A:east: partner B:north is not the opposite face');
+    expect(out).toContain('A:east: missing partner B:west');
+  });
+  it('flags a wrong overlap area on both sides', () => {
+    const all = copyAll(fixtures.P1());
+    for (const id of ['A:east', 'B:west']) find(all, id).partners[0]!.area = 10;
+    const out = violations(all, fixtures.P1());
+    expect(out.some((m) => m.startsWith('A:east:') && m.includes('true area'))).toBe(true);
+    expect(out.some((m) => m.startsWith('B:west:') && m.includes('true area'))).toBe(true);
+  });
+  it('flags a partner listed twice', () => {
+    const all = copyAll();
+    const a = find(all, 'A:east');
+    a.partners = [a.partners[0]!, a.partners[0]!];
+    expect(violations(all).some((m) => m.startsWith('A:east:') && m.includes('twice'))).toBe(true);
+  });
+  it('checks 50 rooms in well under 50 ms and logs the time', () => {
+    const rooms = [];
+    for (let k = 0; k < 2; k++)
+      for (let j = 0; j < 5; j++)
+        for (let i = 0; i < 5; i++) rooms.push(box(i * 4, j * 3, 4, 3, k * 3, 3, `r${i}${j}${k}`));
+    const m = modelOf(...rooms);
+    const set = deriveSurfaces(m);
+    const t0 = performance.now();
+    const out = checkSurfaceInvariants(m, set);
+    const ms = performance.now() - t0;
+    console.log(`checkSurfaceInvariants(50 rooms): ${ms.toFixed(2)} ms`);
+    expect(out).toEqual([]);
+    expect(ms).toBeLessThan(50);
+  });
+});
+
+describe('type overrides in the checker', () => {
+  const withOverrides = (typeOverrides: unknown) =>
+    modelOf({ ...box(0, 0, 4, 3, 0, 3, 'A'), typeOverrides } as unknown as Room);
+  it('does not throw on null, non-object or inherited overrides', () => {
+    for (const bad of [null, undefined, 5, 'x', Object.create({ north: 'roof' })]) {
+      const m = withOverrides(bad);
+      expect(() => checkSurfaceInvariants(m)).not.toThrow();
+      expect(checkSurfaceInvariants(m)).toEqual([]);
+    }
+  });
+  it('reports an invalid override value by surface, not a misleading message', () => {
+    const out = checkSurfaceInvariants(withOverrides({ north: 'bogus' }));
+    expect(out).toEqual(['A:north: invalid type override "bogus"']);
+  });
+  it('accepts a valid override', () => {
+    expect(checkSurfaceInvariants(withOverrides({ top: 'roof' }))).toEqual([]);
   });
 });

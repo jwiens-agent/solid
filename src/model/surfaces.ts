@@ -86,11 +86,21 @@ export function makeSurfaceSet(all: readonly Surface[]): SurfaceSet {
   return Object.freeze(set);
 }
 
-function overrideOf(room: Room, face: FaceKey): SurfaceType | undefined {
-  const overrides = room.typeOverrides;
+/**
+ * The raw override value of a face, exactly as stored: undefined when there is
+ * none. Never throws: null or non-object `typeOverrides` and inherited keys
+ * count as no override. Shared by deriveSurfaces and the invariant checker.
+ */
+export function rawOverrideOf(room: Room, face: FaceKey): unknown {
+  const overrides: unknown = room.typeOverrides;
   if (overrides === null || typeof overrides !== 'object') return undefined;
   if (!Object.hasOwn(overrides, face)) return undefined;
-  const t = overrides[face];
+  return (overrides as Record<string, unknown>)[face];
+}
+
+/** The valid override of a face, or undefined (none, or an invalid value is ignored). */
+export function overrideOf(room: Room, face: FaceKey): SurfaceType | undefined {
+  const t = rawOverrideOf(room, face);
   return isSurfaceType(t) ? t : undefined;
 }
 

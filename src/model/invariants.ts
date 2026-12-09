@@ -10,12 +10,20 @@ import {
   rectPolygon,
   round6,
 } from './geometry';
-import { FACE_ORDER, faceBounds, faceNormal, roomCenter } from './room';
-import { deriveSurfaces, surfaceId } from './surfaces';
+import { FACE_ORDER, faceBounds, faceNormal, isSurfaceType, roomCenter } from './room';
+import { deriveSurfaces, rawOverrideOf, surfaceId } from './surfaces';
 import type { Partner, Surface, SurfaceSet } from './surfaces';
 import type { FaceKey, Model, Room, SurfaceType, Vec3 } from './types';
 
 const AXES = ['x', 'y', 'z'] as const;
+
+function show(value: unknown): string {
+  try {
+    return typeof value === 'string' ? JSON.stringify(value) : String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
 
 function sameVec(a: Vec3, b: Vec3, tol: number = EPS): boolean {
   return distance(a, b) <= tol;
@@ -82,6 +90,99 @@ function checkPartner(s: Surface, p: Partner, set: SurfaceSet, out: string[]): v
   if (p.full !== full) out.push(`${s.id}: full flag for ${p.surfaceId} should be ${full}`);
 }
 
+/** Opposite faces, written out here on purpose: independent of surfaces.ts. */
+const OPPOSITE: Record<FaceKey, FaceKey> = {
+  east: 'west',
+  west: 'east',
+  north: 'south',
+  south: 'north',
+  top: 'bottom',
+  bottom: 'top',
+};
+
+/** Overlap of two ranges as [lo, hi], or null when not longer than EPS. */
+function overlapRange(
+  a: readonly [number, number],
+  b: readonly [number, number],
+): [number, number] | null {
+  const lo = Math.max(a[0], b[0]);
+  const hi = Math.min(a[1], b[1]);
+  return round6(hi - lo) > EPS ? [lo, hi] : null;
+}
+
+/** The true intersection of two faces, or null when not coplanar or not overlapping. */
+function trueIntersection(
+  ra: Room,
+  fa: FaceKey,
+  rb: Room,
+  fb: FaceKey,
+): { u: [number, number]; v: [number, number]; plane: number; area: number } | null {
+  const a = faceBounds(ra, fa);
+  const b = faceBounds(rb, fb);
+  if (!approxEq(a.plane, b.plane)) return null;
+  const u = overlapRange(a.u, b.u);
+  const v = overlapRange(a.v, b.v);
+  if (!u || !v) return null;
+  return { u, v, plane: a.plane, area: round6((u[1] - u[0]) * (v[1] - v[0])) };
+}
+
+/**
+ * Partners against the geometry (independent of surfaces.ts): a brute-force
+ * O(rooms²) scan. Every true opposite, coplanar, overlapping face pair must be
+ * listed on both surfaces with the exact overlap and area; every listed partner
+ * must be such a pair.
+ */
+function checkPartnersAgainstGeometry(model: Model, set: SurfaceSet, out: string[]): void {
+  const rooms = model.rooms;
+  const byId = new Map<string, Room>();
+  for (const r of rooms) if (!byId.has(r.id)) byId.set(r.id, r);
+  for (let i = 0; i < rooms.length; i++) {
+    const ra = rooms[i]!;
+    for (const fa of FACE_ORDER) {
+      const s = set.get(surfaceId(ra.id, fa));
+      if (!s) continue; // reported as missing elsewhere
+      const listed = new Map<string, Partner>();
+      for (const p of s.partners) listed.set(p.surfaceId, p);
+      const fb = OPPOSITE[fa];
+      for (let j = 0; j < rooms.length; j++) {
+        if (j === i) continue;
+        const rb = rooms[j]!;
+        const hit = trueIntersection(ra, fa, rb, fb);
+        if (!hit) continue;
+        const pid = surfaceId(rb.id, fb);
+        const p = listed.get(pid);
+        if (!p) {
+          out.push(`${s.id}: missing partner ${pid}`);
+          continue;
+        }
+        if (!samePolygon(p.overlap, rectPolygon(fa, hit.plane, hit.u, hit.v))) {
+          out.push(`${s.id}: overlap with ${pid} is not the true intersection`);
+        }
+        if (!approxEq(p.area, hit.area, 1e-6)) {
+          out.push(`${s.id}: overlap area with ${pid} is ${p.area}, true area is ${hit.area}`);
+        }
+      }
+      const seenIds = new Set<string>();
+      for (const p of s.partners) {
+        if (seenIds.has(p.surfaceId)) {
+          out.push(`${s.id}: partner ${p.surfaceId} is listed twice`);
+          continue;
+        }
+        seenIds.add(p.surfaceId);
+        const rb = byId.get(p.roomId);
+        if (!rb || p.surfaceId !== surfaceId(p.roomId, p.face)) continue; // reported by checkPartner
+        if (rb === ra) {
+          out.push(`${s.id}: partner ${p.surfaceId} is on the same room`);
+        } else if (p.face !== fb) {
+          out.push(`${s.id}: partner ${p.surfaceId} is not the opposite face`);
+        } else if (!trueIntersection(ra, fa, rb, p.face)) {
+          out.push(`${s.id}: partner ${p.surfaceId} is not coplanar with a true overlap`);
+        }
+      }
+    }
+  }
+}
+
 function checkSurface(room: Room, face: FaceKey, set: SurfaceSet, out: string[]): void {
   const s = set.get(surfaceId(room.id, face));
   if (!s) {
@@ -146,7 +247,13 @@ function checkSurface(room: Room, face: FaceKey, set: SurfaceSet, out: string[])
   // 7. type
   const auto = autoType(face, hasPartner);
   if (s.type.auto !== auto) out.push(`${s.id}: auto type is ${s.type.auto}, expected ${auto}`);
-  const ov = Object.hasOwn(room.typeOverrides, face) ? room.typeOverrides[face] : undefined;
+  const raw = rawOverrideOf(room, face);
+  let ov: SurfaceType | undefined;
+  if (isSurfaceType(raw)) {
+    ov = raw;
+  } else if (raw !== undefined) {
+    out.push(`${s.id}: invalid type override ${show(raw)}`);
+  }
   if (s.type.effective !== (ov ?? auto) || s.type.overridden !== (ov !== undefined)) {
     out.push(`${s.id}: effective type or overridden flag does not follow the override`);
   }
@@ -174,6 +281,7 @@ export function checkSurfaceInvariants(
     }
     for (const face of FACE_ORDER) checkSurface(room, face, set, out);
   }
+  checkPartnersAgainstGeometry(model, set, out);
   const expected = model.rooms.length * 6;
   if (set.all.length !== expected) {
     out.push(`set: expected ${expected} surfaces in total, found ${set.all.length}`);
