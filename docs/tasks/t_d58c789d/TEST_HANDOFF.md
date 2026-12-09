@@ -22,6 +22,13 @@ npm run e2e:firefox          # headed; wraps itself in xvfb-run without a displa
 
 Expected: vitest 69 files, 1286 tests, all passing (this branch added 15 tests in `src/ui/shortcuts/ShortcutManager.test.tsx`). Playwright: `e2e/shortcut-manager.spec.ts` has 7 tests, passing in both browsers (14 runs); the other specs are unchanged.
 
+## Fix round 1 checks (architect's items 1-4)
+
+9. **Item 1, test regex.** In `ShortcutManager.test.tsx`, the test "shows the paste-preview note and no pan, orbit or zoom entry" uses `/(^|\.)(pan|orbit|zoom)$/i`. Expected: it passes with `view.orbitToSelection` registered (main with T10 merged). To confirm it still bites, add `test('view.pan', undefined);` after `test('test.d', undefined);` in `beforeAll`: that test must fail. Remove the line again.
+10. **Item 2, keyboard-only add.** Component tests "keyboard only: ..." (Enter adds, Tab is not prevented, Esc cancels, Enter applies a search). E2E test `keyboard only: Enter adds the captured keys and Enter on Save saves them` (both browsers). By hand: open the manager, Tab to "Add a shortcut to Toggle snap", Enter, `Alt+C`, Enter: chip `Alt+c` appears; Tab to Save, Enter: saved.
+11. **Item 3, Preferences link.** Component test "Preferences opens directly with a clean draft, and asks first with unsaved changes". By hand: with an unchanged draft the link opens Preferences; after removing a chip it shows "Opening Preferences closes this window and loses your unsaved shortcut changes." with "Discard changes and open Preferences" and "Keep editing"; Keep editing leaves the draft as it was.
+12. **Item 4, Esc (option A).** Component test "a removed Esc shortcut comes back with that command Reset, and the hint says so" (uses a test command `test.e` with default `Escape`, because "Clear selection" is not registered yet). The capture hint says plain Esc cannot be recorded and that a removed Esc shortcut comes back only with that command's Reset, Reset all, or by importing a file. The same text is in README.md and OWNER_GUIDE.md (manual check 11).
+
 ## What is NOT in the e2e as written in the plan
 
 `edit.copy` and `selection.selectRoom` do not exist yet (T14 and T15a). The e2e uses commands that exist today with the same kinds of keys: `grid.toggleSnap` (was `g s`) takes `Alt+C` and `units.toggle` (was `u t`) takes `Ctrl+Alt+R`. `edit.undo` takes `u n` as in the plan. The Ctrl+Shift+R reserved-warning check is done on `units.toggle`. Ctrl+Y conflict (AC 2) uses `grid.toggleSnap`.

@@ -4,15 +4,22 @@
 import { chordFromEvent, type Chord } from '@solid/keymap';
 import { useEffect, useRef } from 'react';
 
-export function useKeyCapture(active: boolean, onChord: (chord: Chord) => void) {
+export function useKeyCapture(
+  active: boolean,
+  onChord: (chord: Chord) => void,
+  passThrough?: (e: KeyboardEvent) => boolean,
+) {
   const handler = useRef(onChord);
+  const pass = useRef(passThrough);
   useEffect(() => {
     handler.current = onChord;
+    pass.current = passThrough;
   });
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
+      if (pass.current?.(e)) return; // the key keeps its normal behaviour (Tab, a focused button)
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;

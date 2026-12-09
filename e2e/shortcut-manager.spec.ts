@@ -271,3 +271,33 @@ test('AC6: no pan, orbit or zoom entry, a note about Preferences, and a context 
   await page.getByTestId('gesture-note').getByRole('button', { name: 'Preferences' }).click();
   await expect(page.getByTestId('dialog-prefs')).toBeVisible();
 });
+
+test('keyboard only: Enter adds the captured keys and Enter on Save saves them', async ({
+  page,
+}) => {
+  await open(page);
+  // Move focus with the keyboard model (focus + Enter), never a mouse click.
+  await row(page, 'grid.toggleSnap')
+    .getByRole('button', { name: /^Add a shortcut to/ })
+    .focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('capture-panel')).toBeVisible();
+  await page.keyboard.press('Alt+c');
+  await expect(page.getByRole('button', { name: 'Add shortcut', exact: true })).toBeVisible();
+  await page.keyboard.press('Enter'); // confirms: adds the binding
+  await expect(page.getByTestId('capture-panel')).toHaveCount(0);
+  await expect(chip(page, 'grid.toggleSnap', 'Alt+c')).toBeVisible();
+  // Tab is not swallowed during a finished capture
+  await startAdd(page, 'units.toggle');
+  await page.keyboard.press('F9');
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('capture-panel')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+  await page.keyboard.press('Escape'); // still cancels
+  await expect(page.getByTestId('capture-panel')).toHaveCount(0);
+  await save(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('dialog-shortcuts')).toHaveCount(0);
+  expect(await keysOf(page, 'grid.toggleSnap')).toContain('Alt+c');
+  expect(await keysOf(page, 'units.toggle')).not.toContain('F9');
+});

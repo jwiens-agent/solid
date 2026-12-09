@@ -64,6 +64,7 @@ beforeAll(() => {
   test('test.b', 'testPreview', ['ArrowLeft']);
   test('test.c', 'testPreview');
   test('test.d', undefined);
+  test('test.e', undefined, ['Escape']); // stands in for a command with a default Esc
 });
 
 beforeEach(() => {
@@ -199,7 +200,80 @@ describe('manager behaviour', () => {
     render(<ShortcutManager />);
     expect(screen.getByTestId('gesture-note').textContent).toContain('Preferences');
     const ids = screen.getAllByTestId('command-row').map((r) => r.getAttribute('data-command')!);
-    expect(ids.filter((id) => /pan|orbit|zoom\.(in|out|wheel)/i.test(id))).toEqual([]);
+    expect(ids.filter((id) => /(^|\.)(pan|orbit|zoom)$/i.test(id))).toEqual([]);
+  });
+
+  it('the gesture-id pattern rejects gesture ids and accepts view.orbitToSelection', () => {
+    const re = /(^|\.)(pan|orbit|zoom)$/i;
+    for (const id of ['view.pan', 'view.orbit', 'view.zoom', 'pan']) expect(re.test(id)).toBe(true);
+    expect(re.test('view.orbitToSelection')).toBe(false);
+  });
+
+  it('keyboard only: Enter adds the captured keys, Tab is not swallowed, Esc cancels', () => {
+    render(<ShortcutManager />);
+    fireEvent.click(within(row('test.d')).getByRole('button', { name: /^Add a shortcut to/ }));
+    press('F6');
+    expect(screen.getByRole('button', { name: 'Add shortcut', hidden: false })).toBeTruthy();
+    // fireEvent returns false when the handler called preventDefault
+    expect(fireEvent.keyDown(document.body, { key: 'Tab', code: 'Tab' })).toBe(true);
+    expect(screen.getByTestId('capture-panel')).toBeTruthy();
+    expect(fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter' })).toBe(false);
+    expect(screen.queryByTestId('capture-panel')).toBeNull();
+    expect(chip('test.d', 'F6')).toBeTruthy();
+    // Esc still cancels a finished capture
+    fireEvent.click(within(row('test.d')).getByRole('button', { name: /^Add a shortcut to/ }));
+    press('F7');
+    press('Escape');
+    expect(screen.queryByTestId('capture-panel')).toBeNull();
+    expect(chip('test.d', 'F7')).toBeNull();
+  });
+
+  it('keyboard only: Enter after a finished capture applies it as the search in search-by-keys mode', () => {
+    render(<ShortcutManager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search by keys' }));
+    press('z', { ctrl: true });
+    press('Enter');
+    expect(screen.getByTestId('keys-results')).toBeTruthy();
+    expect(
+      screen.getAllByTestId('keys-result').map((r) => r.getAttribute('data-command')),
+    ).toContain('edit.undo');
+  });
+
+  it('Preferences opens directly with a clean draft, and asks first with unsaved changes', () => {
+    const open = vi.fn();
+    const off = registry.onRun((e: RunEvent) => {
+      if (e.id === 'prefs.open') open();
+    });
+    render(<ShortcutManager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('prefs-confirm')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ctrl+z from Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('prefs-confirm').textContent).toContain('unsaved');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByTestId('prefs-confirm')).toBeNull();
+    expect(chip('edit.undo', 'Ctrl+z')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes and open Preferences' }));
+    expect(open).toHaveBeenCalledTimes(2);
+    off();
+  });
+
+  it('a removed Esc shortcut comes back with that command Reset, and the hint says so', () => {
+    render(<ShortcutManager />);
+    const esc = { command: 'test.e' };
+    const name = 'Test E';
+    fireEvent.click(screen.getByRole('button', { name: `Remove Escape from ${name}` }));
+    expect(chip(esc!.command, 'Escape')).toBeNull();
+    fireEvent.click(within(row(esc!.command)).getByRole('button', { name: /^Add a shortcut to/ }));
+    expect(screen.getByTestId('capture-panel').textContent).toMatch(/plain Esc cannot be recorded/);
+    expect(screen.getByTestId('capture-panel').textContent).toMatch(/Reset all/);
+    press('Escape');
+    expect(chip(esc!.command, 'Escape')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Reset ${name}` }));
+    expect(chip(esc!.command, 'Escape')).toBeTruthy();
   });
 
   it('Reset restores only that command, Reset all restores every command', () => {

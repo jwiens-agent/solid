@@ -63,6 +63,8 @@ function download(filename: string, contents: string) {
 
 export function ShortcutManager() {
   const [draft] = useState<BindingTable>(() => bindings.createDraft());
+  const [initial] = useState(() => JSON.stringify(draft.overrides()));
+  const [askPrefs, setAskPrefs] = useState(false);
   const [, setTick] = useState(0);
   const redraw = () => setTick((t) => t + 1);
   const [query, setQuery] = useState('');
@@ -98,25 +100,53 @@ export function ShortcutManager() {
     redraw();
   };
 
-  useKeyCapture(capture !== null, (chord) => {
-    const c = captureRef.current;
-    if (c === null) return;
-    const plainEsc =
-      chord.key === 'Escape' && !chord.ctrl && !chord.alt && !chord.shift && !chord.meta;
-    if (c.state.status === 'done') {
-      if (plainEsc) setCapture(null); // keys are complete; only Esc (cancel) still means something
-      return;
-    }
-    const state = c.rec.feed(chord);
-    if (state.status === 'cancelled') {
-      setCapture(null);
-    } else if (state.status === 'done' && c.target.kind === 'search') {
-      setKeysQuery(state.keys);
-      setCapture(null);
-    } else {
-      setCapture({ ...c, state });
-    }
-  });
+  useKeyCapture(
+    capture !== null,
+    (chord) => {
+      const c = captureRef.current;
+      if (c === null) return;
+      const plainEsc =
+        chord.key === 'Escape' && !chord.ctrl && !chord.alt && !chord.shift && !chord.meta;
+      if (c.state.status === 'done') {
+        // Keys are complete: Esc cancels, Enter confirms (Tab is let through, see below).
+        if (plainEsc) setCapture(null);
+        else if (
+          chord.key === 'Enter' &&
+          !chord.ctrl &&
+          !chord.alt &&
+          !chord.shift &&
+          !chord.meta
+        ) {
+          if (c.target.kind === 'add') addBinding(c.target.command, c.state.keys);
+          else {
+            setKeysQuery(c.state.keys);
+            setCapture(null);
+          }
+        }
+        return;
+      }
+      const state = c.rec.feed(chord);
+      if (state.status === 'cancelled') {
+        setCapture(null);
+      } else if (state.status === 'done' && c.target.kind === 'search') {
+        setKeysQuery(state.keys);
+        setCapture(null);
+      } else {
+        setCapture({ ...c, state });
+      }
+    },
+    (e) => {
+      if (captureRef.current?.state.status !== 'done') return false;
+      if (e.key === 'Tab') return true;
+      // Enter on a button inside the capture panel presses that button.
+      return (
+        e.key === 'Enter' &&
+        e.target instanceof Element &&
+        e.target.closest('[data-testid="capture-panel"]') !== null &&
+        e.target.closest('button') !== null
+      );
+    },
+  );
 
   const save = () => {
     setError(null);
@@ -259,7 +289,9 @@ export function ShortcutManager() {
         </p>
         <p className={styles.hint}>
           Letters and digits make a multi-key shortcut: press Enter when you are done. Backspace
-          removes the last key. Esc cancels, so plain Esc cannot be recorded here.
+          removes the last key. Esc cancels the capture, so plain Esc cannot be recorded here. If
+          you remove an Esc shortcut, it comes back only with that command&apos;s Reset, Reset all,
+          or by importing a file.
         </p>
         {state.error && (
           <p role="alert" className={styles.warn} data-testid="capture-error">
@@ -303,12 +335,33 @@ export function ShortcutManager() {
         <button
           type="button"
           className={styles.link}
-          onClick={() => registry.run('prefs.open', undefined, 'dialog')}
+          onClick={() => {
+            if (JSON.stringify(draft.overrides()) === initial) {
+              registry.run('prefs.open', undefined, 'dialog');
+            } else setAskPrefs(true);
+          }}
         >
           Preferences
         </button>
         .
       </p>
+      {askPrefs && (
+        <div role="alertdialog" className={styles.conflict} data-testid="prefs-confirm">
+          <p>Opening Preferences closes this window and loses your unsaved shortcut changes.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAskPrefs(false);
+              registry.run('prefs.open', undefined, 'dialog');
+            }}
+          >
+            Discard changes and open Preferences
+          </button>{' '}
+          <button type="button" onClick={() => setAskPrefs(false)}>
+            Keep editing
+          </button>
+        </div>
+      )}
 
       <div className={styles.tools}>
         <input
