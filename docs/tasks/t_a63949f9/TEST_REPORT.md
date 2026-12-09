@@ -39,5 +39,28 @@ Criteria 1 to 10 of the T6 section are each covered (1 S1; 2 F1,P1,C1,C3; 3 ST1,
 - Handoff says room helper tests live in geometry.test.ts, with no `room.test.ts`; PLAN lists `*.test.ts` for each file. Minor, not a failure.
 - Note: a widened room whose east wall moves away keeps its override with `auto` external (my first expectation was wrong, not the code).
 
+## Round 1 (card t_73c852cc, developer head eb7023e)
+
+Tests: `src/model/t6.round1.tester.test.ts` (14 cases, black-box through `deriveSurfaces`, `makeSurfaceSet`, `checkSurfaceInvariants`).
+
+| Case                                                                              | Result       |
+| --------------------------------------------------------------------------------- | ------------ |
+| F1 and P1 unmutated give []                                                       | pass         |
+| F1 link dropped on A:east only: starts with `A:east`, "missing partner B:west"    | pass         |
+| F1 link dropped on both sides: both surfaces named                                | pass         |
+| P1 B:west overlap shrunk (one side) caught, names B:west                          | pass         |
+| P1 A:east wrong area (one side) caught, names A:east                              | pass         |
+| Invented partner between rooms 6 m apart caught                                   | pass         |
+| 50 rooms: checker gives [] and logs its time                                      | pass         |
+| typeOverrides null, 5, 'x', true, []: derive and checker do not throw, []         | pass (5)     |
+| inherited override key ignored                                                    | pass         |
+| `{north:'bogus'}` gives exactly `['A:north: invalid type override "bogus"']`      | pass         |
+
+Guard check: with the `checkPartnersAgainstGeometry(...)` call removed from `invariants.ts`, the two dropped-link tests fail (the other mutations are also caught by the older per-surface checks). The file was restored; my commit changes no application code.
+
+Commands: `npm test` (26 files, all pass, 0 failures), `npx tsc -b`, `npm run lint` (eslint and prettier clean), `npx vitest run --project app src/model/t6.round1`. The developer's four named tests and the all-fixtures test also pass in the full run.
+
+Acceptance criteria: all covered. Handoff: followable as written.
+
 ## CI
-See final section appended after the PR checks run.
+CI_PLACEHOLDER
