@@ -68,36 +68,70 @@ export function zoomAnchor(
   };
 }
 
-/** Tracks the cursor's snapped ground point, for paste at cursor and draw box. */
-export class PointerTracker {
-  private point: GroundPoint | null = null;
+/** Normalised device coordinates of a viewport position (CSS pixels from the top-left). */
+export function viewportNdc(
+  x: number,
+  y: number,
+  size: { width: number; height: number },
+): { x: number; y: number } {
+  const w = Math.max(1, size.width);
+  const h = Math.max(1, size.height);
+  return { x: (x / w) * 2 - 1, y: -((y / h) * 2 - 1) };
+}
 
-  /** Recomputes the point. `rect` is the canvas's bounding box. A miss clears the point. */
-  update(
-    camera: PerspectiveCamera,
-    clientX: number,
-    clientY: number,
-    rect: { left: number; top: number; width: number; height: number },
-    settings: SnapSettings,
-  ): GroundPoint | null {
-    if (!(rect.width > 0) || !(rect.height > 0)) {
-      this.point = null;
-      return null;
-    }
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1);
-    const hit = groundPointAt(camera, ndcX, ndcY);
-    this.point = hit ? snapPoint(hit, settings) : null;
-    return this.point;
+/** What the ground projection reads. Everything is read at call time, so it is never stale. */
+export interface GroundSource {
+  /** Brings `camera` up to date with the camera controller and viewport size. */
+  sync(): void;
+  camera: PerspectiveCamera;
+  /** Viewport size in CSS pixels. */
+  size(): { width: number; height: number };
+  settings(): SnapSettings;
+}
+
+export type GroundResolver = (x: number, y: number) => GroundPoint | null;
+
+/**
+ * The one projection of a viewport position to the snapped ground point. Tool events and the
+ * cursor tracker both use it, so they always agree. A miss gives null.
+ */
+export function createGroundResolver(src: GroundSource): GroundResolver {
+  return (x, y) => {
+    src.sync();
+    const p = viewportNdc(x, y, src.size());
+    const hit = groundPointAt(src.camera, p.x, p.y);
+    return hit ? snapPoint(hit, src.settings()) : null;
+  };
+}
+
+/**
+ * Tracks the cursor's snapped ground point, for paste at cursor and draw box. It keeps the last
+ * in-canvas pointer position and projects it when read, against the camera, viewport size and
+ * grid settings of that moment. A pan, zoom or grid change therefore needs no pointer move.
+ */
+export class PointerTracker {
+  private pos: { x: number; y: number } | null = null;
+  private resolve: GroundResolver | null = null;
+
+  /** Sets how a viewport position becomes a ground point. Null unbinds. */
+  bind(resolve: GroundResolver | null): void {
+    this.resolve = resolve;
+  }
+
+  /** Records the pointer position, in CSS pixels relative to the canvas. */
+  move(x: number, y: number): void {
+    this.pos = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
   }
 
   clear(): void {
-    this.point = null;
+    this.pos = null;
   }
 
-  /** A copy of the current point, or null when the cursor is off the canvas or misses the ground. */
+  /** The snapped ground point under the last pointer position now, or null (off canvas, or a miss). */
   current(): GroundPoint | null {
-    return this.point ? { x: this.point.x, y: this.point.y } : null;
+    if (!this.pos || !this.resolve) return null;
+    const p = this.resolve(this.pos.x, this.pos.y);
+    return p ? { x: p.x, y: p.y } : null;
   }
 }
 

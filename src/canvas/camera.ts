@@ -3,8 +3,8 @@
 // works without WebGL and the unit tests can drive it directly. It allocates nothing per call.
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import type { AppState } from '../core/state';
-import { modelBounds, type RoomBounds } from '../model/room';
-import type { Vec3 } from '../model/types';
+import { faceBounds, modelBounds, roomBounds, type RoomBounds } from '../model/room';
+import type { FaceKey, Room, Vec3 } from '../model/types';
 
 /** Vertical field of view, degrees. */
 export const FOV_DEGREES = 45;
@@ -37,15 +37,64 @@ function clamp(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value));
 }
 
+/** The box of one face, from the model's own face geometry (`faceBounds`). */
+function faceBox(room: Room, face: FaceKey): RoomBounds {
+  const f = faceBounds(room, face);
+  // u and v are the two in-plane axes: (y, z) for east/west, (x, z) for north/south, (x, y) otherwise.
+  const [normal, ua, va] =
+    face === 'east' || face === 'west'
+      ? (['x', 'y', 'z'] as const)
+      : face === 'north' || face === 'south'
+        ? (['y', 'x', 'z'] as const)
+        : (['z', 'x', 'y'] as const);
+  const min = { x: 0, y: 0, z: 0 };
+  const max = { x: 0, y: 0, z: 0 };
+  min[normal] = max[normal] = f.plane;
+  [min[ua], max[ua]] = f.u;
+  [min[va], max[va]] = f.v;
+  return { min, max };
+}
+
+function unionBounds(boxes: readonly RoomBounds[]): RoomBounds | null {
+  const first = boxes[0];
+  if (!first) return null;
+  const min = { ...first.min };
+  const max = { ...first.max };
+  for (const b of boxes) {
+    min.x = Math.min(min.x, b.min.x);
+    min.y = Math.min(min.y, b.min.y);
+    min.z = Math.min(min.z, b.min.z);
+    max.x = Math.max(max.x, b.max.x);
+    max.y = Math.max(max.y, b.max.y);
+    max.z = Math.max(max.z, b.max.z);
+  }
+  return { min, max };
+}
+
 /**
- * The point an orbit turns about (R4.5): the centre of the selected rooms' box, else of the
- * model's box, else the grid origin. Always a fresh object.
+ * Bounds of the selected items, else the model's, else null. A room item contributes its room's
+ * box, a surface item the box of that face. Items naming a missing room are ignored.
+ */
+export function selectionOrModelBounds(
+  state: Pick<AppState, 'selection' | 'project'>,
+): RoomBounds | null {
+  const rooms = state.project.model.rooms;
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const boxes: RoomBounds[] = [];
+  for (const item of state.selection) {
+    const room = byId.get(item.roomId);
+    if (!room) continue;
+    boxes.push(item.kind === 'surface' ? faceBox(room, item.face) : roomBounds(room));
+  }
+  return unionBounds(boxes) ?? modelBounds(rooms);
+}
+
+/**
+ * The point an orbit turns about (R4.5): the centre of the selected items' box (a face counts
+ * as its own box), else of the model's box, else the grid origin. Always a fresh object.
  */
 export function orbitPivot(state: Pick<AppState, 'selection' | 'project'>): Vec3 {
-  const rooms = state.project.model.rooms;
-  const picked = new Set(state.selection.map((s) => s.roomId));
-  const selected = rooms.filter((r) => picked.has(r.id));
-  const box = modelBounds(selected) ?? modelBounds(rooms);
+  const box = selectionOrModelBounds(state);
   return box ? boundsCenter(box) : { x: 0, y: 0, z: 0 };
 }
 
@@ -55,16 +104,6 @@ export function boundsCenter(box: RoomBounds): Vec3 {
     y: (box.min.y + box.max.y) / 2,
     z: (box.min.z + box.max.z) / 2,
   };
-}
-
-/** Bounds of the selected rooms, else the model's, else null. */
-export function selectionOrModelBounds(
-  state: Pick<AppState, 'selection' | 'project'>,
-): RoomBounds | null {
-  const rooms = state.project.model.rooms;
-  const picked = new Set(state.selection.map((s) => s.roomId));
-  const selected = rooms.filter((r) => picked.has(r.id));
-  return modelBounds(selected) ?? modelBounds(rooms);
 }
 
 export interface CameraInfo {
@@ -111,15 +150,22 @@ export class CameraController {
     this.changed();
   }
 
-  /** Looks at the box from the current direction so that all of it is in view. */
-  frameBounds(box: RoomBounds): void {
+  /**
+   * Looks at the box from the current direction so that all of it is in view. `aspect` is the
+   * viewport's width over height: the box's bounding sphere is fitted to the narrower of the
+   * vertical and horizontal half field of view.
+   */
+  frameBounds(box: RoomBounds, aspect = 1): void {
     const c = boundsCenter(box);
     if (!finiteVec(c)) return;
     const dx = box.max.x - box.min.x;
     const dy = box.max.y - box.min.y;
     const dz = box.max.z - box.min.z;
     const radius = Math.max(0.5, Math.hypot(dx, dy, dz) / 2);
-    const fit = (radius / Math.sin((FOV_DEGREES / 2) * (Math.PI / 180))) * 1.15;
+    const halfV = (FOV_DEGREES / 2) * (Math.PI / 180);
+    const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+    const halfH = Math.atan(Math.tan(halfV) * a);
+    const fit = (radius / Math.sin(Math.min(halfV, halfH))) * 1.15;
     const dist = clamp(fit, MIN_DISTANCE, MAX_DISTANCE);
     this.direction(tmpDir);
     this.target.set(c.x, c.y, c.z);

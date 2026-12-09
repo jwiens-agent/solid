@@ -2,8 +2,10 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createInitialState, type AppState } from '../core/state';
 import { box, modelOf } from '../model/testFixtures';
+import type { FaceKey } from '../model/types';
 import {
   CameraController,
+  FOV_DEGREES,
   MAX_DISTANCE,
   MIN_DISTANCE,
   boundsCenter,
@@ -43,13 +45,61 @@ describe('orbit pivot (R4.5, AC2)', () => {
     expect(orbitPivot(stateWith([a, b], ['a', 'b']))).toEqual({ x: 6, y: 11, z: 1.5 });
   });
 
-  it('uses the room of a selected surface too', () => {
+  it('uses the face box of a selected surface, not its whole room', () => {
     const s = stateWith([a, b], []);
     const withSurface: AppState = {
       ...s,
       selection: [{ kind: 'surface', roomId: 'b', face: 'top' }],
     };
-    expect(orbitPivot(withSurface)).toEqual({ x: 11, y: 21, z: 1.5 });
+    expect(orbitPivot(withSurface)).toEqual({ x: 11, y: 21, z: 3 });
+  });
+
+  it('a top face of a 4 x 4 x 3 room at the origin pivots at (2, 2, 3)', () => {
+    const s = stateWith([a], []);
+    const sel: AppState = { ...s, selection: [{ kind: 'surface', roomId: 'a', face: 'top' }] };
+    expect(orbitPivot(sel)).toEqual({ x: 2, y: 2, z: 3 });
+  });
+
+  it('wall faces give their own box on every axis', () => {
+    const at = (face: FaceKey): AppState => ({
+      ...stateWith([a], []),
+      selection: [{ kind: 'surface', roomId: 'a', face }],
+    });
+    expect(orbitPivot(at('east'))).toEqual({ x: 4, y: 2, z: 1.5 });
+    expect(orbitPivot(at('west'))).toEqual({ x: 0, y: 2, z: 1.5 });
+    expect(orbitPivot(at('north'))).toEqual({ x: 2, y: 4, z: 1.5 });
+    expect(orbitPivot(at('south'))).toEqual({ x: 2, y: 0, z: 1.5 });
+    expect(orbitPivot(at('bottom'))).toEqual({ x: 2, y: 2, z: 0 });
+  });
+
+  it('a mixed room and face selection pivots at the centre of the union', () => {
+    const s = stateWith([a, b], []);
+    const mixed: AppState = {
+      ...s,
+      selection: [
+        { kind: 'room', roomId: 'a' },
+        { kind: 'surface', roomId: 'b', face: 'top' },
+      ],
+    };
+    // Union of a (0..4, 0..4, 0..3) and b's top face (10..12, 20..22, z = 3).
+    expect(orbitPivot(mixed)).toEqual({ x: 6, y: 11, z: 1.5 });
+    const faces: AppState = {
+      ...s,
+      selection: [
+        { kind: 'surface', roomId: 'a', face: 'top' },
+        { kind: 'surface', roomId: 'b', face: 'bottom' },
+      ],
+    };
+    expect(orbitPivot(faces)).toEqual({ x: 6, y: 11, z: 1.5 });
+  });
+
+  it('a face selection whose room is missing falls back to the model', () => {
+    const s = stateWith([a, b], []);
+    const gone: AppState = {
+      ...s,
+      selection: [{ kind: 'surface', roomId: 'gone', face: 'top' }],
+    };
+    expect(orbitPivot(gone)).toEqual({ x: 6, y: 11, z: 1.5 });
   });
 
   it('ignores a selection that names no room and falls back to the model', () => {
@@ -234,6 +284,39 @@ describe('home, framing, and change events', () => {
     // The box's bounding sphere fits in the vertical field of view.
     const radius = Math.hypot(20, 10, 3) / 2;
     expect(c.distance()).toBeGreaterThan(radius / Math.sin((45 / 2) * (Math.PI / 180)));
+  });
+
+  it('frameBounds keeps every corner inside NDC at aspects 0.5, 1 and 2', () => {
+    // The command test's own 44 x 4 x 3 m fixture.
+    const fixture = { min: { x: 0, y: 0, z: 0 }, max: { x: 44, y: 4, z: 3 } };
+    for (const aspect of [0.5, 1, 2]) {
+      const c = new CameraController();
+      c.frameBounds(fixture, aspect);
+      const cam = new PerspectiveCamera(FOV_DEGREES, aspect, 0.01, 10000);
+      c.apply(cam);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+      for (const x of [fixture.min.x, fixture.max.x])
+        for (const y of [fixture.min.y, fixture.max.y])
+          for (const z of [fixture.min.z, fixture.max.z]) {
+            const p = new Vector3(x, y, z).project(cam);
+            expect(Math.abs(p.x), `aspect ${aspect} corner ${x},${y},${z} x`).toBeLessThanOrEqual(
+              1,
+            );
+            expect(Math.abs(p.y), `aspect ${aspect} corner ${x},${y},${z} y`).toBeLessThanOrEqual(
+              1,
+            );
+          }
+    }
+  });
+
+  it('frameBounds backs further off for a narrow viewport', () => {
+    const fixture = { min: { x: 0, y: 0, z: 0 }, max: { x: 44, y: 4, z: 3 } };
+    const wide = new CameraController();
+    const narrow = new CameraController();
+    wide.frameBounds(fixture, 2);
+    narrow.frameBounds(fixture, 0.5);
+    expect(narrow.distance()).toBeGreaterThan(wide.distance());
   });
 
   it('frameBounds ignores a non-finite box', () => {

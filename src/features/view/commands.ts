@@ -1,4 +1,5 @@
 import { cameraController } from '../../canvas/camera';
+import { viewportAspect } from '../../canvas/renderer';
 import { registry } from '../../core/registry';
 import { modelBounds } from '../../model/room';
 
@@ -24,7 +25,7 @@ registry.register({
   isEnabled: () => true,
   run: (ctx) => {
     const box = modelBounds(ctx.state.project.model.rooms);
-    if (box) cameraController.frameBounds(box);
+    if (box) cameraController.frameBounds(box, viewportAspect());
     else cameraController.home();
   },
 });

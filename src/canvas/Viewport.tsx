@@ -7,7 +7,8 @@ import {
   PointerRouter,
   pointerTracker,
   zoomAnchor,
-  groundPointAt,
+  createGroundResolver,
+  viewportNdc,
   type PointerInput,
 } from './pointer';
 import { BACKGROUND_COLOR, SceneRenderer, setViewportProbe } from './renderer';
@@ -44,11 +45,16 @@ export function Viewport() {
     const rect = () => canvas.getBoundingClientRect();
     const settings = () => getState().project.settings;
 
-    const ndc = (x: number, y: number) => {
-      const w = Math.max(1, canvas.clientWidth);
-      const h = Math.max(1, canvas.clientHeight);
-      return { x: (x / w) * 2 - 1, y: -((y / h) * 2 - 1) };
-    };
+    const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
+    const ndc = (x: number, y: number) => viewportNdc(x, y, size());
+    // One snapped projection, shared by tool events and the cursor tracker.
+    const ground = createGroundResolver({
+      sync: () => renderer.syncCamera(),
+      camera: renderer.camera,
+      size,
+      settings,
+    });
+    pointerTracker.bind(ground);
 
     const router = new PointerRouter({
       controller: cameraController,
@@ -65,12 +71,7 @@ export function Viewport() {
       viewportHeight: () => Math.max(1, canvas.clientHeight),
       tool: () => getTool(getState().tool),
       toolsEnabled: () => getState().mode.kind === 'idle',
-      ground: (x, y) => {
-        renderer.syncCamera();
-        const p = ndc(x, y);
-        const hit = groundPointAt(renderer.camera, p.x, p.y);
-        return hit ? { x: hit.x, y: hit.y } : null;
-      },
+      ground,
     });
 
     const syncSettings = () => renderer.setGridSize(settings().gridSize);
@@ -81,6 +82,7 @@ export function Viewport() {
       frames: renderer.frames(),
       gridSize: renderer.gridSize(),
       toolEvents: router.toolEventCounts(),
+      aspect: renderer.aspect(),
     }));
 
     const onDown = (e: PointerEvent) => {
@@ -95,8 +97,7 @@ export function Viewport() {
     };
     const onMove = (e: PointerEvent) => {
       const r = rect();
-      renderer.syncCamera();
-      pointerTracker.update(renderer.camera, e.clientX, e.clientY, r, settings());
+      pointerTracker.move(e.clientX - r.left, e.clientY - r.top);
       router.pointerMove(inputFrom(e, r));
     };
     const onUp = (e: PointerEvent) => {
@@ -145,6 +146,7 @@ export function Viewport() {
       window.removeEventListener('blur', onCancel);
       unsubscribe();
       setViewportProbe(null);
+      pointerTracker.bind(null);
       pointerTracker.clear();
       router.cancel();
       renderer.dispose();

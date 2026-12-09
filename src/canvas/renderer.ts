@@ -53,6 +53,8 @@ export interface ViewportInfo {
   /** Grid size the drawn grid was built for, metres. */
   gridSize: number | null;
   toolEvents: ToolEventCounts;
+  /** Viewport width over height. */
+  aspect: number;
 }
 
 let probe: (() => ViewportInfo) | null = null;
@@ -63,6 +65,12 @@ export function setViewportProbe(fn: (() => ViewportInfo) | null): void {
 
 export function viewportInfo(): ViewportInfo | null {
   return probe ? probe() : null;
+}
+
+/** Aspect (width over height) of the mounted viewport, or 1 when none is mounted. */
+export function viewportAspect(): number {
+  const a = probe?.().aspect;
+  return a !== undefined && a > 0 && Number.isFinite(a) ? a : 1;
 }
 
 export class SceneRenderer {
@@ -88,6 +96,10 @@ export class SceneRenderer {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     this.resize();
+  }
+
+  aspect(): number {
+    return this.width / this.height;
   }
 
   /** CSS size of the canvas as last measured. */

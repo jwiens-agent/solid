@@ -1,11 +1,15 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { CameraController } from './camera';
+import { CameraController, FOV_DEGREES } from './camera';
+import { snapPoint } from './grid';
 import {
   DRAG_THRESHOLD_PX,
   PointerRouter,
   PointerTracker,
+  createGroundResolver,
   groundPointAt,
+  viewportNdc,
+  zoomAnchor,
   type PointerInput,
   type RouterDeps,
 } from './pointer';
@@ -204,18 +208,165 @@ describe('ground point under the cursor', () => {
 
   it('the tracker snaps, clears on a miss, and returns copies', () => {
     const cam = top();
-    const rect = { left: 0, top: 0, width: 200, height: 200 };
     const t = new PointerTracker();
     expect(t.current()).toBeNull();
-    const p = t.update(cam, 120, 100, rect, { gridSize: 0.5, snap: true });
+    t.bind(
+      createGroundResolver({
+        sync: () => undefined,
+        camera: cam,
+        size: () => ({ width: 200, height: 200 }),
+        settings: () => ({ gridSize: 0.5, snap: true }),
+      }),
+    );
+    t.move(120, 100);
+    const p = t.current();
     expect(p).not.toBeNull();
     expect(((p?.x ?? 0) / 0.5) % 1).toBeCloseTo(0, 9);
-    const copy = t.current();
-    if (copy) copy.x = 999;
+    if (p) p.x = 999;
     expect(t.current()?.x).not.toBe(999);
-    expect(
-      t.update(cam, 120, 100, { ...rect, width: 0 }, { gridSize: 0.5, snap: true }),
-    ).toBeNull();
+    t.bind(null);
     expect(t.current()).toBeNull();
+    t.bind(() => null);
+    expect(t.current()).toBeNull();
+    t.clear();
+    expect(t.current()).toBeNull();
+  });
+});
+
+describe('one snapped ground point for tool events and the tracker', () => {
+  const SIZE = { width: 800, height: 600 };
+  const PX = { x: 437, y: 352 };
+
+  function rig(settings: { gridSize: number; snap: boolean }) {
+    const controller = new CameraController();
+    const camera = new PerspectiveCamera(FOV_DEGREES, SIZE.width / SIZE.height, 0.05, 5000);
+    const sync = () => {
+      controller.apply(camera);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+    };
+    const ground = createGroundResolver({
+      sync,
+      camera,
+      size: () => SIZE,
+      settings: () => settings,
+    });
+    const tracker = new PointerTracker();
+    tracker.bind(ground);
+    const seen: Array<{ kind: string; ground: { x: number; y: number } | null }> = [];
+    const record = (kind: string) => (e: { ground: { x: number; y: number } | null }) =>
+      seen.push({ kind, ground: e.ground });
+    const tool: Tool = {
+      id: 'select',
+      pointerDown: record('down'),
+      pointerMove: record('move'),
+      pointerUp: record('up'),
+      click: record('click'),
+      cancel: vi.fn(),
+    };
+    const router = new PointerRouter({
+      controller,
+      gestureFor: (i) => (i.button === 1 ? 'pan' : null),
+      pivot: () => ({ x: 0, y: 0, z: 0 }),
+      zoomAnchor: (x, y) => {
+        sync();
+        const n = viewportNdc(x, y, SIZE);
+        return zoomAnchor(camera, controller, n.x, n.y);
+      },
+      viewportHeight: () => SIZE.height,
+      tool: () => tool,
+      toolsEnabled: () => true,
+      ground,
+    });
+    /** The unsnapped ground point under a pixel, by the same maths, for comparison. */
+    const raw = (x: number, y: number) => {
+      sync();
+      const n = viewportNdc(x, y, SIZE);
+      return groundPointAt(camera, n.x, n.y);
+    };
+    return { controller, tracker, router, seen, raw, ground };
+  }
+  const onGrid = (v: number, size: number) => Math.abs(v / size - Math.round(v / size)) < 1e-9;
+
+  it('(a) snap on: the click ground equals the tracked point and lies on the grid', () => {
+    const r = rig({ gridSize: 1, snap: true });
+    r.tracker.move(PX.x, PX.y);
+    r.router.pointerDown(input({ ...PX }));
+    r.router.pointerUp(input({ ...PX }));
+    const click = r.seen.find((e) => e.kind === 'click');
+    expect(click?.ground).not.toBeNull();
+    expect(click?.ground).toEqual(r.tracker.current());
+    expect(onGrid(click!.ground!.x, 1)).toBe(true);
+    expect(onGrid(click!.ground!.y, 1)).toBe(true);
+    // The raw hit is not on the grid, so this fails if the router skips snapping.
+    const hit = r.raw(PX.x, PX.y)!;
+    expect(onGrid(hit.x, 1) && onGrid(hit.y, 1)).toBe(false);
+  });
+
+  it('(b) snap off: the point is the raw hit, off the grid, in both places', () => {
+    const r = rig({ gridSize: 1, snap: false });
+    r.tracker.move(PX.x, PX.y);
+    r.router.pointerDown(input({ ...PX }));
+    r.router.pointerUp(input({ ...PX }));
+    const click = r.seen.find((e) => e.kind === 'click')!;
+    const hit = r.raw(PX.x, PX.y)!;
+    expect(click.ground!.x).toBeCloseTo(hit.x, 9);
+    expect(click.ground!.y).toBeCloseTo(hit.y, 9);
+    expect(r.tracker.current()).toEqual(click.ground);
+    expect(onGrid(click.ground!.x, 1) && onGrid(click.ground!.y, 1)).toBe(false);
+  });
+
+  it('(c) a stationary cursor is reprojected after a pan, a wheel zoom and a grid change', () => {
+    const settings = { gridSize: 1, snap: true };
+    const r = rig(settings);
+    r.tracker.move(PX.x, PX.y);
+    const fresh = () => {
+      const hit = r.raw(PX.x, PX.y)!;
+      return snapPoint(hit, settings);
+    };
+    const p0 = r.tracker.current();
+    expect(p0).toEqual(fresh());
+
+    // Pan: a middle-button drag, no pointermove on the tracker.
+    r.router.pointerDown(input({ button: 1, x: 100, y: 100 }));
+    r.router.pointerMove(input({ button: 1, x: 220, y: 160 }));
+    r.router.pointerUp(input({ button: 1, x: 220, y: 160 }));
+    const p1 = r.tracker.current();
+    expect(p1).toEqual(fresh());
+    expect(p1).not.toEqual(p0);
+
+    // Wheel zoom toward the cursor.
+    r.router.wheel({ deltaY: -250, deltaMode: 0, x: 100, y: 500 });
+    const p2 = r.tracker.current();
+    expect(p2).toEqual(fresh());
+    expect(p2).not.toEqual(p1);
+
+    // Grid change (grid.setSize writes the setting): the same cursor snaps to the new grid.
+    settings.gridSize = 0.25;
+    const p3 = r.tracker.current();
+    expect(p3).toEqual(fresh());
+    expect(onGrid(p3!.x, 0.25) && onGrid(p3!.y, 0.25)).toBe(true);
+    expect(p3).not.toEqual(p2);
+
+    // Snap toggled off: the raw point.
+    settings.snap = false;
+    const raw = r.raw(PX.x, PX.y)!;
+    expect(r.tracker.current()?.x).toBeCloseTo(raw.x, 9);
+  });
+
+  it('the zoom anchor stays unsnapped', () => {
+    const r = rig({ gridSize: 5, snap: true });
+    const before = r.controller.position.clone();
+    r.router.wheel({ deltaY: -100, deltaMode: 0, x: PX.x, y: PX.y });
+    // A raw-anchored zoom moves the camera along the line to the raw hit, not to a 5 m grid point.
+    const hit = r.raw(PX.x, PX.y)!;
+    const scale =
+      before.distanceTo(r.controller.position) / before.distanceTo(new Vector3(hit.x, hit.y, 0));
+    const expected = before
+      .clone()
+      .sub(new Vector3(hit.x, hit.y, 0))
+      .multiplyScalar(1 - scale)
+      .add(new Vector3(hit.x, hit.y, 0));
+    expect(r.controller.position.distanceTo(expected)).toBeLessThan(1e-6);
   });
 });
