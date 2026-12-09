@@ -18,7 +18,6 @@ PR #18, developer fix head 0d53a04 (architect "Required changes" 1-5). Tester fi
   - face items use the room box: all six face-pivot cases fail.
   - ground resolver not snapping: my (a) and (c) cases fail.
   - `scene.add(...)` of the grid line commented out (renderer.ts:132): e2e "the grid is drawn at the project grid size (AC5)" fails in Chromium; the other 6 navigation tests pass.
-- CI: see "CI" below.
 
 ## Cases (my tests, independent of the developer's)
 | # | Case | Result |
@@ -41,3 +40,6 @@ AC1 e2e + unit; AC2 unit (pivot, incl. faces); AC3 e2e rebinding; AC4 unit + e2e
 ## Handoff notes
 - The handoff is followable. Item 11 is out of numeric order in its table (harmless). The "Escape-equivalent: alt-tab" line is garbled but harmless.
 - The developer's commit has `[skip ci]` as designed; CI ran on my push.
+
+## CI
+Check `ci` passed on head 515fbc6 (developer 0d53a04 + my tests and report): https://github.com/jwiens-agent/solid/actions/runs/48221566489 (2m1s). Steps lint, unit tests, e2e Firefox (headed under xvfb) and e2e Chrome all succeeded; "Install Firefox (cache miss)" and the report upload were skipped. This report was then updated with the link only (docs-only commit); the CI run of that commit is checked before the verdict.
