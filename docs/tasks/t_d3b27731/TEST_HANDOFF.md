@@ -12,7 +12,7 @@ npm ci --no-audit --no-fund
 ```
 npx tsc -b && npm run lint
 npm test                    # expected: every test file passes, 0 failures
-npm run e2e:chromium        # expected: all pass 
+npm run e2e:chromium        # expected: all pass
 npm run e2e:firefox         # expected: all pass (headed; on Linux: xvfb-run -a npm run e2e:firefox)
 ```
 No pinned counts: pass means 0 failed.
