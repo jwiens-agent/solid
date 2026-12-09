@@ -44,3 +44,29 @@ export {
   type MouseButton,
   type MouseEventLike,
 } from './gesture.js';
+export {
+  attachKeymap,
+  defaultIsEditable,
+  type AttachOptions,
+  type ElementLike,
+  type EndResult,
+  type KeyEventLike,
+  type KeyEventTarget,
+  type KeymapHandlers,
+  type PendingResult,
+  type RunResult,
+} from './dom.js';
+export { createRecorder, type Recorder, type RecorderState } from './recorder.js';
+export {
+  KeymapFormatError,
+  createLocalStorageStore,
+  parseOverrides,
+  serializeOverrides,
+  type FormatProblem,
+  type LoadReason,
+  type LoadResult,
+  type OverridesStore,
+  type StorageLike,
+  type StoreOptions,
+  type WriteResult,
+} from './storage.js';

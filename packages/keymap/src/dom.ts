@@ -1,0 +1,168 @@
+import { chordFromEvent, type KeyboardEventLike } from './chord.js';
+import type { MatchResult, Matcher } from './matcher.js';
+
+/** The parts of a DOM element the adapter reads. A real `Element` satisfies it. */
+export interface ElementLike {
+  tagName?: string;
+  type?: string;
+  isContentEditable?: boolean;
+  parentElement?: ElementLike | null;
+  getAttribute?(name: string): string | null;
+  blur?(): void;
+}
+
+/** The parts of a `KeyboardEvent` the adapter reads. */
+export interface KeyEventLike extends KeyboardEventLike {
+  target?: unknown;
+  repeat?: boolean;
+  isComposing?: boolean;
+  keyCode?: number;
+  preventDefault(): void;
+}
+
+/** Anything with `keydown` listeners: `document`, `window` or an element. */
+export interface KeyEventTarget {
+  addEventListener(type: 'keydown', listener: (event: KeyEventLike) => void): void;
+  removeEventListener(type: 'keydown', listener: (event: KeyEventLike) => void): void;
+}
+
+export type RunResult = Extract<MatchResult, { type: 'run' }>;
+export type PendingResult = Extract<MatchResult, { type: 'pending' }>;
+export type EndResult = Extract<MatchResult, { type: 'end' }>;
+
+export interface KeymapHandlers {
+  /** A shortcut matched. The event's default action is already prevented. */
+  onRun(result: RunResult, event: KeyEventLike): void;
+  /** A combo is in progress (or its list of candidates changed). */
+  onPending?(result: PendingResult, event: KeyEventLike): void;
+  /** A combo ended without running: no match, cancelled, emptied or Enter with no match. */
+  onEnd?(result: EndResult, event?: KeyEventLike): void;
+}
+
+export interface AttachOptions {
+  /** True when keys must go to the element, not to shortcuts. Default: `defaultIsEditable`. */
+  isEditable?(target: unknown): boolean;
+  /** Return false to switch every shortcut off, e.g. while a modal dialog is open. */
+  enabled?(): boolean;
+}
+
+const NON_TEXT_INPUTS: ReadonlySet<string> = new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'submit',
+  'reset',
+  'image',
+  'file',
+  'range',
+  'color',
+]);
+
+function attr(el: ElementLike, name: string): string | null {
+  try {
+    return typeof el.getAttribute === 'function' ? el.getAttribute(name) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True for elements where typing means text: `textarea`, `select`, an `input` that is not a button,
+ * checkbox, radio, file, range or colour picker, anything `contenteditable` (or inside such an
+ * element) and `role="textbox"`. Checkboxes and buttons are not editable.
+ */
+export function defaultIsEditable(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null) return false;
+  const el = target as ElementLike;
+  const tag = typeof el.tagName === 'string' ? el.tagName.toLowerCase() : '';
+  if (tag === 'textarea' || tag === 'select') return true;
+  if (tag === 'input') {
+    const type = (
+      typeof el.type === 'string' ? el.type : (attr(el, 'type') ?? 'text')
+    ).toLowerCase();
+    return !NON_TEXT_INPUTS.has(type);
+  }
+  if (attr(el, 'role')?.toLowerCase() === 'textbox') return true;
+  if (el.isContentEditable === true) return true;
+  // jsdom has no isContentEditable: read the attribute up the tree (the nearest one decides).
+  for (let node: ElementLike | null | undefined = el, i = 0; node && i < 1000; i++) {
+    const v = attr(node, 'contenteditable');
+    if (v !== null) return v.toLowerCase() !== 'false';
+    node = node.parentElement;
+  }
+  return false;
+}
+
+/**
+ * Listen to `keydown` on `target` and feed the matcher (R3.5). Returns a function that detaches the
+ * listener.
+ *
+ * - IME composition events are ignored.
+ * - While `enabled()` is false, nothing happens, and a pending combo is cancelled.
+ * - In an editable element only a plain Esc is handled: it blurs the element, and nothing else runs.
+ * - Matched keys (`run`, `pending`, `end`) get `preventDefault()`; `none` does not.
+ */
+export function attachKeymap(
+  target: KeyEventTarget,
+  matcher: Matcher,
+  handlers: KeymapHandlers,
+  opts: AttachOptions = {},
+): () => void {
+  const isEditable = opts.isEditable ?? defaultIsEditable;
+  const enabled = opts.enabled;
+
+  const dropPending = (): void => {
+    if (matcher.pending() === null) return;
+    matcher.cancel();
+    handlers.onEnd?.({ type: 'end', reason: 'cancelled' });
+  };
+
+  const listener = (event: KeyEventLike): void => {
+    if (event.isComposing === true || event.keyCode === 229) return;
+    if (enabled && !enabled()) {
+      dropPending();
+      return;
+    }
+    const editable = isEditable(event.target ?? null);
+    if (editable) {
+      dropPending();
+      const plainEsc =
+        event.key === 'Escape' &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.metaKey;
+      if (plainEsc) {
+        const el = event.target as ElementLike;
+        if (typeof el.blur === 'function') el.blur();
+        event.preventDefault();
+      }
+      return;
+    }
+    const result = matcher.feed(chordFromEvent(event), { repeat: event.repeat === true });
+    switch (result.type) {
+      case 'none':
+        return;
+      case 'run':
+        event.preventDefault();
+        handlers.onRun(result, event);
+        return;
+      case 'pending':
+        event.preventDefault();
+        handlers.onPending?.(result, event);
+        return;
+      case 'end':
+        event.preventDefault();
+        handlers.onEnd?.(result, event);
+        return;
+    }
+  };
+
+  target.addEventListener('keydown', listener);
+  let attached = true;
+  return () => {
+    if (!attached) return;
+    attached = false;
+    target.removeEventListener('keydown', listener);
+  };
+}

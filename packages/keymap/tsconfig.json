@@ -7,7 +7,7 @@
     "outDir": "../../node_modules/.tmp/keymap",
     "tsBuildInfoFile": "../../node_modules/.tmp/keymap/tsconfig.tsbuildinfo",
     "target": "ES2022",
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "DOM"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": [],

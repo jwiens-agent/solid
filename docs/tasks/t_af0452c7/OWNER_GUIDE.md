@@ -1,0 +1,61 @@
+# T5: keymap DOM adapter, recorder, storage and docs
+
+## What changed and why
+
+The `@solid/keymap` package could already parse shortcuts, hold a binding table and match key presses. T5 finishes it so another project can use it alone:
+
+- **DOM adapter** (`attachKeymap`): listens to `keydown`, ignores typing in text fields and IME input, lets Esc leave a field, can be switched off (for modal dialogs), and tells the browser to leave matched keys alone.
+- **Recorder** (`createRecorder`): the logic behind a "press the shortcut you want" box.
+- **Storage** (`serializeOverrides`, `parseOverrides`, `createLocalStorageStore`): saves only the user's changes as JSON. Bad, missing or old data and a broken `localStorage` never crash it. It falls back to defaults and says why.
+- **README** with install steps, a 20-line example, the rules, contexts, gestures, the JSON format and an API reference. Every code example in it is run by a test, so it cannot go stale.
+- **`examples/vanilla.html`**: a plain page that uses the built package.
+
+## Run it on the Mac
+
+```sh
+cd /Users/jwiens/hermes-workspace/repos/solid/.worktrees/t_af0452c7
+npm test -w @solid/keymap      # package tests
+npx vitest run                 # everything
+npm run check:keymap           # packs the package and imports it from a clean project
+```
+
+To see it in a browser:
+
+```sh
+npm run build -w @solid/keymap
+cd packages/keymap && python3 -m http.server 8080
+```
+
+Open <http://localhost:8080/examples/vanilla.html>.
+
+## Manual checks
+
+1. Press **Ctrl+Z**: the status line says `run edit.undo (Ctrl+z)`.
+2. Press **s**, then **r**: `pending: s ...`, then `run view.front (s r)`.
+3. Press **s**, then **x**: `ended: no-match`. Press **s**, then **Esc**: `ended: cancelled`.
+4. Click the text box and type; press Delete. Nothing is logged. Press Esc: the box loses focus.
+5. Open the README on GitHub: check the examples read well and each export has its own heading under "API reference".
+
+## Files worth reading, in order
+
+1. `packages/keymap/src/dom.ts`: the adapter, about 160 lines. The `listener` function is the whole behaviour.
+2. `packages/keymap/src/recorder.ts`: the shortcut-capture state machine.
+3. `packages/keymap/src/storage.ts`: JSON format, the checks and error messages, and the localStorage store.
+4. `packages/keymap/src/index.ts`: what is exported.
+5. `packages/keymap/README.md`: the user-facing docs.
+6. `packages/keymap/test/readme.test.ts`: how the README is kept honest.
+7. `packages/keymap/test/dom.test.ts`, `recorder.test.ts`, `storage.test.ts`.
+
+## Decisions to know
+
+- Esc with a combo pending is handled by the matcher. Esc in a text field only blurs the field.
+- If a dialog opens or focus enters a field while a combo is half typed, the combo is cancelled (and `onEnd` says so), so it cannot finish by surprise later.
+- The recorder treats a plain Esc as "cancel", so Esc itself cannot be recorded as a shortcut (`Shift+Escape` can). The shortcut manager (T16) should offer a reset for rows whose default is Esc.
+- Storage returns results (`{ ok: false, message }`, `read().reason`) instead of throwing, so the app can show a message.
+
+## Known limits and not tested
+
+- I could not run Firefox or Chromium in my environment, so `vanilla.html` was only run in jsdom. The tester does the real browser check (acceptance criterion 6).
+- `jsdom` does not implement `isContentEditable`, so `contenteditable` is detected through the attribute (and its ancestors). Real browsers also report `isContentEditable`, which the adapter checks first.
+- `README` says "git dependency": the package lives in `packages/keymap`, so a plain `npm install github:...` installs the whole repo; the tarball route (`npm pack`) is the reliable one until the package is published.
+- Outside `packages/keymap`: `package-lock.json` (one line for the new devDependency) and one expectation in `src/round1.tester.test.ts` (the devDependency list now includes `jsdom`).

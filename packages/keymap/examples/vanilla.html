@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Plain HTML and JS example for @solid/keymap. Not part of the app.
+  Build the package, then serve the packages/keymap folder and open this page:
+    npm run build -w @solid/keymap
+    cd packages/keymap && npx http-server -p 8080     (or: python3 -m http.server 8080)
+    open http://localhost:8080/examples/vanilla.html
+  Try: Ctrl+Z, Delete, the combo "s r" (press s, then r), Esc to cancel a pending combo.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>@solid/keymap: vanilla example</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 2rem;
+        max-width: 40rem;
+      }
+      kbd {
+        background: #eee;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        padding: 0 4px;
+      }
+      #status {
+        min-height: 1.5em;
+        font-weight: bold;
+      }
+      #log {
+        white-space: pre;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+        background: #f6f6f6;
+        padding: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>@solid/keymap</h1>
+    <p>
+      Press <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Delete</kbd>, or the combo <kbd>s</kbd> then
+      <kbd>r</kbd>. Typing in the box below runs nothing; <kbd>Esc</kbd> leaves it.
+    </p>
+    <input id="field" placeholder="type here: shortcuts are off" />
+    <p id="status">Ready</p>
+    <div id="log"></div>
+    <script type="module">
+      import {
+        BindingTable,
+        attachKeymap,
+        createLocalStorageStore,
+        createMatcher,
+        formatSequence,
+        parseSequence,
+      } from '../dist/index.js';
+
+      const store = createLocalStorageStore('keymap-example');
+      const table = new BindingTable(
+        [
+          { command: 'edit.undo', keys: parseSequence('Ctrl+Z') },
+          { command: 'edit.delete', keys: parseSequence('Delete') },
+          { command: 'view.front', keys: parseSequence('s r') },
+        ],
+        store.load() ?? {},
+      );
+      const matcher = createMatcher(() => table.all());
+
+      const status = document.getElementById('status');
+      const log = document.getElementById('log');
+      const say = (text) => {
+        status.textContent = text;
+        log.textContent = text + '\n' + log.textContent;
+      };
+
+      attachKeymap(document, matcher, {
+        onRun: (r) => say('run ' + r.command + ' (' + formatSequence(r.keys) + ')'),
+        onPending: (r) => say('pending: ' + formatSequence(r.keys) + ' ...'),
+        onEnd: (r) => say('ended: ' + r.reason),
+      });
+    </script>
+  </body>
+</html>
