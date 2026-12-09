@@ -35,3 +35,7 @@ None by my file plus the developer's. AC9 through the real registry relies on th
 - `src/model/ops.surfaces.test.ts:310` (1 case) and `:396` (2 cases): the developer's 200x20 random sequences (R3, ST1 and the undo/redo run), no per-test timeout.
 - `src/model/t7.tester.test.ts:259` (2 cases): my own random loops, same cause. I fixed mine with a 120 s timeout in the next commit.
 Locally these pass (the model suite takes about 11 s) but the default 5 s limit is too tight on the runner. The developer's tests need an explicit timeout (or fewer/lighter iterations).
+
+## Round 2 (head 2180285 + this report)
+Commands: `npx vitest run src/model` (10 files, 254 passed), `npx tsc --noEmit` clean, prettier clean.
+The developer added a 120 s timeout to the 200x20 tests; count unchanged. The OWNER_GUIDE line is now committed. All ACs 1-10 still covered. CI result is in the card.
