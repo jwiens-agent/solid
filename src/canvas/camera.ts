@@ -29,6 +29,11 @@ const tmpRel = new Vector3();
 const tmpPivot = new Vector3();
 const tmpQuat = new Quaternion();
 
+/** Length of a view change, ms (PLAN §3.6). */
+export const VIEW_ANIMATION_MS = 200;
+/** A view direction this close to straight up or down counts as vertical. */
+const VERTICAL_EPSILON = 1e-6;
+
 function finiteVec(v: Vec3): boolean {
   return Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 }
@@ -111,15 +116,222 @@ export interface CameraInfo {
   target: Vec3;
   pivot: Vec3;
   animating: boolean;
+  /** Screen-up direction in the world: +z unless the view is straight up or down. */
+  up: Vec3;
+}
+
+/** Where a view change ends: the point looked at, the unit view direction and the distance. */
+export interface ViewGoal {
+  target: Vec3;
+  direction: Vec3;
+  distance: number;
+}
+
+export interface CameraClock {
+  now(): number;
+  schedule(cb: () => void): number;
+  cancel(id: number): void;
+}
+
+const browserClock: CameraClock = {
+  now: () => performance.now(),
+  schedule: (cb) => requestAnimationFrame(cb),
+  cancel: (id) => cancelAnimationFrame(id),
+};
+
+/** True when the user asked the system for less motion. */
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function shortestAngle(from: number, to: number): number {
+  const twoPi = Math.PI * 2;
+  let d = (to - from) % twoPi;
+  if (d > Math.PI) d -= twoPi;
+  else if (d < -Math.PI) d += twoPi;
+  return d;
+}
+
+interface Angles {
+  heading: number;
+  elevation: number;
+  distance: number;
+  target: Vector3;
 }
 
 export class CameraController {
   readonly position = new Vector3();
   readonly target = new Vector3();
   private readonly listeners = new Set<() => void>();
+  /**
+   * Screen-up for a straight-down or straight-up view, where z-up is undefined. +y (north) is
+   * up in both, so a plan view reads like a map (R4.2).
+   */
+  private readonly flatUp = new Vector3(0, 1, 0);
+  private anim: {
+    id: number;
+    start: number;
+    duration: number;
+    from: Angles;
+    to: Angles;
+    goal: ViewGoal;
+  } | null = null;
 
-  constructor() {
+  constructor(private readonly clock: CameraClock = browserClock) {
     this.home();
+  }
+
+  /** True while a view change is animating. */
+  get animating(): boolean {
+    return this.anim !== null;
+  }
+
+  /** Stops a running view animation where it is. */
+  cancelAnimation(): void {
+    if (!this.anim) return;
+    this.clock.cancel(this.anim.id);
+    this.anim = null;
+  }
+
+  private isVertical(dir: Vector3): boolean {
+    return Math.hypot(dir.x, dir.y) < VERTICAL_EPSILON;
+  }
+
+  /** Screen-up for the current view, written into `out`. */
+  viewUp(out: Vector3): Vector3 {
+    this.direction(tmpDir);
+    return out.copy(this.isVertical(tmpDir) ? this.flatUp : UP);
+  }
+
+  /** Right-hand screen axis for the current view, written into `out`. */
+  private right(out: Vector3): Vector3 {
+    this.direction(tmpDir);
+    return out.crossVectors(tmpDir, this.isVertical(tmpDir) ? this.flatUp : UP).normalize();
+  }
+
+  private currentAngles(): Angles {
+    this.direction(tmpDir);
+    const elevation = Math.asin(clamp(tmpDir.z, -1, 1));
+    const distance = this.distance();
+    const target = this.target.clone();
+    if (this.isVertical(tmpDir)) {
+      // Looking down, up on screen is the heading; looking up, it is the opposite.
+      const s = tmpDir.z < 0 ? 1 : -1;
+      return {
+        heading: Math.atan2(s * this.flatUp.y, s * this.flatUp.x),
+        elevation,
+        distance,
+        target,
+      };
+    }
+    return { heading: Math.atan2(tmpDir.y, tmpDir.x), elevation, distance, target };
+  }
+
+  /**
+   * Turns to look along `direction` (from the camera toward the target) about `pivot`: the
+   * pivot becomes the target and the camera ends `distance` from it (default: the current
+   * distance). A straight-down or straight-up view has north (+y) up on screen. Animates for
+   * `duration` ms (default 200); 0 changes the view at once.
+   */
+  setView(direction: Vec3, pivot: Vec3, opts: { distance?: number; duration?: number } = {}): void {
+    const len = Math.hypot(direction.x, direction.y, direction.z);
+    if (!(len > 0) || !Number.isFinite(len) || !finiteVec(pivot)) return;
+    this.goTo(
+      {
+        target: { x: pivot.x, y: pivot.y, z: pivot.z },
+        direction: { x: direction.x / len, y: direction.y / len, z: direction.z / len },
+        distance: opts.distance ?? this.distance(),
+      },
+      opts.duration ?? VIEW_ANIMATION_MS,
+    );
+  }
+
+  /** Like `frameBounds`, but animated (the view direction is kept). */
+  animateFrame(box: RoomBounds, aspect = 1, duration = VIEW_ANIMATION_MS): void {
+    const distance = this.fitDistance(box, aspect);
+    if (distance === null) return;
+    this.direction(tmpDir);
+    this.goTo(
+      {
+        target: boundsCenter(box),
+        direction: { x: tmpDir.x, y: tmpDir.y, z: tmpDir.z },
+        distance,
+      },
+      duration,
+    );
+  }
+
+  /** Ends at `goal` after `duration` ms (at once for 0 or less). */
+  goTo(goal: ViewGoal, duration: number): void {
+    this.cancelAnimation();
+    const from = this.currentAngles();
+    if (!(duration > 0)) {
+      this.place(goal);
+      this.changed();
+      return;
+    }
+    const vertical = Math.hypot(goal.direction.x, goal.direction.y) < VERTICAL_EPSILON;
+    // A vertical goal has north up: heading +y looking down, -y looking up.
+    const heading = vertical
+      ? goal.direction.z < 0
+        ? Math.PI / 2
+        : -Math.PI / 2
+      : Math.atan2(goal.direction.y, goal.direction.x);
+    this.anim = {
+      id: 0,
+      start: this.clock.now(),
+      duration,
+      from,
+      to: {
+        heading: from.heading + shortestAngle(from.heading, heading),
+        elevation: Math.asin(clamp(goal.direction.z, -1, 1)),
+        distance: goal.distance,
+        target: new Vector3(goal.target.x, goal.target.y, goal.target.z),
+      },
+      goal,
+    };
+    this.anim.id = this.clock.schedule(this.tick);
+    this.changed(); // `animating` just became true
+  }
+
+  private readonly tick = (): void => {
+    const a = this.anim;
+    if (!a) return;
+    const t = (this.clock.now() - a.start) / a.duration;
+    if (t >= 1) {
+      this.anim = null;
+      this.place(a.goal);
+      this.changed();
+      return;
+    }
+    const e = 1 - Math.pow(1 - Math.max(0, t), 3); // ease out
+    const heading = a.from.heading + (a.to.heading - a.from.heading) * e;
+    const elevation = a.from.elevation + (a.to.elevation - a.from.elevation) * e;
+    const distance = a.from.distance + (a.to.distance - a.from.distance) * e;
+    tmpRel.set(
+      Math.cos(elevation) * Math.cos(heading),
+      Math.cos(elevation) * Math.sin(heading),
+      Math.sin(elevation),
+    );
+    this.target.lerpVectors(a.from.target, a.to.target, e);
+    this.position.copy(this.target).addScaledVector(tmpRel, -distance);
+    a.id = this.clock.schedule(this.tick);
+    this.changed();
+  };
+
+  /** Writes the end pose of a view change. */
+  private place(goal: ViewGoal): void {
+    this.target.set(goal.target.x, goal.target.y, goal.target.z);
+    tmpRel.set(goal.direction.x, goal.direction.y, goal.direction.z);
+    if (this.isVertical(tmpRel)) {
+      tmpRel.set(0, 0, tmpRel.z < 0 ? -1 : 1);
+      this.flatUp.set(0, 1, 0);
+    }
+    this.position.copy(this.target).addScaledVector(tmpRel, -goal.distance);
   }
 
   /** Calls `listener` after every change. Returns the function that removes it. */
@@ -145,6 +357,7 @@ export class CameraController {
 
   /** The initial view: a three-quarter view of the origin. */
   home(): void {
+    this.cancelAnimation();
     this.target.set(0, 0, 0);
     this.position.set(HOME_OFFSET.x, HOME_OFFSET.y, HOME_OFFSET.z);
     this.changed();
@@ -155,9 +368,10 @@ export class CameraController {
    * viewport's width over height: the box's bounding sphere is fitted to the narrower of the
    * vertical and horizontal half field of view.
    */
-  frameBounds(box: RoomBounds, aspect = 1): void {
+  /** Distance at which the box fits the view, or null for a box that cannot be framed. */
+  private fitDistance(box: RoomBounds, aspect: number): number | null {
     const c = boundsCenter(box);
-    if (!finiteVec(c)) return;
+    if (!finiteVec(c)) return null;
     const dx = box.max.x - box.min.x;
     const dy = box.max.y - box.min.y;
     const dz = box.max.z - box.min.z;
@@ -168,7 +382,14 @@ export class CameraController {
     const fit = (radius / Math.sin(Math.min(halfV, halfH))) * 1.15;
     // MAX_DISTANCE limits gesture zoom-out only; framing may retreat further.
     const dist = Math.max(fit, MIN_DISTANCE);
-    if (!Number.isFinite(dist)) return;
+    return Number.isFinite(dist) ? dist : null;
+  }
+
+  frameBounds(box: RoomBounds, aspect = 1): void {
+    const dist = this.fitDistance(box, aspect);
+    if (dist === null) return;
+    this.cancelAnimation();
+    const c = boundsCenter(box);
     this.direction(tmpDir);
     this.target.set(c.x, c.y, c.z);
     this.position.copy(this.target).addScaledVector(tmpDir, -dist);
@@ -178,8 +399,8 @@ export class CameraController {
   /** Moves camera and target in the view plane. Pixel deltas are in CSS pixels. */
   pan(dxPixels: number, dyPixels: number, viewportHeight: number): void {
     if (!Number.isFinite(dxPixels) || !Number.isFinite(dyPixels) || !(viewportHeight > 0)) return;
-    this.direction(tmpDir);
-    tmpRight.crossVectors(tmpDir, UP).normalize();
+    this.cancelAnimation();
+    this.right(tmpRight);
     tmpUp.crossVectors(tmpRight, tmpDir).normalize();
     const perPixel =
       (2 * this.distance() * Math.tan((FOV_DEGREES * Math.PI) / 360)) / viewportHeight;
@@ -199,20 +420,27 @@ export class CameraController {
    */
   orbit(dxPixels: number, dyPixels: number, pivot: Vec3): void {
     if (!Number.isFinite(dxPixels) || !Number.isFinite(dyPixels) || !finiteVec(pivot)) return;
+    this.cancelAnimation();
     tmpPivot.set(pivot.x, pivot.y, pivot.z);
     const yaw = -dxPixels * ORBIT_RADIANS_PER_PIXEL;
-    if (yaw !== 0) this.rotateAbout(tmpPivot, UP, yaw);
+    if (yaw !== 0) {
+      this.rotateAbout(tmpPivot, UP, yaw);
+      this.flatUp.applyAxisAngle(UP, yaw);
+    }
 
     this.direction(tmpDir);
     const elevation = Math.asin(clamp(tmpDir.z, -1, 1));
     const wanted = -dyPixels * ORBIT_RADIANS_PER_PIXEL;
-    const pitch = clamp(elevation + wanted, -MAX_ELEVATION, MAX_ELEVATION) - elevation;
+    const next = elevation + wanted;
+    // A plan view is past the limit already: dragging further out leaves it as it is.
+    const limited =
+      Math.abs(elevation) > MAX_ELEVATION && Math.abs(next) >= Math.abs(elevation)
+        ? elevation
+        : clamp(next, -MAX_ELEVATION, MAX_ELEVATION);
+    const pitch = limited - elevation;
     if (pitch !== 0) {
-      tmpRight.crossVectors(tmpDir, UP);
-      if (tmpRight.lengthSq() > 1e-12) {
-        tmpRight.normalize();
-        this.rotateAbout(tmpPivot, tmpRight, pitch);
-      }
+      this.right(tmpRight);
+      if (tmpRight.lengthSq() > 1e-12) this.rotateAbout(tmpPivot, tmpRight, pitch);
     }
     this.changed();
   }
@@ -243,6 +471,7 @@ export class CameraController {
    */
   zoomAt(factor: number, anchor: Vec3): void {
     if (!(factor > 0) || !Number.isFinite(factor) || !finiteVec(anchor)) return;
+    this.cancelAnimation();
     const dist = this.distance();
     // A framed distance beyond MAX_DISTANCE can zoom in, but not further out.
     const scale = clamp(dist * factor, MIN_DISTANCE, Math.max(MAX_DISTANCE, dist)) / dist;
@@ -255,7 +484,7 @@ export class CameraController {
 
   /** Writes the pose into a three.js camera. The caller updates the matrices. */
   apply(camera: PerspectiveCamera): void {
-    camera.up.set(0, 0, 1);
+    camera.up.copy(this.viewUp(tmpUp));
     camera.position.copy(this.position);
     // lookAt reads the world matrix, so it must see the new position first.
     camera.updateMatrixWorld();
@@ -263,11 +492,13 @@ export class CameraController {
   }
 
   info(pivot: Vec3): CameraInfo {
+    const up = this.viewUp(tmpUp);
     return {
       position: { x: this.position.x, y: this.position.y, z: this.position.z },
       target: { x: this.target.x, y: this.target.y, z: this.target.z },
       pivot: { x: pivot.x, y: pivot.y, z: pivot.z },
-      animating: false,
+      animating: this.animating,
+      up: { x: up.x, y: up.y, z: up.z },
     };
   }
 }

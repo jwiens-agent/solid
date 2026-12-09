@@ -1,11 +1,14 @@
 import { cleanup, render } from '@testing-library/react';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registry } from '../core/registry';
 import { createInitialState } from '../core/state';
 import { getState, initStore } from '../core/store';
 import { cameraController } from './camera';
+import { OrbitCube } from './orbitCube';
 import { pointerTracker } from './pointer';
 import { registerTool, type Tool, type ToolPointerEvent } from './tools/types';
+import '../features/view/commands';
 import { Viewport } from './Viewport';
 
 // The WebGL renderer cannot run in jsdom. The stub keeps the real camera and projection maths.
@@ -13,11 +16,14 @@ vi.mock('./renderer', async (importOriginal) => {
   const real = await importOriginal<typeof import('./renderer')>();
   class StubRenderer {
     readonly camera = new PerspectiveCamera(45, 800 / 600, 0.05, 5000);
+    readonly cube = new OrbitCube();
     private grid = 0;
     constructor(
       _canvas: HTMLCanvasElement,
       private readonly controller: { apply(c: PerspectiveCamera): void },
-    ) {}
+    ) {
+      this.cube.layout(800);
+    }
     syncCamera() {
       this.controller.apply(this.camera);
       this.camera.updateMatrixWorld();
@@ -145,5 +151,35 @@ describe('Viewport pointer wiring', () => {
     expect(pointerTracker.current()).toBeNull();
     fire(canvas, 'pointermove', 400, 300);
     expect(pointerTracker.current()).not.toBeNull();
+  });
+
+  it('a press on the orbit cube runs view.setOrientation and never reaches the tool (R4.2)', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const runs: unknown[] = [];
+    const off = registry.onRun((e) => runs.push(e));
+    const probe = new OrbitCube();
+    probe.layout(W);
+    probe.sync(cameraController);
+    const top = probe.regionPoint([0, 0, 1]);
+    expect(top).not.toBeNull();
+    const { getByTestId } = render(<Viewport />);
+    const canvas = getByTestId('viewport');
+    fire(canvas, 'pointerdown', top!.x, top!.y);
+    fire(canvas, 'pointerup', top!.x, top!.y);
+    off();
+    vi.unstubAllGlobals();
+    expect(runs).toMatchObject([
+      { id: 'view.setOrientation', source: 'mouse', ran: true, args: { direction: { z: -1 } } },
+    ]);
+    expect(down).toHaveLength(0);
+    expect(click).toHaveLength(0);
+    const dir = cameraController.direction(new Vector3());
+    expect(dir.z).toBeCloseTo(-1, 9);
+  });
+
+  it('a press on the canvas away from the cube still goes to the tool', () => {
+    const { getByTestId } = render(<Viewport />);
+    fire(getByTestId('viewport'), 'pointerdown', 100, 400);
+    expect(down).toHaveLength(1);
   });
 });

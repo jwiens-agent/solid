@@ -1,8 +1,10 @@
 import { gestureChordFromEvent } from '@solid/keymap';
 import { useEffect, useRef } from 'react';
+import { registry } from '../core/registry';
 import { getState, subscribe } from '../core/store';
 import { gestureTable } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
+import { directionForRegion } from './orbitCube';
 import {
   PointerRouter,
   pointerTracker,
@@ -83,6 +85,8 @@ export function Viewport() {
       gridSize: renderer.gridSize(),
       toolEvents: router.toolEventCounts(),
       aspect: renderer.aspect(),
+      cube: renderer.cube.info(),
+      cursor: pointerTracker.current(),
     }));
 
     // Records the position before routing, so the tracker and the tool's `ground` agree on every
@@ -96,6 +100,19 @@ export function Viewport() {
     const onDown = (e: PointerEvent) => {
       const r = rect();
       track(e, r);
+      // The orbit cube sits over the canvas: a press on it is a view click, never a tool or
+      // camera event (R4.2).
+      if (renderer.cube.contains(e.clientX - r.left, e.clientY - r.top)) {
+        e.preventDefault();
+        if (e.button === 0) {
+          renderer.cube.sync(cameraController);
+          const region = renderer.cube.pick(e.clientX - r.left, e.clientY - r.top);
+          if (region) {
+            registry.run('view.setOrientation', { direction: directionForRegion(region) }, 'mouse');
+          }
+        }
+        return;
+      }
       const input = inputFrom(e, r);
       if (!router.pointerDown(input)) return;
       e.preventDefault();

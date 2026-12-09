@@ -2,6 +2,7 @@
 import { Color, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { FOV_DEGREES, type CameraController } from './camera';
 import { createGrid, type GridHandle } from './grid';
+import { OrbitCube, type CubeInfo } from './orbitCube';
 import type { ToolEventCounts } from './pointer';
 
 /** Background colour of the 3D viewport. The e2e smoke test reads a pixel and compares it. */
@@ -55,6 +56,10 @@ export interface ViewportInfo {
   toolEvents: ToolEventCounts;
   /** Viewport width over height. */
   aspect: number;
+  /** The orbit cube: its box, its orientation as drawn and where its regions show (T10). */
+  cube?: CubeInfo;
+  /** The snapped ground point under the pointer, or null (T10: the e2e check of the snap step). */
+  cursor?: { x: number; y: number } | null;
 }
 
 let probe: (() => ViewportInfo) | null = null;
@@ -80,6 +85,7 @@ export class SceneRenderer {
   private readonly loop: FrameLoop;
   private readonly observer: ResizeObserver;
   private readonly unsubscribe: () => void;
+  readonly cube = new OrbitCube();
   private grid: GridHandle | null = null;
   private width = 1;
   private height = 1;
@@ -147,6 +153,7 @@ export class SceneRenderer {
     this.height = h;
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.gl.setSize(w, h, false);
+    this.cube.layout(w);
     this.camera.aspect = w / h;
     this.loop.invalidate();
   }
@@ -157,6 +164,8 @@ export class SceneRenderer {
     this.camera.far = dist * 200 + 100;
     this.syncCamera();
     this.gl.render(this.scene, this.camera);
+    this.cube.sync(this.controller);
+    this.cube.render(this.gl, this.width, this.height);
   }
 
   dispose(): void {
@@ -168,6 +177,7 @@ export class SceneRenderer {
       this.grid.dispose();
       this.grid = null;
     }
+    this.cube.dispose();
     this.gl.dispose();
   }
 }

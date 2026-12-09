@@ -1,0 +1,97 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.field,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field > select,
+.field > input {
+  margin-left: auto;
+  min-width: 160px;
+}
+
+.gestures {
+  border: 1px solid #333a46;
+  border-radius: 4px;
+  padding: 8px;
+}
+
+.gestures ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gesture {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.gestureName {
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 1px 4px 1px 8px;
+  background: #3b4252;
+  border-radius: 10px;
+}
+
+.chip button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.unbound {
+  color: #7b869a;
+}
+
+.capture {
+  grid-column: 2;
+  padding: 6px 8px;
+  border: 1px dashed #5b667a;
+  border-radius: 4px;
+  color: #aab3c5;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.capture:focus {
+  outline: 2px solid #88c0d0;
+}
+
+.error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #ff9a9a;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
