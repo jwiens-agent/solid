@@ -268,6 +268,109 @@ describe('attachKeymap', () => {
     expect(root.activeElement).toBeNull();
   });
 
+  it('an open-shadow host with role=textbox makes an inner role-less div editable', () => {
+    const s = track(setup());
+    const host = document.createElement('div');
+    host.setAttribute('role', 'textbox');
+    document.body.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    const inner = document.createElement('div');
+    inner.tabIndex = 0;
+    root.append(inner);
+    inner.focus();
+    expect(root.activeElement).toBe(inner);
+    const z = press(inner, { ...undo, composed: true });
+    expect(s.onRun).not.toHaveBeenCalled();
+    expect(z.defaultPrevented).toBe(false);
+    const esc = press(inner, { code: 'Escape', key: 'Escape', composed: true });
+    expect(esc.defaultPrevented).toBe(true);
+    expect(root.activeElement).toBeNull();
+  });
+
+  it('a plain shadow host with an inner button still runs shortcuts', () => {
+    const s = track(setup());
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    const b = document.createElement('button');
+    root.append(b);
+    b.focus();
+    press(b, { ...undo, composed: true });
+    expect(s.onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('a button inside a light-DOM role=textbox stays non-editable', () => {
+    const s = track(setup());
+    const box = document.createElement('div');
+    box.setAttribute('role', 'textbox');
+    const b = document.createElement('button');
+    box.append(b);
+    document.body.append(box);
+    press(b, undo);
+    expect(s.onRun).toHaveBeenCalledTimes(1);
+  });
+
+  describe('focus moves inside open shadow roots', () => {
+    function build() {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root = host.attachShadow({ mode: 'open' });
+      const b1 = document.createElement('button');
+      const input = document.createElement('input');
+      const b2 = document.createElement('button');
+      root.append(b1, input, b2);
+      return { host, root, b1, input, b2 };
+    }
+    const keyS = { code: 'KeyS', key: 's', composed: true };
+    const keyR = { code: 'KeyR', key: 'r', composed: true };
+
+    it('(a) cancels once when focus goes to an input and on to a button in the root', () => {
+      const s = track(setup());
+      const { b1, input, b2 } = build();
+      b1.focus();
+      press(b1, keyS);
+      expect(s.matcher.pending()).not.toBeNull();
+      input.focus();
+      b2.focus();
+      press(b2, keyR);
+      expect(s.onRun).not.toHaveBeenCalled();
+      const ends = s.onEnd.mock.calls.map((c) => (c[0] as { reason: string }).reason);
+      expect(ends.filter((r) => r === 'cancelled')).toHaveLength(1);
+    });
+
+    it('(b) the same when focus entered the root before attach', () => {
+      const { b1, input, b2 } = build();
+      b1.focus();
+      const s = track(setup());
+      press(b1, keyS);
+      input.focus();
+      b2.focus();
+      press(b2, keyR);
+      expect(s.onRun).not.toHaveBeenCalled();
+      const ends = s.onEnd.mock.calls.map((c) => (c[0] as { reason: string }).reason);
+      expect(ends.filter((r) => r === 'cancelled')).toHaveLength(1);
+    });
+
+    it('(c) after detach, focus moves inside an observed root do nothing', () => {
+      const s = setup();
+      const { b1, input } = build();
+      b1.focus();
+      press(b1, keyS);
+      s.detach();
+      input.focus();
+      expect(s.onEnd).not.toHaveBeenCalled();
+      expect(s.matcher.pending()).not.toBeNull();
+    });
+
+    it('(d) entering the root from outside cancels once', () => {
+      const s = track(setup());
+      const { input } = build();
+      press(document.body, { code: 'KeyS', key: 's' });
+      input.focus();
+      expect(s.onEnd).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('a <button> and a plain div are not editable', () => {
     expect(defaultIsEditable(document.createElement('button'))).toBe(false);
     expect(defaultIsEditable(document.createElement('div'))).toBe(false);

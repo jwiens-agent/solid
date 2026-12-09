@@ -61,6 +61,20 @@ Test files: `test/dom.test.ts`, `test/recorder.test.ts`, `test/storage.test.ts`,
 | Detach | call the returned function (twice) | later keys do nothing; `removeEventListener` gets the same listener as `addEventListener` |
 | Handler throws | `onRun` throws once | key was already prevented, the next key still runs |
 
+### Round 2: shadow roots (`test/dom.test.ts`, jsdom AND Chromium)
+
+Run in jsdom with `npx vitest run packages/keymap/test/dom.test.ts` (expect 0 failures). Then **re-run 1(a) and 2(a) in Chromium as well**, with a small page that uses the built `dist/index.js` (`npm run build -w @solid/keymap`) and an open shadow root:
+
+| Case | Steps | Expected |
+| --- | --- | --- |
+| 1(a) editable host | Host `div role="textbox"`, open root with `div tabindex=0` (no role). Focus the inner div. Press `Ctrl+Z` (bound), then `Esc`. | Ctrl+Z runs nothing and is not prevented. Esc blurs the inner div. |
+| 1(b) plain host | Host without a role, inner `button` focused, press `Ctrl+Z`. | The bound command runs. |
+| 2(a) focus inside a root | Open root with `button1`, `input`, `button2`. Focus `button1`, press `s`, focus the input with `.focus()`, then `button2`, press `r`. No keydown between the focus moves. | Nothing runs. `onEnd` got `cancelled` exactly once (a later `no-match` end for the lone `r` is separate). |
+| 2(b) focus before attach | Same as 2(a), but `button1` gets focus before `attachKeymap`. | Same result as 2(a). |
+| 2(c) after detach | `s`, call detach, focus the input in the root. | `onEnd` not called, combo not cancelled. |
+| 2(d) from outside | `s` in the page, then focus the input inside the root. | `onEnd` gets `cancelled` once, not twice. |
+| Light-DOM textbox | Button inside a light-DOM `role="textbox"` div, press `Ctrl+Z`. | Runs (non-editable). |
+
 ### AC2 Recorder (`test/recorder.test.ts`)
 
 `Ctrl+Shift+z` -> done at once. `s`, `r`, `Enter` -> `s r`. `Backspace` edits (idle again when empty). `Escape` cancels. `ArrowUp` and `Shift+ArrowUp` complete at once. A first `Backspace` or `Enter` is a shortcut. `Shift+Escape` is a shortcut. After `s`, keys `ArrowUp`, `Ctrl+r`, `Shift+r`, `Tab` are refused with an `error` and the state stays. Null chords are ignored. After done/cancelled keys are ignored until `reset()`. Returned states and `keys()` are copies.

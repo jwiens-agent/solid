@@ -138,8 +138,9 @@ The rules for `opts.contexts`: a command's context is `opts.contexts[id]`, else 
 `attachKeymap(target, matcher, handlers, opts?)` listens to `keydown` and `focusin` on `target` (`document`, `window` or an element) and returns a function (`() => void`) that removes both listeners.
 
 - IME composition events (`isComposing`, keyCode 229) are ignored.
-- In an editable element (`input` that is not a button, checkbox, submit, reset, image, file or colour picker, so `range` and `radio` count as editable because they use the arrow keys; also `textarea`, `select`, `contenteditable`, `role="textbox"`) only a plain Esc is handled: it blurs the field, and nothing else runs. The element is found with `event.composedPath()[0]`, so a field inside an open shadow root counts too.
+- In an editable element (`input` that is not a button, checkbox, submit, reset, image, file or colour picker, so `range` and `radio` count as editable because they use the arrow keys; also `textarea`, `select`, `contenteditable`, `role="textbox"`) only a plain Esc is handled: it blurs the field, and nothing else runs. An event counts as editable when the element that has focus (`event.composedPath()[0]`), the host of a shadow root it passed through, or `event.target` is editable; ordinary light-DOM ancestors are not checked. So a field inside an open shadow root counts, and so does any element inside an open-shadow host with `role="textbox"`.
 - When focus moves into an editable element (`focusin`), a pending combo is cancelled and `onEnd` gets `cancelled` once.
+- Open shadow roots are observed once the adapter has seen an event from inside them (a `keydown` or `focusin`), because focus moves inside one root do not reach `target`. Closed shadow roots cannot be observed, so a component with a closed root that holds editable fields must call `matcher.cancel()` itself.
 - `opts.enabled()` returning false (for example while a modal dialog is open) blocks everything. The adapter cancels a pending combo on the next `keydown` while disabled. A caller that turns shortcuts off should itself call `matcher.cancel()` and clear its own pending indicator; the adapter does not see the switch.
 - Matched keys (`run`, `pending` and `end`) get `preventDefault()`. Keys the matcher does not claim (`none`) do not. So an unbound named key such as `ArrowLeft` is not prevented, but an unbound plain letter starts combo mode, ends `no-match`, and is prevented.
 
@@ -300,7 +301,7 @@ One heading per public export. Type names are shown in the signatures.
 
 `attachKeymap(target, matcher, handlers, opts?): () => void`.
 
-- `target`: anything with `addEventListener('keydown', ...)` and `removeEventListener`.
+- `target`: anything with `addEventListener` and `removeEventListener` for both `keydown` and `focusin`.
 - `handlers`: `onRun(result, event)`, and optional `onPending(result, event)` and `onEnd(result, event?)`.
 - `opts.isEditable(target)`: replaces `defaultIsEditable`. `opts.enabled()`: false switches everything off.
 - Returns the detach function (safe to call twice).

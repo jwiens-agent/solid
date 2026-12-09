@@ -66,15 +66,54 @@ const NON_TEXT_INPUTS: ReadonlySet<string> = new Set([
   'color',
 ]);
 
-/** The element that really received the event, looking through open shadow roots. */
-function resolveTarget(event: { target?: unknown; composedPath?(): unknown[] }): unknown {
-  let first: unknown;
+/** An open shadow root, as far as the adapter needs it. */
+interface FocusRoot {
+  addEventListener(type: 'focusin', listener: (event: FocusEventLike) => void): void;
+  removeEventListener(type: 'focusin', listener: (event: FocusEventLike) => void): void;
+}
+
+function safePath(event: { composedPath?(): unknown[] }): unknown[] {
   try {
-    first = event.composedPath?.()[0];
+    return event.composedPath?.() ?? [];
   } catch {
-    first = undefined;
+    return [];
   }
-  return first ?? event.target ?? null;
+}
+
+/** The element that really received the event, looking through open shadow roots. */
+function pathOrigin(event: { target?: unknown; composedPath?(): unknown[] }): unknown {
+  return safePath(event)[0] ?? event.target ?? null;
+}
+
+function isShadowRoot(node: unknown): node is { host: unknown } {
+  return (
+    typeof node === 'object' &&
+    node !== null &&
+    (node as { nodeType?: number }).nodeType === 11 &&
+    'host' in node
+  );
+}
+
+/** Shadow roots on the composed path, nearest first. */
+function shadowRootsOf(event: { composedPath?(): unknown[] }): FocusRoot[] {
+  return safePath(event).filter(isShadowRoot) as unknown as FocusRoot[];
+}
+
+/**
+ * Every node whose editable state decides the event: the path origin, the host of each shadow root
+ * on the path before the retargeted `event.target`, and `event.target`. Light-DOM ancestors are not
+ * scanned.
+ */
+function editableCandidates(event: { target?: unknown; composedPath?(): unknown[] }): unknown[] {
+  const path = safePath(event);
+  const out: unknown[] = [pathOrigin(event)];
+  const end = path.indexOf(event.target);
+  for (let i = 0; i < (end < 0 ? path.length : end); i++) {
+    const node = path[i];
+    if (isShadowRoot(node)) out.push(node.host);
+  }
+  if (event.target != null) out.push(event.target);
+  return out;
 }
 
 function attr(el: ElementLike, name: string): string | null {
@@ -144,8 +183,9 @@ export function attachKeymap(
       dropPending();
       return;
     }
-    const el = resolveTarget(event);
-    const editable = isEditable(el);
+    observeRoots(event);
+    const el = pathOrigin(event);
+    const editable = editableCandidates(event).some((c) => isEditable(c));
     if (editable) {
       dropPending();
       const plainEsc =
@@ -181,16 +221,30 @@ export function attachKeymap(
   };
 
   const onFocusIn = (event: FocusEventLike): void => {
-    if (isEditable(resolveTarget(event))) dropPending();
+    observeRoots(event);
+    if (editableCandidates(event).some((c) => isEditable(c))) dropPending();
   };
+
+  // Open shadow roots swallow focus moves inside them, so listen on each root we have seen.
+  let attached = true;
+  const roots = new Set<FocusRoot>();
+  function observeRoots(event: { composedPath?(): unknown[] }): void {
+    if (!attached) return;
+    for (const root of shadowRootsOf(event)) {
+      if (roots.has(root)) continue;
+      roots.add(root);
+      root.addEventListener('focusin', onFocusIn);
+    }
+  }
 
   target.addEventListener('keydown', listener);
   target.addEventListener('focusin', onFocusIn);
-  let attached = true;
   return () => {
     if (!attached) return;
     attached = false;
     target.removeEventListener('keydown', listener);
     target.removeEventListener('focusin', onFocusIn);
+    for (const root of roots) root.removeEventListener('focusin', onFocusIn);
+    roots.clear();
   };
 }
