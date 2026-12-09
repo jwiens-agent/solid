@@ -17,3 +17,9 @@ Head tested: 034ac6b (developer) plus tester files.
 
 ## Handoff notes
 Handoff matched reality (counts 73/1325, 51 e2e per browser; now 54 with mine). Port 4173 workaround was not needed to be different. Chrome-channel project not run.
+
+## CI (head 907ae3e, run 48415884125): FAILED
+Check `ci` / job "e2e (Firefox, headed under xvfb)": 1 failed, 53 passed.
+`e2e/smoke.spec.ts:6 loads, shows the layout and a cleared WebGL canvas` (firefox):
+`expect(Math.abs(channel - BACKGROUND[i])).toBeLessThanOrEqual(2)` Expected <= 2, Received 43.
+The centre pixel of the canvas was not the background colour. Locally this passes (15/15 repeats in Firefox under xvfb), so it is intermittent or CI-only. smoke.spec.ts is unchanged from main, so the likely cause is T10's new render path (orbit-cube pass / animation loop) leaving the drawing buffer in a different state when the test calls readPixels. The workflow could not be re-run by me (token lacks permission), and I may not push empty commits.
