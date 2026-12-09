@@ -89,6 +89,17 @@ cd pkg/packages/keymap && npm install && npm run build && npm test
 
 Expected: install, build and tests all succeed (no ENOENT). The OWNER_GUIDE/TEST_HANDOFF document checks run in the root project (`src/t5.tester.test.ts`).
 
+### Round 4: root scope when a supplemental listener fires (`test/t5.round4.test.ts`, jsdom AND Chromium)
+
+The adapter observes only open shadow roots inside the attach target, and checks this again each time focus moves in an observed root. A root whose host has left the target is dropped and does not cancel; it is observed again when an event path passes through the target.
+
+- 2(a): attach to a `<section>` that holds a host with an open root (`button` and `input`). Focus the button (the root is observed), move the host out of the section, press `s` in the section, focus the input in the moved root. Expected: no `onEnd`. Then press `r` in the section: `onRun` once. **Please replay 2(a) in Chromium** (a small page with the built `dist/index.js`), not only in jsdom.
+- 2(b): move the host back inside, focus the button, press `s`, focus the input: `onEnd` exactly once.
+- 2(c): a nested open root whose host is inside another open root inside the section: a same-root button to input move cancels exactly once.
+- The old source-text scan in `t5.round3.tester.test.ts` is gone; the package-only run (above) covers A11.
+
+**Tester, before you pass this card:** run `npm run typecheck` after your own final commit, and do not pass the card until the `ci` check on the final exact head has completed successfully. (Last round passed with CI still running, and CI then failed on the tester's own test file.)
+
 ### AC2 Recorder (`test/recorder.test.ts`)
 
 `Ctrl+Shift+z` -> done at once. `s`, `r`, `Enter` -> `s r`. `Backspace` edits (idle again when empty). `Escape` cancels. `ArrowUp` and `Shift+ArrowUp` complete at once. A first `Backspace` or `Enter` is a shortcut. `Shift+Escape` is a shortcut. After `s`, keys `ArrowUp`, `Ctrl+r`, `Shift+r`, `Tab` are refused with an `error` and the state stays. Null chords are ignored. After done/cancelled keys are ignored until `reset()`. Returned states and `keys()` are copies.

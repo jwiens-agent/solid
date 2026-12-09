@@ -25,6 +25,7 @@ export interface KeyEventLike extends KeyboardEventLike {
 /** The parts of a `focusin` event the adapter reads. */
 export interface FocusEventLike {
   target?: unknown;
+  currentTarget?: unknown;
   composedPath?(): unknown[];
 }
 
@@ -216,6 +217,13 @@ export function attachKeymap(
   };
 
   const onFocusIn = (event: FocusEventLike): void => {
+    const current = event.currentTarget;
+    if (current !== target && roots.has(current as FocusRoot) && !rootInScope(current)) {
+      // The root left the attach target since it was observed: it must not cancel.
+      (current as FocusRoot).removeEventListener('focusin', onFocusIn);
+      roots.delete(current as FocusRoot);
+      return;
+    }
     observeRoots(event);
     if (editableCandidates(event).some((c) => isEditable(c))) dropPending();
   };
@@ -223,6 +231,18 @@ export function attachKeymap(
   // Open shadow roots swallow focus moves inside them, so listen on each root we have seen.
   let attached = true;
   const roots = new Set<FocusRoot>();
+  /** A root is in scope when its host chain (through outer open roots) reaches `target`. */
+  function rootInScope(root: unknown): boolean {
+    const t = target as { nodeType?: number; contains?: (n: unknown) => boolean };
+    if (t.nodeType === 9 || typeof t.contains !== 'function') return true; // Document or Window
+    let node: unknown = (root as { host?: unknown }).host;
+    for (let i = 0; node && i < 1000; i++) {
+      if (t.contains(node)) return true;
+      const top = (node as { getRootNode?: () => unknown }).getRootNode?.();
+      node = isShadowRoot(top) ? top.host : null;
+    }
+    return false;
+  }
   function observeRoots(event: { composedPath?(): unknown[] }): void {
     if (!attached) return;
     // Only roots inside the attach scope: those before `target` on the path. The supplemental

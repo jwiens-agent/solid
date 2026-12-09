@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { BindingTable, attachKeymap, createMatcher, parseSequence } from '../src/index.js';
 
 const table = new BindingTable([{ command: 'view.sr', keys: parseSequence('s r') }]);
@@ -44,24 +42,6 @@ function shadowFixture() {
   root.append(section, sibling);
   return { section, b1, inner, b2, sibling };
 }
-
-describe('round 3: A11 package self-containment', () => {
-  it('no test under packages/keymap/test reads outside the package', () => {
-    const dir = fileURLToPath(import.meta.url).replace(/[^/]*$/, '');
-    const bad: string[] = [];
-    for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) {
-      const src = readFileSync(dir + f, 'utf8');
-      if (
-        /OWNER_GUIDE|TEST_HANDOFF|TEST_REPORT|docs\/tasks|\.\.\/\.\.\/\.\.\//.test(
-          src.replace(/t5\.round3\.tester/g, ''),
-        ) &&
-        f !== 't5.round3.tester.test.ts'
-      )
-        bad.push(f);
-    }
-    expect(bad).toEqual([]);
-  });
-});
 
 describe('round 3: attach scope', () => {
   it('shadow section: sibling input outside scope neither cancels nor breaks the combo', () => {

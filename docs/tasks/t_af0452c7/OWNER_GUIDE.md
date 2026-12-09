@@ -50,7 +50,8 @@ Open <http://localhost:8080/examples/vanilla.html>.
 
 - Esc with a combo pending is handled by the matcher. Esc in a text field only blurs the field.
 - If focus enters a field while a combo is half typed, the adapter cancels it and `onEnd` says `cancelled`. Opening a dialog is different: the caller cancels through its own `matcher.cancel()`, which does not call the adapter's `onEnd`, so the caller clears its own indicator. (T8 will do this.)
-- Round 2: editable checks look through open shadow roots (the focused element, the host of each root on the path, and `event.target`). The adapter also listens for `focusin` on every open shadow root it has seen an event from, so focus moves inside a root cancel a pending combo. Closed roots cannot be observed; those components call `matcher.cancel()` themselves.
+- Round 2: editable checks look through open shadow roots (the focused element, the host of each root on the path, and `event.target`). The adapter also listens for `focusin` on every open shadow root inside the attach target that it has seen an event from, so focus moves inside a root cancel a pending combo. Closed roots cannot be observed; those components call `matcher.cancel()` themselves.
+- Round 4: the adapter observes only open shadow roots inside the attach target, and checks this again each time focus moves in an observed root. A root whose host has left the target is dropped and cannot cancel; it is observed again when an event passes through the target. Closed roots still cannot be observed; those components call `matcher.cancel()` themselves.
 - The recorder treats a plain Esc as "cancel", so Esc itself cannot be recorded as a shortcut (`Shift+Escape` can). The shortcut manager (T16) should offer a reset for rows whose default is Esc.
 - Storage returns results (`{ ok: false, message }`, `read().reason`) instead of throwing, so the app can show a message.
 
