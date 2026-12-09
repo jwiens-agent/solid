@@ -98,7 +98,7 @@ describe('prefs.resetGestures { gesture } never creates a conflict', () => {
       { gesture: 'pan' },
     );
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0][0]).toContain('orbit');
+    expect(notify.mock.calls[0]?.[0]).toContain('orbit');
     expect(getState()).toBe(before);
   });
 
@@ -139,7 +139,7 @@ describe('mixed prefs.apply publishes once and writes once (§3.11)', () => {
     expect(run('prefs.apply', mixed).ran).toBe(true);
     expect(publications).toBe(1);
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(writes[0])).toMatchObject({
+    expect(JSON.parse(writes[0]!)).toMatchObject({
       units: 'SI',
       gridSize: 0.5,
       snap: false,
