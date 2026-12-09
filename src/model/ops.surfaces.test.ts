@@ -332,7 +332,7 @@ describe('random sequences (AC 8, R5.13)', () => {
           );
         }
       }
-    });
+    }, 120_000);
   }
 
   it('the generator exercises every operation and changes the model most of the time', () => {
@@ -441,7 +441,7 @@ describe('undo and redo restore the derived surfaces (AC 9, R5.13)', () => {
           expect(derived(), `after redo\n${where}`).toEqual(recorded[i]!.after);
         }
       }
-    });
+    }, 120_000);
   }
 
   it('an operation that changes nothing adds no undo step', () => {

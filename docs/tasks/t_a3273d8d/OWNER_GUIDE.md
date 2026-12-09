@@ -27,3 +27,5 @@ There is no screen change yet; the buttons that use these operations come in lat
 - `snapPushDistance` and `snapValue` live in `ops.ts`; the plan puts a grid helper in a later task, which may move them.
 - Not tested in a browser; nothing is wired to the UI yet.
 - Unrelated: with `/tmp` full, two core test files fail to load (environment, also on main).
+
+Kanban card: t_a3273d8d
