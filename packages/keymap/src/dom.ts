@@ -17,13 +17,23 @@ export interface KeyEventLike extends KeyboardEventLike {
   repeat?: boolean;
   isComposing?: boolean;
   keyCode?: number;
+  /** Open shadow roots hide the real target from `target`; the first path entry is the real one. */
+  composedPath?(): unknown[];
   preventDefault(): void;
+}
+
+/** The parts of a `focusin` event the adapter reads. */
+export interface FocusEventLike {
+  target?: unknown;
+  composedPath?(): unknown[];
 }
 
 /** Anything with `keydown` listeners: `document`, `window` or an element. */
 export interface KeyEventTarget {
   addEventListener(type: 'keydown', listener: (event: KeyEventLike) => void): void;
+  addEventListener(type: 'focusin', listener: (event: FocusEventLike) => void): void;
   removeEventListener(type: 'keydown', listener: (event: KeyEventLike) => void): void;
+  removeEventListener(type: 'focusin', listener: (event: FocusEventLike) => void): void;
 }
 
 export type RunResult = Extract<MatchResult, { type: 'run' }>;
@@ -49,14 +59,23 @@ export interface AttachOptions {
 const NON_TEXT_INPUTS: ReadonlySet<string> = new Set([
   'button',
   'checkbox',
-  'radio',
   'submit',
   'reset',
   'image',
   'file',
-  'range',
   'color',
 ]);
+
+/** The element that really received the event, looking through open shadow roots. */
+function resolveTarget(event: { target?: unknown; composedPath?(): unknown[] }): unknown {
+  let first: unknown;
+  try {
+    first = event.composedPath?.()[0];
+  } catch {
+    first = undefined;
+  }
+  return first ?? event.target ?? null;
+}
 
 function attr(el: ElementLike, name: string): string | null {
   try {
@@ -67,8 +86,9 @@ function attr(el: ElementLike, name: string): string | null {
 }
 
 /**
- * True for elements where typing means text: `textarea`, `select`, an `input` that is not a button,
- * checkbox, radio, file, range or colour picker, anything `contenteditable` (or inside such an
+ * True for elements where the keyboard belongs to the element: `textarea`, `select`, an `input` that
+ * is not a button, checkbox, submit, reset, image, file or colour picker (`range` and `radio` use
+ * the arrow keys, so they count as editable), anything `contenteditable` (or inside such an
  * element) and `role="textbox"`. Checkboxes and buttons are not editable.
  */
 export function defaultIsEditable(target: unknown): boolean {
@@ -95,7 +115,8 @@ export function defaultIsEditable(target: unknown): boolean {
 
 /**
  * Listen to `keydown` on `target` and feed the matcher (R3.5). Returns a function that detaches the
- * listener.
+ * listeners. It also listens to `focusin`: when focus moves into an editable element, a pending
+ * combo is cancelled (`onEnd` gets `cancelled`).
  *
  * - IME composition events are ignored.
  * - While `enabled()` is false, nothing happens, and a pending combo is cancelled.
@@ -123,7 +144,8 @@ export function attachKeymap(
       dropPending();
       return;
     }
-    const editable = isEditable(event.target ?? null);
+    const el = resolveTarget(event);
+    const editable = isEditable(el);
     if (editable) {
       dropPending();
       const plainEsc =
@@ -133,8 +155,8 @@ export function attachKeymap(
         !event.shiftKey &&
         !event.metaKey;
       if (plainEsc) {
-        const el = event.target as ElementLike;
-        if (typeof el.blur === 'function') el.blur();
+        const node = el as ElementLike;
+        if (typeof node.blur === 'function') node.blur();
         event.preventDefault();
       }
       return;
@@ -158,11 +180,17 @@ export function attachKeymap(
     }
   };
 
+  const onFocusIn = (event: FocusEventLike): void => {
+    if (isEditable(resolveTarget(event))) dropPending();
+  };
+
   target.addEventListener('keydown', listener);
+  target.addEventListener('focusin', onFocusIn);
   let attached = true;
   return () => {
     if (!attached) return;
     attached = false;
     target.removeEventListener('keydown', listener);
+    target.removeEventListener('focusin', onFocusIn);
   };
 }

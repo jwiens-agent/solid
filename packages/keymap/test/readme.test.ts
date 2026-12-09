@@ -60,6 +60,19 @@ describe('README API reference', () => {
 });
 
 describe('README examples run', () => {
+  it('documents only the tarball install (npm cannot install from a repo subfolder)', () => {
+    const shell = blocks(readme).filter(([lang]) =>
+      ['sh', 'bash', 'shell', 'console'].includes(lang),
+    );
+    expect(shell.length).toBeGreaterThan(0);
+    for (const [, code] of shell) {
+      expect(code).not.toMatch(/npm install github:/);
+      expect(code).not.toMatch(/git\+/);
+    }
+    expect(readme).toMatch(/npm pack -w @solid\/keymap/);
+    expect(readme).toMatch(/subfolder/);
+  });
+
   const ts_ = blocks(readme).filter(([lang]) => lang === 'ts');
 
   it('has the examples the docs promise', () => {

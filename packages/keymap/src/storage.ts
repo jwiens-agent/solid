@@ -129,7 +129,11 @@ export interface OverridesStore {
 }
 
 function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  try {
+    return error instanceof Error ? error.message : String(error);
+  } catch {
+    return 'storage error'; // e.g. Object.create(null): String() throws
+  }
 }
 
 /** Store the overrides under one localStorage key (R3.7; the app uses `solid.keymap.v1`). */

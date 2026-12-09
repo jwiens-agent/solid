@@ -12,18 +12,18 @@ Keyboard shortcuts and mouse gesture bindings for web apps, in plain TypeScript.
 
 ## Install
 
-The package is not published to npm yet. Use one of:
+The package is not published to npm yet. Install it from a tarball:
 
 ```sh
-# 1. a tarball: in this repository
+# in a clone of this repository
+npm ci
 npm run build -w @solid/keymap
 npm pack -w @solid/keymap          # writes solid-keymap-0.0.0.tgz
 # then, in your project
-npm install ../path/to/solid-keymap-0.0.0.tgz
-
-# 2. a git dependency (the package lives in packages/keymap, so build it first, or use the tarball)
-npm install github:jwiens-agent/solid
+npm install <path>/solid-keymap-0.0.0.tgz
 ```
+
+There is no `npm install github:...` route: npm cannot install a package that lives in a subfolder of a Git repository (this one is in `packages/keymap`).
 
 Develop it with `npm run build -w @solid/keymap` (tsc to `dist/`, ESM plus `.d.ts`) and `npm test -w @solid/keymap`.
 
@@ -135,12 +135,13 @@ The rules for `opts.contexts`: a command's context is `opts.contexts[id]`, else 
 
 ## DOM adapter
 
-`attachKeymap(target, matcher, handlers, opts?)` listens to `keydown` on `target` (`document`, `window` or an element) and returns a function that removes the listener.
+`attachKeymap(target, matcher, handlers, opts?)` listens to `keydown` and `focusin` on `target` (`document`, `window` or an element) and returns a function (`() => void`) that removes both listeners.
 
 - IME composition events (`isComposing`, keyCode 229) are ignored.
-- In an editable element (`input` that is not a button, checkbox, radio, file, range or colour, `textarea`, `select`, `contenteditable`, `role="textbox"`) only a plain Esc is handled: it blurs the field, and nothing else runs.
-- `opts.enabled()` returning false (for example while a modal dialog is open) blocks everything. A combo that is pending when the adapter is switched off or focus enters a field is cancelled, and `onEnd` gets `cancelled`.
-- Matched keys (`run`, `pending` and `end`) get `preventDefault()`. Keys the matcher does not claim (`none`) do not.
+- In an editable element (`input` that is not a button, checkbox, submit, reset, image, file or colour picker, so `range` and `radio` count as editable because they use the arrow keys; also `textarea`, `select`, `contenteditable`, `role="textbox"`) only a plain Esc is handled: it blurs the field, and nothing else runs. The element is found with `event.composedPath()[0]`, so a field inside an open shadow root counts too.
+- When focus moves into an editable element (`focusin`), a pending combo is cancelled and `onEnd` gets `cancelled` once.
+- `opts.enabled()` returning false (for example while a modal dialog is open) blocks everything. The adapter cancels a pending combo on the next `keydown` while disabled. A caller that turns shortcuts off should itself call `matcher.cancel()` and clear its own pending indicator; the adapter does not see the switch.
+- Matched keys (`run`, `pending` and `end`) get `preventDefault()`. Keys the matcher does not claim (`none`) do not. So an unbound named key such as `ArrowLeft` is not prevented, but an unbound plain letter starts combo mode, ends `no-match`, and is prevented.
 
 ## Recorder
 

@@ -224,6 +224,19 @@ describe('createLocalStorageStore (jsdom localStorage)', () => {
     expect(store.read().message).toBe('plain');
   });
 
+  it('a storage that throws an object String() cannot convert never makes the store throw', () => {
+    const bad = (): never => {
+      throw Object.create(null);
+    };
+    const store = createLocalStorageStore('k', {
+      storage: { getItem: bad, setItem: bad, removeItem: bad },
+    });
+    expect(store.read().message).toBe('storage error');
+    expect(store.load()).toBeNull();
+    expect(store.save({})).toEqual({ ok: false, message: 'storage error' });
+    expect(store.clear()).toEqual({ ok: false, message: 'storage error' });
+  });
+
   it('survives a localStorage getter that throws (blocked cookies) and a missing localStorage', () => {
     const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     try {

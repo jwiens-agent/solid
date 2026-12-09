@@ -57,7 +57,9 @@ Open <http://localhost:8080/examples/vanilla.html>.
 
 - I could not run Firefox or Chromium in my environment, so `vanilla.html` was only run in jsdom. The tester does the real browser check (acceptance criterion 6).
 - `jsdom` does not implement `isContentEditable`, so `contenteditable` is detected through the attribute (and its ancestors). Real browsers also report `isContentEditable`, which the adapter checks first.
-- `README` says "git dependency": the package lives in `packages/keymap`, so a plain `npm install github:...` installs the whole repo; the tarball route (`npm pack`) is the reliable one until the package is published.
+- `README` has one install route, the tarball (`npm ci`, build, `npm pack`, `npm install <path>/solid-keymap-0.0.0.tgz`). The `npm install github:...` route was removed in round 1: npm cannot install a package from a subfolder of a Git repo.
+- Round 1 also: `range` and `radio` inputs count as editable (arrow keys belong to them); `attachKeymap` listens to `focusin` and cancels a pending combo when focus enters an editable element; it sees through open shadow roots (`composedPath()[0]`); storage error messages can no longer throw. When shortcuts are switched off, the caller calls `matcher.cancel()` itself and clears its own pending indicator; the adapter also cancels on the next keydown while disabled. T8's dispatcher doing that on dialog open is carried forward to T8.
+- AC6 (real-browser run of `vanilla.html`) was done by the owner and is recorded in `TEST_REPORT.md`.
 - Outside `packages/keymap`: `package-lock.json` (one line for the new devDependency) and one expectation in `src/round1.tester.test.ts` (the devDependency list now includes `jsdom`).
 
 Kanban card: t_af0452c7

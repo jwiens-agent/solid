@@ -181,7 +181,6 @@ describe('attachKeymap', () => {
   it.each([
     ['checkbox', 'checkbox'],
     ['button', 'button'],
-    ['radio', 'radio'],
     ['submit', 'submit'],
   ])('an input type=%s is not editable', (_n, type) => {
     const s = track(setup());
@@ -191,6 +190,82 @@ describe('attachKeymap', () => {
     expect(defaultIsEditable(input)).toBe(false);
     press(input, undo);
     expect(s.onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['range', 'ArrowRight', 'ArrowRight'],
+    ['radio', 'ArrowDown', 'ArrowDown'],
+  ])('a focused input type=%s keeps %s (editable, nothing runs)', (type, code, key) => {
+    const t = new BindingTable([{ command: 'nudge', keys: parseSequence(key) }]);
+    const matcher = createMatcher(() => t.all());
+    const onRun = vi.fn();
+    const detach = attachKeymap(document, matcher, { onRun });
+    detachers.push(detach);
+    const input = document.createElement('input');
+    input.type = type;
+    document.body.append(input);
+    input.focus();
+    expect(defaultIsEditable(input)).toBe(true);
+    const e = press(input, { code, key });
+    expect(onRun).not.toHaveBeenCalled();
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it.each(['color', 'file', 'image', 'reset'])('an input type=%s is not editable', (type) => {
+    const input = document.createElement('input');
+    input.type = type;
+    expect(defaultIsEditable(input)).toBe(false);
+  });
+
+  it('focusin on an input cancels a pending combo once, with no keydown between', () => {
+    const s = track(setup());
+    press(document.body, { code: 'KeyS', key: 's' });
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    press(document.body, { code: 'KeyR', key: 'r' });
+    expect(s.onRun).not.toHaveBeenCalled();
+    expect(s.onEnd.mock.calls.filter(([r]) => r.reason === 'cancelled')).toHaveLength(1);
+    expect(s.matcher.pending()).toBeNull();
+  });
+
+  it('shortcuts switched off with matcher.cancel() and back on: the old combo is gone', () => {
+    let on = true;
+    const s = track(setup({ enabled: () => on }));
+    press(document.body, { code: 'KeyS', key: 's' });
+    on = false;
+    s.matcher.cancel();
+    on = true;
+    press(document.body, { code: 'KeyR', key: 'r' });
+    expect(s.onRun).not.toHaveBeenCalled();
+  });
+
+  it('after detach, focusin does nothing', () => {
+    const s = setup();
+    press(document.body, { code: 'KeyS', key: 's' });
+    s.detach();
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(s.onEnd).not.toHaveBeenCalled();
+    expect(s.matcher.pending()).not.toBeNull();
+  });
+
+  it('sees through an open shadow root: Ctrl+Z runs nothing and Esc blurs the inner input', () => {
+    const s = track(setup());
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    const input = document.createElement('input');
+    root.append(input);
+    input.focus();
+    const z = press(input, { ...undo, composed: true });
+    expect(s.onRun).not.toHaveBeenCalled();
+    expect(z.defaultPrevented).toBe(false);
+    const esc = press(input, { code: 'Escape', key: 'Escape', composed: true });
+    expect(esc.defaultPrevented).toBe(true);
+    expect(root.activeElement).toBeNull();
   });
 
   it('a <button> and a plain div are not editable', () => {

@@ -44,7 +44,12 @@ Test files: `test/dom.test.ts`, `test/recorder.test.ts`, `test/storage.test.ts`,
 | --- | --- | --- |
 | Editable elements | keydown `Ctrl+Z`, `Delete`, `s` in `input` (text, search), `textarea`, `select`, `contenteditable` (`true` and empty value), `role=textbox`, a child of a contenteditable | no handler called, `defaultPrevented` false |
 | contenteditable="false" inside a contenteditable | `Ctrl+Z` | runs (nearest attribute decides) |
-| Not editable | `input` type checkbox, button, radio, submit; `<button>`; `<div>`; `null`; `document`; a string | `defaultIsEditable` false, `Ctrl+Z` runs |
+| Not editable | `input` type checkbox, button, submit, reset, image, file, color; `<button>`; `<div>`; `null`; `document`; a string | `defaultIsEditable` false, `Ctrl+Z` runs |
+| Arrow-key inputs (round 1) | focused `input` type range with `ArrowRight` bound; type radio with `ArrowDown` bound | nothing runs, `defaultPrevented` false |
+| focusin cancels combo (round 1) | `s`, `focusin` on an input, `focusout`, `r` (no keydown in between) | nothing runs, `onEnd` got `cancelled` exactly once |
+| Disabled then enabled (round 1) | `s`, `enabled()` false + `matcher.cancel()`, enabled again, `r` | nothing runs |
+| focusin after detach (round 1) | `s`, detach, `focusin` on an input | `onEnd` not called, combo still pending |
+| Shadow DOM (round 1) | input in an open shadow root, listener on `document`: `Ctrl+Z`, then `Escape` (events `composed`) | `Ctrl+Z` runs nothing and is not prevented; Esc blurs the inner input |
 | Esc in an input | focus an input, keydown `Escape` on it | input loses focus, no handler called, event prevented |
 | Esc with Shift in an input | `Shift+Escape` | input keeps focus |
 | `enabled()` false | `Ctrl+Z`, `s` | nothing called, not prevented; true again: runs |
@@ -61,6 +66,12 @@ Test files: `test/dom.test.ts`, `test/recorder.test.ts`, `test/storage.test.ts`,
 `Ctrl+Shift+z` -> done at once. `s`, `r`, `Enter` -> `s r`. `Backspace` edits (idle again when empty). `Escape` cancels. `ArrowUp` and `Shift+ArrowUp` complete at once. A first `Backspace` or `Enter` is a shortcut. `Shift+Escape` is a shortcut. After `s`, keys `ArrowUp`, `Ctrl+r`, `Shift+r`, `Tab` are refused with an `error` and the state stays. Null chords are ignored. After done/cancelled keys are ignored until `reset()`. Returned states and `keys()` are copies.
 
 ### AC3 Storage (`test/storage.test.ts`)
+
+Round 1: a storage that throws `Object.create(null)` from `getItem`, `setItem` and `removeItem` makes `read`/`load`/`save`/`clear` return results (message `storage error`) and never throw.
+
+### Install route (round 1)
+
+README documents only the tarball. `readme.test.ts` fails on `npm install github:` or `git+` in a shell fence. Repeat by hand the clean-consumer check: `npm ci && npm run build -w @solid/keymap && npm pack -w @solid/keymap`, then in an empty folder under your home `npm init -y && npm install <path>/solid-keymap-0.0.0.tgz` and `node --input-type=module -e "import('@solid/keymap').then(m => console.log(typeof m.attachKeymap))"` prints `function`.
 
 Round trip (including `[]` and `{}`), canonical text, and each rejection with its message: not JSON (`corrupt`), wrong or missing `format` (`format`), unknown, old, string or missing `version` (`version`), non-string shortcut and invalid shortcut (`invalid`, message names the command), overrides not an object, a value not a list, an empty id. `__proto__` and `constructor` stay plain command ids. `createLocalStorageStore` works on jsdom `localStorage`: missing -> `reason: 'missing'`; corrupt, wrong format, old version and invalid shortcuts all fall back to `{}`, say why and leave the stored text alone; a storage whose methods throw, whose `localStorage` getter throws, or that is missing -> `unavailable`, and `save`/`clear` return `{ ok: false, message }` without throwing; invalid input is not saved and the old value stays.
 
