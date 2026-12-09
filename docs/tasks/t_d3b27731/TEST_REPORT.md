@@ -1,36 +1,43 @@
-# T9 test report (tester)
+# T9 test report (tester), round 1
 
-PR #18, developer head 3ae608b.
+PR #18, developer fix head 0d53a04 (architect "Required changes" 1-5). Tester file added: `src/canvas/t9.round1.tester.test.ts` (plus round 0's `src/canvas/t9.tester.test.ts`).
 
-## Commands
+## Environment
+- Sandbox: Linux (docker), Node v26.13.1, Playwright 1.65.2.
+- Chromium 159.0.8154.6 (WebGL: SwiftShader). Firefox 159.0 (WebGL: llvmpipe).
+- **Firefox ran headed under Xvfb** (`xvfb-run -a npx playwright test --project=firefox`), as the config requires.
+- Port 4173 is held by a stale `vite preview` from another worktree (InterPoint t_3a6c6a53, not mine, left alone). `playwright.config.ts` uses `--strictPort`, so locally I ran e2e through an untracked copy of the config with port 4199 (deleted afterwards, not committed). The config itself was not changed.
+
+## Commands and results
 - `npx tsc -b && npm run lint`: clean.
-- `npm test`: 49 files passed, 941 tests, 0 failures (developer's head, before my file).
-- `npx vitest run src/canvas/t9.tester.test.ts`: 14 passed (my file `src/canvas/t9.tester.test.ts`).
-- Mutation: changing the pointer drag threshold check to `< 0` makes my "click within threshold" case fail; restored afterwards.
-- `npm run e2e:chromium` / `e2e:firefox` locally: NOT RUN. Port 4173 was held by a stale `vite preview` from another card's worktree (InterPoint t_3a6c6a53), and playwright.config.ts uses `--strictPort` with `reuseExistingServer: false`. I did not kill it. E2E evidence is the CI run (Firefox and Chrome steps), see below.
+- `npm test` (before my file): all test files passed, 0 failures.
+- `npx vitest run src/canvas/t9.round1.tester.test.ts`: all pass.
+- e2e, whole suite (navigation, smoke, prefs, commands): Chromium 18 passed, Firefox (headed, Xvfb) 18 passed.
+- Mutations (each restored afterwards, `git status` clean):
+  - frameBounds fit to vertical FOV only: my aspect 0.25, 0.5 and "narrow sits further back" cases fail.
+  - face items use the room box: all six face-pivot cases fail.
+  - ground resolver not snapping: my (a) and (c) cases fail.
+  - `scene.add(...)` of the grid line commented out (renderer.ts:132): e2e "the grid is drawn at the project grid size (AC5)" fails in Chromium; the other 6 navigation tests pass.
+- CI: see "CI" below.
 
-## Cases
+## Cases (my tests, independent of the developer's)
 | # | Case | Result |
 |---|------|--------|
-| 1 | Pan keeps direction and distance, moves target (unit) | pass |
-| 2 | Orbit about an off-origin pivot keeps pivot distance, changes direction | pass |
-| 3 | Orbit never passes the poles (huge drags) | pass |
-| 4 | Zoom keeps direction, clamps to min/max, ignores NaN/negative/zero-height input without state change | pass |
-| 5 | onChange notifies and unsubscribes | pass |
-| 6 | Pivot: selection box over model box; fresh object; stale selection falls back to model | pass |
-| 7 | snapPoint snaps, returns a copy, honours snap=false and bad grid sizes | pass |
-| 8 | Left gesture within 4 px is a tool click, camera unmoved | pass |
-| 9 | Left gesture beyond 4 px pans, tool gets nothing | pass |
-| 10 | Unbound plain left/right reach the tool, never the camera | pass |
-| 11 | Middle gesture starts at once; second pointer refused | pass |
-| 12 | cancel() ends gestures and cancels a tool press | pass |
-| 13 | Tools disabled (paste preview): no tool events, gestures still work | pass |
-| 14 | Wheel zoom direction, line mode, zero/NaN ignored | pass |
-| e2e | AC1, AC3, AC4, AC5 grid size, AC6 render-on-demand (developer's `e2e/navigation.spec.ts`) | via CI only |
+| 1 | Item 1: top/bottom/east/west/north/south face of a 4x4x3 room pivots on that face's centre (top = (2,2,3)) | pass |
+| 2 | Item 1: room item gives room centre; mixed room + face on different rooms gives the union centre | pass |
+| 3 | Item 1: selection naming a missing room falls back to model centre, then origin; empty gives null bounds | pass |
+| 4 | Item 3: 44x4x3 m box, aspects 0.25, 0.5, 1, 2, 3: all 8 corners inside NDC x and y | pass |
+| 5 | Item 3: narrow viewport frames further back than a wide one | pass |
+| 6 | Item 2(a): snap on, `createGroundResolver` result equals `PointerTracker.current()`, on the grid | pass |
+| 7 | Item 2(b): snap off, both equal, off the grid | pass |
+| 8 | Item 2(c): stationary cursor, `current()` follows pan, zoom, gridSize change and snap toggle with no move; equals a fresh resolve | pass |
+| 9 | Tracker with no position or cleared gives null; a sky miss gives null | pass |
+| 10 | Item 4: e2e has no `waitForTimeout`; AC5 pixel check; AC6 polled idle check (developer's `e2e/navigation.spec.ts`), Chromium and Firefox | pass |
+| 11 | Round 0 cases 1-14 (`t9.tester.test.ts`) | pass |
 
 ## Acceptance criteria
-AC1 e2e + unit; AC2 unit (pivot); AC3 e2e (developer's); AC4 unit (mine) + e2e; AC5 unit + e2e; AC6 developer's renderer unit test and e2e frame counter. No uncovered criterion.
+AC1 e2e + unit; AC2 unit (pivot, incl. faces); AC3 e2e rebinding; AC4 unit + e2e click vs drag; AC5 unit + e2e grid size and pixel check (fails without the grid); AC6 manual-scheduler unit test + polled e2e frame count. Architect items 1-5 each covered. No uncovered criterion.
 
 ## Handoff notes
-- The handoff is followable. "Press Escape-equivalent: alt-tab" line is garbled but harmless.
-- No CI ran on the developer's commits (as expected); the CI result below comes from my push.
+- The handoff is followable. Item 11 is out of numeric order in its table (harmless). The "Escape-equivalent: alt-tab" line is garbled but harmless.
+- The developer's commit has `[skip ci]` as designed; CI ran on my push.
