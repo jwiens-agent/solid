@@ -28,3 +28,32 @@ AC1-AC5 are each covered by the developer's e2e (both browsers) and by unit test
 
 ## Handoff notes
 Handoff was accurate and followable. Counts (77 files / 1375 tests, 62 e2e per browser) matched.
+
+## Round 1 (head ae1a776)
+
+New tests: `src/canvas/tools/drawBox.tester.r1.test.ts` (10 cases, all pass).
+
+| # | Case | Result |
+|---|------|--------|
+| R1 | Default height 3.05 m in SI, 10 ft in IP (R5.1) | pass |
+| R2 | `tool.select` after `room.drawBox` leaves the gesture idle with no corner (M1) | pass |
+| R3 | Oblique ray through a taller neighbour's wall onto a lower roof gives ground; same ray without the neighbour gives the roof (D1) | pass |
+| R4 | Vertical press on a taller roof gives its top; press on the lower roof gives its own (D1) | pass |
+| R5 | Roof edges inclusive (6,6), (0,0); 6.001 outside is ground; no rooms is ground; upward ray gives ground | pass |
+| R6 | Press where `down` switches the tool: up and click go to the owner, not the new tool (D2) | pass |
+| R7 | Cancel goes to the owner (D2) | pass |
+| R8 | Pending-replay path (left button bound to a gesture, no drag): replayed down switches the tool, up and click stay with the owner (D2) | pass |
+| R9 | The next press goes to the new tool (D2) | pass |
+
+The developer's own e2e specs cover the two real-input M1 cases (first corner, height phase) and the `keyboard.type` height entry; I ran them in both browsers.
+
+### Commands (TMPDIR=$HOME/tmp)
+- `npm run typecheck && npm run lint && npx prettier --check . && npm run check:keymap && npm run build`: clean.
+- `npm test`: 81 files, 1417 tests pass.
+- `npm run e2e:chromium`, `npm run e2e:firefox`: both 84 pass (chromium, firefox).
+
+### Criteria coverage
+All round-1 items 1–6 have a unit or e2e test. Item 7 (PR body sentence) is not testable; the PR body was checked by reading it.
+
+### Handoff notes
+Handoff followed without problems. Port 4173 had to be free for the e2e commands.
