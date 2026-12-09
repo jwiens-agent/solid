@@ -1,0 +1,47 @@
+# T11 test handoff: Draw box and room rendering
+
+Branch `feat/t11-draw-box`, card t_61b3e93a.
+
+## Setup
+
+```
+cd /Users/jwiens/hermes-workspace/repos/solid/.worktrees/t_61b3e93a
+npm ci
+export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
+```
+
+## Full suite
+
+- `npm run typecheck && npm run lint` : no output errors.
+- `npm test` : **77 files, 1375 tests pass**.
+- `npm run e2e:chromium` : **62 pass** (7 are `e2e/draw.spec.ts`).
+- `npm run e2e:firefox` : **62 pass** (headed; wraps itself in xvfb on Linux).
+- If port 4173 is taken, copy `playwright.config.ts` to a temporary config with another port; do not commit it.
+
+## Cases (all in `e2e/draw.spec.ts` unless noted)
+
+| # | What | Input | Expected | AC |
+|---|------|-------|----------|----|
+| 1 | Draw a room | Top view, `b`, click two grid points, type `12'` in the height field, Enter | One room, snapped corners, `height` 3.6576, base 0. `__solid.surfaces()`: bottom `floor`/`ground`, top `roof`/`outdoors`, four walls `externalWall`/`outdoors`; `violations` is `[]`. Tool returns to `select` | AC1 |
+| 2 | Shared wall | Draw A, then B so B's west wall touches A's east wall | A east and B west are `internalWall`, boundary `surface`, partners of each other; the other walls stay external | AC2 |
+| 3 | Stack | Press `b`, click on A's roof, click a second point on the roof, height `8` | New room base = A's top; A's top is `ceiling`/`surface`, partner of the new room's bottom (`floor`/`surface`); new top is `roof`/`outdoors`; no violations | AC2 |
+| 4 | Colours | Rooms added with `room.drawBox` args; per type read the canvas pixel at `__solid.screenPoint(roomId, face)` with `readPixels` | Roof, ceiling, floor, external wall, internal wall each match the colour in `SURFACE_COLORS` (±4 per channel) | AC3 |
+| 5 | Esc | `b`, one click, Esc; and `b`, two clicks, Esc in the height field | Tool back to `select`, no room, `edit.undo` does not run | AC4 |
+| 6 | Undo/redo | Draw one room, Ctrl+Z, Ctrl+Y, Ctrl+Z | 0 rooms, 1 room (height 3.6576), 0 rooms; then undo is disabled (one draw is one step) | AC4 |
+| 7 | Toolbar | Click the `Draw box` button (`[data-command="room.drawBox"]`), draw, then press `b` | Tool becomes `drawBox` each time; command log sources are `toolbar`, `mouse`, `keyboard` | AC5 |
+| 8 | Refused height | Draw two corners, type `bv t` (nothing may trigger a shortcut), Enter | `height-error` shows, no room, tool stays `drawBox`; then `9`, Enter adds a room of 9 ft | edge |
+| 9 | Legend | Load app | `[data-testid=legend]` has 5 rows | R5.1 |
+
+Unit tests: `src/canvas/tools/drawBox.test.ts`, `src/canvas/sceneSync.test.tsx`, `src/features/room/commands.test.ts`.
+
+## Edge cases worth trying by hand
+
+- Height `0`, `-3` and `abc` are refused with an alert and the prompt stays open.
+- A press exactly on a room's edge counts as on its roof (stacking). A drag-press (press, move more than 4 px, release) makes the footprint in one gesture.
+- Zero width or depth corners are ignored. Right button does not draw.
+- `room.drawBox` with bad args (`{}`, width 0, NaN) returns `bad-args` and changes nothing.
+- Undo/redo while drawing is not possible (commands run only in idle mode).
+
+## Notes
+
+Rooms are named "Room 1", "Room 2"... (T14 will rename). `screenPoint` was added in T11 (not T12) because AC3 needs it.

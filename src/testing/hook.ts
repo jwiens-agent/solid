@@ -1,5 +1,6 @@
 // window.__solid: the test hook for unit and e2e tests (PLAN T2).
 import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
+import { screenPoint, type ScreenPoint } from '../canvas/sceneSync';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import type { CommandSource, RunEvent, RunResult } from '../core/command';
 import { registry } from '../core/registry';
@@ -7,6 +8,9 @@ import type { AppState } from '../core/state';
 import { getState } from '../core/store';
 import { formatSequence } from '@solid/keymap';
 import { bindings } from '../keyboard/bindings';
+import { checkSurfaceInvariants } from '../model/invariants';
+import { deriveSurfaces, type Surface } from '../model/surfaces';
+import type { FaceKey } from '../model/types';
 
 export interface CommandInfo {
   id: string;
@@ -45,6 +49,10 @@ export interface SolidHook {
   viewport(): ViewportInfo | null;
   /** The keyboard binding store (T8). */
   bindings: BindingsHook;
+  /** Plain-JSON surfaces of the current model and every surface invariant violation (T11, §3.13). */
+  surfaces(): { surfaces: Surface[]; violations: string[] };
+  /** Where a face's centre shows on the page, for real mouse clicks and pixel reads (T11). */
+  screenPoint(roomId: string, face: FaceKey): ScreenPoint | null;
 }
 
 declare global {
@@ -72,6 +80,14 @@ export function installTestHook(target: Window = window): SolidHook {
     log: () => [...log],
     camera: () => cameraController.info(orbitPivot(getState())),
     viewport: viewportInfo,
+    surfaces: () => {
+      const model = getState().project.model;
+      return {
+        surfaces: JSON.parse(JSON.stringify(deriveSurfaces(model).all)) as Surface[],
+        violations: checkSurfaceInvariants(model),
+      };
+    },
+    screenPoint,
     bindings: {
       apply: (o) => bindings.apply(o),
       resetAll: () => bindings.resetAll(),
