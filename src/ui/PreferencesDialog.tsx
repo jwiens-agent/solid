@@ -62,6 +62,9 @@ export function PreferencesDialog() {
         save();
       }}
     >
+      <p className={styles.note} data-testid="settings-note">
+        These apply to this project and are remembered for new projects
+      </p>
       <label className={styles.field}>
         Units
         <select
@@ -101,6 +104,9 @@ export function PreferencesDialog() {
 
       <fieldset className={styles.gestures}>
         <legend>Mouse gestures</legend>
+        <p className={styles.note} data-testid="wheel-note">
+          The mouse wheel always zooms
+        </p>
         <ul>
           {GESTURES.map((id) => (
             <GestureRow

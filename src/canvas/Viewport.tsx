@@ -100,18 +100,21 @@ export function Viewport() {
     const onDown = (e: PointerEvent) => {
       const r = rect();
       track(e, r);
-      // The orbit cube sits over the canvas: a press on it is a view click, never a tool or
-      // camera event (R4.2).
-      if (renderer.cube.contains(e.clientX - r.left, e.clientY - r.top)) {
-        e.preventDefault();
-        if (e.button === 0) {
-          renderer.cube.sync(cameraController);
-          const region = renderer.cube.pick(e.clientX - r.left, e.clientY - r.top);
-          if (region) {
+      // The orbit cube sits over the canvas: a press on one of its regions is a view click, never
+      // a tool or camera event (R4.2). A press in the widget's box that misses the cube (the
+      // empty corners) goes down the normal path, so a Shift+middle drag there still orbits.
+      const px = e.clientX - r.left;
+      const py = e.clientY - r.top;
+      if (renderer.cube.contains(px, py)) {
+        renderer.cube.sync(cameraController);
+        const region = renderer.cube.pick(px, py);
+        if (region) {
+          e.preventDefault();
+          if (e.button === 0) {
             registry.run('view.setOrientation', { direction: directionForRegion(region) }, 'mouse');
           }
+          return;
         }
-        return;
       }
       const input = inputFrom(e, r);
       if (!router.pointerDown(input)) return;

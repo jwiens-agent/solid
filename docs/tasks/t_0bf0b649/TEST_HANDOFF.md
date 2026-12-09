@@ -15,11 +15,11 @@ Port 4173 can already be taken by another card's server. If `npx playwright test
 |---|---|
 | `npm run lint` | clean |
 | `npx tsc -b` | clean |
-| `npx vitest run` | 73 files, 1325 tests pass |
-| `npx playwright test --project=chromium` | 51 pass |
-| `xvfb-run -a npx playwright test --project=firefox` (or `npm run e2e:firefox`) | 51 pass |
+| `npx vitest run` | 74 files, 1343 tests pass |
+| `npx playwright test --project=chromium` | 55 pass |
+| `xvfb-run -a npx playwright test --project=firefox` (or `npm run e2e:firefox`) | 55 pass |
 
-New files: unit `src/canvas/orbitCube.test.ts`, `src/canvas/cameraView.test.ts`, `src/features/view/orientation.test.ts`, `src/ui/prefs/draft.test.ts`, `src/ui/PreferencesDialog.test.tsx` (and additions to `src/canvas/Viewport.test.tsx`); e2e `e2e/view.spec.ts` (9 tests), `e2e/preferences.spec.ts` (8 tests).
+New files: unit `src/canvas/orbitCube.test.ts`, `src/canvas/cameraView.test.ts`, `src/features/view/orientation.test.ts`, `src/ui/prefs/draft.test.ts`, `src/ui/PreferencesDialog.test.tsx` (and additions to `src/canvas/Viewport.test.tsx`); e2e `e2e/view.spec.ts` (9 tests), `e2e/preferences.spec.ts` (9 tests).
 
 ## Acceptance criteria and where they are covered
 | # | Criterion | Test |
@@ -45,5 +45,22 @@ New files: unit `src/canvas/orbitCube.test.ts`, `src/canvas/cameraView.test.ts`,
 - `view.setOrientation` with no args changes nothing.
 - A drag or wheel during a 200 ms view change stops it; the camera stays where the gesture put it.
 - With `prefers-reduced-motion: reduce` (e2e uses `page.emulateMedia`) `animating` is false right after the command.
-- A middle or right press in a capture area must not scroll the dialog or open a context menu.
+- A Shift+middle press and an Alt+right press in a capture area must not scroll the dialog or open a context menu (e2e, with a window capture listener checking `defaultPrevented`).
 - Dragging orbit past the straight-down limit leaves the camera as it is; dragging back leaves the plan view.
+
+## Fix round 1: added cases
+Run `npx vitest run src/ui src/canvas` for the unit cases; the e2e cases are in the playwright commands above.
+| What | Input | Expected | Where |
+|---|---|---|---|
+| Settings note | open the dialog | text "These apply to this project and are remembered for new projects" | `PreferencesDialog.test.tsx` "plan texts" |
+| Wheel note | open the dialog | "The mouse wheel always zooms" inside the "Mouse gestures" fieldset | same |
+| No-chord note | remove `Shift+Middle` from Orbit | "Orbit has no mouse binding; use the orbit cube or the view shortcuts" in the Orbit row only; no "Unbound" | same |
+| Cube labels | `createCubeGeometry()` | per face, texture +v = up (sides +z, Top +y, Bottom +y) and +u = (-normal) x up | `orbitCube.test.ts` "face labels" (6 cases) |
+| Refusal wording | plain left or right press in a capture area | text starts "Plain left and right clicks are reserved for selecting"; button 3 gives "cannot be used" | `draft.test.ts`, `PreferencesDialog.test.tsx`, e2e AC5 |
+| Save once | edit units, grid, snap and gestures, Save | exactly one `prefs.apply`, with units, gridSize, snap and all three gestures | `PreferencesDialog.test.tsx` "Save and Esc" |
+| Esc | edit, then fire `cancel` on the dialog | dialog closes; `prefs` and `project.settings` unchanged | same |
+| Real presses | Shift+middle and Alt+right in the Zoom capture area | chip added; `window.scrollY` unchanged; every recorded `contextmenu`/`auxclick` has `defaultPrevented` | `e2e/preferences.spec.ts`, last two tests |
+| Cube hit | left press on the Top region | one `view.setOrientation`, no tool down | `Viewport.test.tsx` |
+| Cube miss | left press at the empty corner of the box; Shift+middle press and drag there | tool gets the left press, no `view.setOrientation`; Shift+middle orbits the camera | `Viewport.test.tsx` "the orbit cube box" |
+| Other buttons on a region | right and middle press on Top | prevented, no `view.setOrientation` | same |
+| Release elsewhere | press at (100,400), release at (300,500), no move | tracker equals the release ground. Fails if `track()` is removed from `onUp` | `Viewport.test.tsx` "(T9)" |

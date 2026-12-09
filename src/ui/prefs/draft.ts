@@ -1,6 +1,11 @@
 // The Preferences dialog's draft: what the fields hold before Save. Pure functions, so the
 // rules (grid parsing, chord conflicts, the apply arguments) are tested without a browser.
-import { formatGestureChord, parseGestureChord, type GestureChord } from '@solid/keymap';
+import {
+  formatGestureChord,
+  gestureChordFromEvent,
+  parseGestureChord,
+  type GestureChord,
+} from '@solid/keymap';
 import { formatLength, parseLength, type UnitSystem } from '../../model/units';
 import type { AppState } from '../../core/state';
 import { GESTURES, gestureTable, isReserved, type GestureId } from '../../prefs/gestures';
@@ -62,20 +67,12 @@ export function chordFromPress(e: {
   shiftKey: boolean;
   metaKey: boolean;
 }): { ok: true; chord: GestureChord } | { ok: false; message: string } {
-  const button =
-    e.button === 0 ? 'left' : e.button === 1 ? 'middle' : e.button === 2 ? 'right' : null;
-  if (button === null) return { ok: false, message: 'That mouse button cannot be used.' };
-  const chord: GestureChord = {
-    button,
-    ctrl: e.ctrlKey,
-    alt: e.altKey,
-    shift: e.shiftKey,
-    meta: e.metaKey,
-  };
+  const chord = gestureChordFromEvent(e);
+  if (chord === null) return { ok: false, message: 'That mouse button cannot be used.' };
   if (isReserved(chord)) {
     return {
       ok: false,
-      message: `${formatGestureChord(chord)} is reserved for selecting and for menus. Hold Ctrl, Alt, Shift or Meta, or use the middle button.`,
+      message: `Plain left and right clicks are reserved for selecting and for menus. ${formatGestureChord(chord)} cannot be used: hold Ctrl, Alt, Shift or Meta, or use the middle button.`,
     };
   }
   return { ok: true, chord };

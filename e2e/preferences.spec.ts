@@ -225,7 +225,9 @@ test('a plain left or plain right click is refused and adds no chip (A10)', asyn
   await openPrefs(page);
   await expect(page.getByTestId('chip-zoom')).toHaveCount(1);
   await capture(page, 'zoom', 'left');
-  await expect(page.getByTestId('refusal-zoom')).toContainText('reserved');
+  await expect(page.getByTestId('refusal-zoom')).toContainText(
+    'Plain left and right clicks are reserved for selecting',
+  );
   await capture(page, 'zoom', 'right');
   await expect(page.getByTestId('refusal-zoom')).toContainText('Right');
   await expect(page.getByTestId('chip-zoom')).toHaveCount(1);
@@ -252,12 +254,61 @@ test("Shift+middle for Pan conflicts with Orbit's default on both rows and disab
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
-test('the middle-button press in the capture area does not scroll or open a menu', async ({
+type Recorded = { type: string; button: number; event: Event };
+type RecWindow = Window & { __rec?: Recorded[] };
+
+/** Records every contextmenu and auxclick on window in the capture phase, before any handler. */
+async function recordMenuEvents(page: Page) {
+  await page.evaluate(() => {
+    const w = window as RecWindow;
+    w.__rec = [];
+    for (const type of ['contextmenu', 'auxclick']) {
+      window.addEventListener(
+        type,
+        (event) => w.__rec?.push({ type, button: (event as MouseEvent).button, event }),
+        true,
+      );
+    }
+  });
+}
+
+/** What was recorded, with defaultPrevented read now, after the handlers ran. */
+const recorded = (page: Page) =>
+  page.evaluate(() =>
+    ((window as RecWindow).__rec ?? []).map((r) => ({
+      type: r.type,
+      button: r.button,
+      prevented: r.event.defaultPrevented,
+    })),
+  );
+
+test('a Shift+middle press on Zoom is captured: no scroll, no autoscroll default, chip added', async ({
   page,
 }) => {
   await start(page);
   await openPrefs(page);
+  await recordMenuEvents(page);
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  await capture(page, 'zoom', 'middle', ['Shift']);
+  await expect(page.getByTestId('chip-zoom')).toHaveText(['Ctrl+Middle×', 'Shift+Middle×']);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  const events = await recorded(page);
+  // The middle button fires auxclick (Chromium and Firefox both do); each one is prevented.
+  expect(events.some((e) => e.type === 'auxclick' && e.button === 1)).toBe(true);
+  for (const e of events) expect(e.prevented, `${e.type} button ${e.button}`).toBe(true);
+  await expect(page.getByTestId('preferences-dialog')).toBeVisible();
+});
+
+test('an Alt+right press on Zoom opens no context menu and adds the chip', async ({ page }) => {
+  await start(page);
+  await openPrefs(page);
+  await recordMenuEvents(page);
+  const scrollBefore = await page.evaluate(() => window.scrollY);
   await capture(page, 'zoom', 'right', ['Alt']);
   await expect(page.getByTestId('chip-zoom')).toHaveText(['Ctrl+Middle×', 'Alt+Right×']);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  const events = await recorded(page);
+  expect(events.some((e) => e.type === 'contextmenu')).toBe(true);
+  for (const e of events) expect(e.prevented, `${e.type} button ${e.button}`).toBe(true);
   await expect(page.getByTestId('preferences-dialog')).toBeVisible();
 });

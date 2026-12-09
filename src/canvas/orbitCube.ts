@@ -124,6 +124,51 @@ function faceTexture(label: string): CanvasTexture | null {
   return new CanvasTexture(canvas);
 }
 
+/**
+ * BoxGeometry's faces in material-group order, each with the world direction its label's
+ * "up" points. The scene is z-up: side labels stand upright (+z), Top reads with north (+y) up
+ * like the plan view, and Bottom reads with +y up as seen from below.
+ */
+const FACES: readonly { normal: Vec3; up: Vec3 }[] = [
+  { normal: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } }, // Right
+  { normal: { x: -1, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } }, // Left
+  { normal: { x: 0, y: 1, z: 0 }, up: { x: 0, y: 0, z: 1 } }, // Back
+  { normal: { x: 0, y: -1, z: 0 }, up: { x: 0, y: 0, z: 1 } }, // Front
+  { normal: { x: 0, y: 0, z: 1 }, up: { x: 0, y: 1, z: 0 } }, // Top
+  { normal: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 1, z: 0 } }, // Bottom
+];
+
+/**
+ * A unit cube whose texture coordinates are rewritten per face, so each label reads upright and
+ * not mirrored from outside. Texture +v is the face's up; texture +u is "right" for a viewer
+ * outside looking at the face (look direction x up).
+ */
+export function createCubeGeometry(): BoxGeometry {
+  const geometry = new BoxGeometry(1, 1, 1);
+  const pos = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  FACES.forEach(({ normal: n, up }, face) => {
+    // right = (-normal) x up
+    const right = {
+      x: -(n.y * up.z - n.z * up.y),
+      y: -(n.z * up.x - n.x * up.z),
+      z: -(n.x * up.y - n.y * up.x),
+    };
+    for (let i = face * 4; i < face * 4 + 4; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      uv.setXY(
+        i,
+        0.5 + x * right.x + y * right.y + z * right.z,
+        0.5 + x * up.x + y * up.y + z * up.z,
+      );
+    }
+  });
+  uv.needsUpdate = true;
+  return geometry;
+}
+
 const tmpPoint = new Vector3();
 const ndc = new Vector2();
 
@@ -145,7 +190,7 @@ export class OrbitCube {
       if (map) this.disposables.push(map);
       return new MeshBasicMaterial(map ? { map } : { color: 0x4c566a });
     });
-    const geometry = new BoxGeometry(1, 1, 1);
+    const geometry = createCubeGeometry();
     this.mesh = new Mesh(geometry, materials);
     const edges = new EdgesGeometry(geometry);
     const lines = new LineSegments(edges, new LineBasicMaterial({ color: 0xd8dee9 }));

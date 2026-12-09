@@ -61,6 +61,13 @@ async function settled(page: Page) {
 
 /** A real mouse click on the middle of a cube region, e.g. '0,0,1' for the Top face. */
 async function clickRegion(page: Page, key: string) {
+  // The cube reports where its regions show once it has drawn a frame; Firefox can be asked
+  // before the first one, so wait for the region instead of failing on the first answer.
+  await expect
+    .poll(async () => (await cubeInfo(page)).regions[key] ?? null, {
+      message: `region ${key} is showing`,
+    })
+    .not.toBeNull();
   const cube = await cubeInfo(page);
   const p = cube.regions[key];
   if (!p) throw new Error(`region ${key} is not showing`);

@@ -36,7 +36,11 @@ export function GestureRow({ id, chords, conflict, onAdd, onRemove }: Props) {
     <li className={styles.gesture} data-testid={`gesture-row-${id}`}>
       <span className={styles.gestureName}>{LABELS[id]}</span>
       <span className={styles.chips}>
-        {chords.length === 0 && <span className={styles.unbound}>Unbound</span>}
+        {chords.length === 0 && (
+          <span className={styles.unbound} data-testid={`nobinding-${id}`}>
+            {LABELS[id]} has no mouse binding; use the orbit cube or the view shortcuts
+          </span>
+        )}
         {chords.map((text) => (
           <span key={text} className={styles.chip} data-testid={`chip-${id}`}>
             {text}

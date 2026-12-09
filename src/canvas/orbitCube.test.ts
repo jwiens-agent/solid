@@ -5,6 +5,7 @@ import {
   CUBE_MARGIN,
   CUBE_SIZE,
   OrbitCube,
+  createCubeGeometry,
   REGIONS,
   directionForRegion,
   regionFromPoint,
@@ -131,4 +132,46 @@ describe('turning with the camera', () => {
     const cubeDir = cube.camera.getWorldDirection(new Vector3());
     expect(cubeDir.angleTo(dir)).toBeLessThan(1e-9);
   });
+});
+
+describe('face labels', () => {
+  // For each face: the world direction of texture +v ("up") and +u (left to right seen from
+  // outside), read from the geometry's positions and UVs.
+  const faces = [
+    { name: 'Right', normal: [1, 0, 0], up: [0, 0, 1] },
+    { name: 'Left', normal: [-1, 0, 0], up: [0, 0, 1] },
+    { name: 'Back', normal: [0, 1, 0], up: [0, 0, 1] },
+    { name: 'Front', normal: [0, -1, 0], up: [0, 0, 1] },
+    { name: 'Top', normal: [0, 0, 1], up: [0, 1, 0] },
+    { name: 'Bottom', normal: [0, 0, -1], up: [0, 1, 0] },
+  ] as const;
+
+  it.each(faces.map((f, i) => [f.name, i, f.normal, f.up] as const))(
+    '%s reads upright and unmirrored from outside',
+    (_name, index, normal, up) => {
+      const g = createCubeGeometry();
+      const pos = g.getAttribute('position');
+      const uv = g.getAttribute('uv');
+      const gradient = (axis: 0 | 1) => {
+        const hi = new Vector3();
+        const lo = new Vector3();
+        for (let i = index * 4; i < index * 4 + 4; i++) {
+          const target = uv.getComponent(i, axis) > 0.5 ? hi : lo;
+          target.add(new Vector3().fromBufferAttribute(pos, i));
+        }
+        return hi.sub(lo).normalize();
+      };
+      const n = new Vector3(...normal);
+      const upWorld = gradient(1);
+      const uWorld = gradient(0);
+      // Every vertex of the face lies on its outward side.
+      for (let i = index * 4; i < index * 4 + 4; i++) {
+        expect(new Vector3().fromBufferAttribute(pos, i).dot(n)).toBeCloseTo(0.5, 12);
+      }
+      expect(upWorld.distanceTo(new Vector3(...up))).toBeLessThan(1e-9);
+      // Seen from outside the viewer looks along -n, so "right" is (-n) x up.
+      const right = n.clone().negate().cross(upWorld);
+      expect(uWorld.distanceTo(right)).toBeLessThan(1e-9);
+    },
+  );
 });

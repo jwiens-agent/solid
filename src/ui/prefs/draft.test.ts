@@ -58,9 +58,14 @@ describe('draft', () => {
   it('refuses a plain left or right press and a side button; accepts modified and middle', () => {
     for (const r of [press(0), press(2)]) {
       expect(r.ok).toBe(false);
-      expect(r).toMatchObject({ message: expect.stringContaining('reserved') });
+      expect(r).toMatchObject({
+        message: expect.stringMatching(/^Plain left and right clicks are reserved for selecting/),
+      });
     }
-    expect(press(3).ok).toBe(false);
+    expect(press(3)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('cannot be used'),
+    });
     expect(press(4).ok).toBe(false);
     expect(press(1).ok).toBe(true);
     expect(press(2, { alt: true })).toMatchObject({
