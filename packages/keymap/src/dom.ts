@@ -243,13 +243,24 @@ export function attachKeymap(
     }
     return false;
   }
-  function observeRoots(event: { composedPath?(): unknown[] }): void {
+  function observeRoots(event: { composedPath?(): unknown[]; currentTarget?: unknown }): void {
     if (!attached) return;
     // Only roots inside the attach scope: those before `target` on the path. The supplemental
     // listeners must never hear more than `target` itself hears.
     const path = safePath(event);
-    const end = path.indexOf(target);
-    if (end < 0) return;
+    const t = target as { nodeType?: number; contains?: (n: unknown) => boolean };
+    let end: number;
+    if (t.nodeType === 9 || typeof t.contains !== 'function') {
+      // Document or Window: every shadow root on the path is in scope. Do not look for the target
+      // in the path (under jsdom the path's Window is not the global `window`).
+      end = path.length;
+    } else {
+      end = path.indexOf(target);
+      const cur = event.currentTarget;
+      // The focus move stopped at an observed root (its scope was already checked in onFocusIn).
+      if (end < 0 && roots.has(cur as FocusRoot)) end = path.indexOf(cur);
+      if (end < 0) return;
+    }
     for (const root of path.slice(0, end).filter(isShadowRoot) as unknown as FocusRoot[]) {
       if (roots.has(root)) continue;
       roots.add(root);

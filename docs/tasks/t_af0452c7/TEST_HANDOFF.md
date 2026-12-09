@@ -148,3 +148,17 @@ I could not run a real browser in my sandbox; this was only run in jsdom.
 - `packages/keymap/package.json`: `jsdom` added as a devDependency (the package's own tests need it when copied alone). `package-lock.json`: one matching line.
 - `src/round1.tester.test.ts`: the devDependency list now expects `jsdom` too.
 - `packages/keymap/tsconfig.json`: `lib` gains `DOM` (tests only; `tsconfig.build.json` still has no DOM, so `src` cannot use DOM types by accident).
+
+## Round 5 (final): nested open roots with `window` / `document` attachment
+
+Automated: `packages/keymap/test/t5.round5.test.ts` (2 tests: `window` and `document`, no pre-observation) and the detach test in `t5.round4.tester.test.ts` (combo pending before detach, still pending after, no `onEnd`). Expected: all pass; the round-4 tests are unchanged and pass.
+
+**Required, Chromium (real clicks and keys), against the built `packages/keymap/dist/index.js`** — run once with `attachKeymap(window, …)` and once with `attachKeymap(document, …)`, bindings `s r`, no pre-observation (attach, then do the steps; do not click inside the roots first):
+1. Page: an outer open shadow root holding a `<button>` and an inner host; the inner open root holds a `<button>` and an `<input>`.
+2. Click the outer button, press `s` (pending).
+3. Click the inner button, then click the inner input.
+4. Expected: exactly one `onEnd` with `reason: 'cancelled'`.
+5. Click the outer button, press `r`. Expected: `onRun` is never called.
+Each attachment must cancel exactly once and never run. Record both results in TEST_REPORT.
+
+Full suite: `npm test -w @solid/keymap` (jsdom); expected 549 tests pass (547 + 2 new).

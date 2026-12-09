@@ -101,15 +101,14 @@ describe('round 4 tester: attach scope on supplemental root listeners', () => {
     const i = document.createElement('input');
     root.append(b, i);
     const h = hs();
-    const off = attachKeymap(
-      section,
-      createMatcher(() => table.all()),
-      h,
-    );
+    const m = createMatcher(() => table.all());
+    const off = attachKeymap(section, m, h);
     b.focus();
+    key(section, 's');
+    expect(m.pending()).not.toBeNull();
     off();
-    key(b, 's');
     i.focus();
     expect(h.onEnd).not.toHaveBeenCalled();
+    expect(m.pending()).not.toBeNull();
   });
 });
