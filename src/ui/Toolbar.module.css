@@ -1,0 +1,21 @@
+.group {
+  display: flex;
+  gap: 4px;
+  padding-right: 8px;
+  margin-right: 8px;
+  border-right: 1px solid #333a46;
+}
+
+.button {
+  padding: 4px 10px;
+  color: inherit;
+  font: inherit;
+  background: #2f3541;
+  border: 1px solid #3b4252;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.button[data-unavailable='true'] {
+  opacity: 0.45;
+}

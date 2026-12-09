@@ -5,6 +5,8 @@ import type { CommandSource, RunEvent, RunResult } from '../core/command';
 import { registry } from '../core/registry';
 import type { AppState } from '../core/state';
 import { getState } from '../core/store';
+import { formatSequence } from '@solid/keymap';
+import { bindings } from '../keyboard/bindings';
 
 export interface CommandInfo {
   id: string;
@@ -16,6 +18,22 @@ export interface CommandInfo {
   defaultKeys: string[];
 }
 
+export interface BindingInfo {
+  command: string;
+  keys: string;
+  context: string;
+}
+
+/** The binding store, for tests (T8). `apply` replaces all overrides and saves them. */
+export interface BindingsHook {
+  apply(overrides: Record<string, string[]>): { ok: boolean };
+  resetAll(): { ok: boolean };
+  export(): string;
+  import(json: string): { ok: boolean };
+  /** Every current binding: command, formatted keys, context. */
+  all(): BindingInfo[];
+}
+
 export interface SolidHook {
   run(id: string, args?: unknown, source?: CommandSource): RunResult;
   state(): AppState;
@@ -25,6 +43,8 @@ export interface SolidHook {
   camera(): CameraInfo;
   /** Frames drawn, the drawn grid's size and tool event counts; null before the canvas mounts (T9). */
   viewport(): ViewportInfo | null;
+  /** The keyboard binding store (T8). */
+  bindings: BindingsHook;
 }
 
 declare global {
@@ -52,6 +72,18 @@ export function installTestHook(target: Window = window): SolidHook {
     log: () => [...log],
     camera: () => cameraController.info(orbitPivot(getState())),
     viewport: viewportInfo,
+    bindings: {
+      apply: (o) => bindings.apply(o),
+      resetAll: () => bindings.resetAll(),
+      export: () => bindings.export(),
+      import: (json) => bindings.import(json),
+      all: () =>
+        bindings.bindings().map((b) => ({
+          command: b.command,
+          keys: formatSequence(b.keys),
+          context: b.context ?? 'global',
+        })),
+    },
   };
   target.__solid = hook;
   return hook;

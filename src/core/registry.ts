@@ -83,7 +83,7 @@ export function createRegistry(makeContext: () => CommandContext = createContext
     },
     run(id, args, source = 'test') {
       const done = (r: RunResult): RunResult => {
-        emit({ id, args, source, ran: r.ran, reason: r.reason });
+        emit({ id, args, source, ran: r.ran, reason: r.reason, message: r.message });
         return r;
       };
       const cmd = commands.get(id);

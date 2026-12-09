@@ -1,0 +1,37 @@
+.panel {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: 320px;
+  min-width: 24px;
+  min-height: 24px; /* never empty: the layout test and screen readers find it */
+  pointer-events: none;
+}
+
+.panel[data-active='true'] {
+  padding: 6px 10px;
+  background: rgba(37, 42, 51, 0.92);
+  border: 1px solid #333a46;
+  border-radius: 4px;
+}
+
+.typed {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+
+.complete {
+  margin-top: 4px;
+  color: #a3be8c;
+}
+
+.list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list kbd {
+  font-family: ui-monospace, monospace;
+  color: #ebcb8b;
+}

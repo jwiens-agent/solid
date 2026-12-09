@@ -1,0 +1,9 @@
+.message {
+  flex: 1;
+  margin: 0 16px;
+  color: #ebcb8b;
+}
+
+.item {
+  margin-left: 12px;
+}
