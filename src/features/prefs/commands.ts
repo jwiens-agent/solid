@@ -1,7 +1,12 @@
 import type { UserPrefs } from '../../core/state';
 import { registry } from '../../core/registry';
 import { getState } from '../../core/store';
-import { finishOverrides, isGestureId, withGesture } from '../../prefs/gestures';
+import {
+  checkGestureChords,
+  finishOverrides,
+  isGestureId,
+  withGesture,
+} from '../../prefs/gestures';
 import { isValidGridSize } from '../../prefs/schema';
 
 function plainObject(raw: unknown, what: string): Record<string, unknown> {
@@ -83,8 +88,15 @@ registry.register<ApplyArgs>({
     if (args.units !== undefined) settings.units = args.units;
     if (args.gridSize !== undefined) settings.gridSize = args.gridSize;
     if (args.snap !== undefined) settings.snap = args.snap;
-    if (args.gestures !== undefined) ctx.setPrefs({ gestures: args.gestures });
-    if (Object.keys(settings).length > 0) ctx.setProjectSettings(settings);
+    // One ctx call, so one publication and one storage write (§3.11).
+    if (Object.keys(settings).length > 0) {
+      ctx.setProjectSettings(
+        settings,
+        args.gestures !== undefined ? { gestures: args.gestures } : undefined,
+      );
+    } else if (args.gestures !== undefined) {
+      ctx.setPrefs({ gestures: args.gestures });
+    }
   },
 });
 
@@ -104,8 +116,11 @@ registry.register<SetGesturesArgs>({
     const chords = own(o, 'chords') ? o.chords : undefined;
     const next = withGesture(getState().prefs.gestures, gesture, chords);
     if (!next.ok) throw new Error(next.message);
-    // The validated, canonical chords of this gesture (a fresh array).
-    return { gesture: gesture as string, chords: [...(next.overrides[gesture as string] ?? [])] };
+    // The validated, canonical chords (a fresh array). Not read back from the overrides: a list
+    // equal to the default is dropped there, and that must not turn into "unbound".
+    const checked = checkGestureChords(gesture, chords);
+    if (!checked.ok) throw new Error(checked.message);
+    return { gesture: gesture as string, chords: checked.chords };
   },
   isEnabled: () => true,
   run: (ctx, args) => {
@@ -116,6 +131,22 @@ registry.register<SetGesturesArgs>({
   },
 });
 
+function overridesWithout(current: UserPrefs['gestures'], gesture: string) {
+  return finishOverrides(
+    Object.fromEntries(
+      Object.entries(current)
+        .filter(([id]) => id !== gesture)
+        .map(([id, chords]) => [id, [...chords]]),
+    ),
+  );
+}
+
+function resetConflict(current: UserPrefs['gestures'], gesture: string): string | null {
+  const finished = overridesWithout(current, gesture);
+  if (finished.ok) return null;
+  return `Cannot reset "${gesture}": ${finished.message}. Rebind the other gesture first, or use reset all.`;
+}
+
 registry.register<{ gesture?: string }>({
   id: 'prefs.resetGestures',
   name: 'Reset mouse gestures',
@@ -125,20 +156,22 @@ registry.register<{ gesture?: string }>({
     const o = plainObject(raw, 'prefs.resetGestures arguments');
     if (own(o, 'gesture') && o.gesture !== undefined) {
       if (!isGestureId(o.gesture)) throw new Error(`Unknown gesture "${String(o.gesture)}"`);
+      const conflict = resetConflict(getState().prefs.gestures, o.gesture);
+      if (conflict) throw new Error(conflict);
       return { gesture: o.gesture };
     }
     return {};
   },
   isEnabled: () => true,
   run: (ctx, args) => {
-    const current: UserPrefs['gestures'] = ctx.state.prefs.gestures;
     if (args?.gesture !== undefined) {
-      const rest = Object.fromEntries(
-        Object.entries(current)
-          .filter(([id]) => id !== args.gesture)
-          .map(([id, chords]) => [id, [...chords]]),
-      );
-      ctx.setPrefs({ gestures: rest });
+      const current: UserPrefs['gestures'] = ctx.state.prefs.gestures;
+      const finished = overridesWithout(current, args.gesture);
+      if (!finished.ok) {
+        ctx.ui.notify(resetConflict(current, args.gesture) ?? finished.message);
+        return;
+      }
+      ctx.setPrefs({ gestures: finished.overrides });
     } else {
       ctx.setPrefs({ gestures: {} });
     }

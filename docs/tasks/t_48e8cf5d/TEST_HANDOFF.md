@@ -53,6 +53,12 @@ Unit tests are in `src/prefs/*.test.ts` and `src/features/prefs/commands.test.ts
 | 16 | e2e keymap store | write `solid.keymap.v1 = 'KEYMAP-VALUE'`, change prefs, reload; then remove the keymap key and reload | keymap value untouched; prefs unchanged by removing it | 5 |
 | 17 | e2e corrupt | `page.addInitScript` sets `solid.prefs.v1` to bad JSON / wrong format / version 2 | app starts with defaults; `window.__solidNotices` has exactly 1 entry | 6 |
 
+| 18 | Default list restores default | orbit → `['Alt+Right']`, then orbit → `['Shift+Middle']` | `prefs.gestures` is `{}` (no orbit key); effective orbit is `Shift+Middle`. With `chords:[]` it stays `{orbit:[]}` (unbound) | 3 |
+| 19 | Reset must not conflict | pan → `Alt+Left`, orbit → `Middle`, then `prefs.resetGestures {gesture:'pan'}` | `bad-args` naming orbit and saying rebind or reset all; state and storage untouched; reset all still works | 3 |
+| 20 | Mixed apply, one write | `prefs.apply {units:'SI', gridSize:0.5, snap:false, gestures:{orbit:['Alt+Right']}}` | exactly one store notification and one `setItem` holding the final record; a rejected apply gives none | 2, 3 |
+
+Automated: `src/features/prefs/round1.test.ts`.
+
 ## Edge cases to try by hand
 
 - In the console: `__solid.run('prefs.apply', {units:'SI', gridSize:-1})` → `{ran:false, reason:'bad-args'}` and nothing changes (not even units).
@@ -63,6 +69,8 @@ Unit tests are in `src/prefs/*.test.ts` and `src/features/prefs/commands.test.ts
 ## Mutation checks the developer did
 
 With the reserved-chord check, the grid-size check or the "save only when changed" check removed, the tests above fail (14 failures). Please repeat one if you like.
+
+Fix round 1: with each of the three fixes reverted, the matching tests in `round1.test.ts` fail (checked).
 
 ## Not covered
 

@@ -18,6 +18,8 @@ Open the address Vite prints, then open the browser console.
 
 ## Manual checks
 
+These checks overwrite `solid.prefs.v1` and `solid.keymap.v1`. Run them in a fresh browser profile or a private window on the dev origin. Otherwise first back up both keys (`copy(JSON.stringify({p: localStorage.getItem('solid.prefs.v1'), k: localStorage.getItem('solid.keymap.v1')}))`) and restore them afterwards.
+
 1. `__solid.state().project.settings` → `{units:'IP', gridSize:0.3048, snap:true}`.
 2. `__solid.run('units.toggle')` → `{ran:true}`; the settings now say `SI`. Reload the page: still `SI`.
 3. `__solid.run('grid.setSize', {size: 0.5})` → ran true. `__solid.run('grid.setSize', {size: 0})` → `{ran:false, reason:'bad-args', message:…}`.
@@ -25,7 +27,8 @@ Open the address Vite prints, then open the browser console.
 5. `__solid.run('prefs.setGestures', {gesture:'orbit', chords:['Left']})` → refused, message mentions R4.4. With `['Middle']` → refused (pan has it). With `['Alt+Right']` → accepted. `__solid.run('prefs.resetGestures')` puts the defaults back.
 6. `localStorage.setItem('solid.keymap.v1','x')`, change a unit, reload: the `x` is still there. Remove it: your units stay.
 7. `localStorage.setItem('solid.prefs.v1','{oops')`, reload: the app starts with IP, 1 ft, snap on. `window.__solidNotices` has one message. (The status bar shows it from T8 on.)
-8. `__solid.state().project.settings` and `.prefs` always match after steps 2–4; `edit.undo` stays disabled.
+8. Set pan to `Alt+Left` and orbit to `Middle` with `prefs.setGestures`, then `__solid.run('prefs.resetGestures', {gesture:'pan'})` → refused (bad-args, names orbit); nothing changes. `prefs.resetGestures` with no gesture restores everything. Setting orbit back to `['Shift+Middle']` removes its override.
+9. `__solid.state().project.settings` and `.prefs` always match after steps 2–4; `edit.undo` stays disabled.
 
 ## Files worth reading, in order
 
@@ -42,5 +45,5 @@ Open the address Vite prints, then open the browser console.
 - No dialog yet: `prefs.open` and `grid.setSize` without a size call the (still empty) dialog hook. T10 builds the dialog.
 - No keyboard until T8, so `u t`, `g s` and `o p` are registered but untested from the keyboard.
 - `main.tsx` installs a small notify that stores messages in `window.__solidNotices`. T8 replaces it with the status bar.
-- `prefs.apply` makes up to two state changes (gestures, then settings); both are saved correctly, but they are not one single state publish.
+- `prefs.apply` publishes once and writes once, even when it changes settings and gestures together (it uses `setProjectSettings(patch, prefsExtra)`). Nothing is stored if any field is invalid.
 - Real Google Chrome was not available in the developer sandbox; e2e ran in Firefox and Chromium. CI runs Chrome.
