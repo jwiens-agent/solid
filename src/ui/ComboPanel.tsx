@@ -3,8 +3,9 @@ import styles from './ComboPanel.module.css';
 
 /**
  * The key-combo panel over the viewport (R3.4, A8). While a combo is pending it shows the keys
- * typed so far and every candidate with its keys and command name. It is empty, and so has no
- * size, otherwise. The live region stays in the page so a screen reader announces each change.
+ * typed so far and every candidate with its keys and command name. Without one it is empty and
+ * keeps only the 24 px minimum height from the CSS. The live region stays in the page so a screen
+ * reader announces each change.
  */
 export function ComboPanel() {
   const combo = useFeedback((f) => f.combo);

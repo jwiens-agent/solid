@@ -116,7 +116,8 @@ export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsSt
       return this.table().overrides();
     },
     apply(next) {
-      replace({ ...next });
+      // Validate like import does: bad key text throws KeymapFormatError and nothing changes.
+      replace(parseOverrides(serializeOverrides(next)));
       // Save what differs from the defaults, so commands added later still get theirs.
       return stored.save(table!.overrides());
     },
@@ -134,7 +135,10 @@ export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsSt
       const { defaults, contexts } = tableInputs(commands());
       return new BindingTable(defaults, this.table().overrides(), { contexts });
     },
-    loadProblem: () => problem,
+    loadProblem: () => {
+      load(); // a corrupt value is only noticed when it is read
+      return problem;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {

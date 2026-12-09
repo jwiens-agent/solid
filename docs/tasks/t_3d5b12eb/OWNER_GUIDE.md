@@ -32,3 +32,15 @@ Open the printed address (usually http://localhost:5173).
 - Toolbar buttons show the command name, not icons, and only `edit.undo`, `edit.redo` and `tool.select` appear until later tasks add `toolbar` entries.
 - The combo panel is always in the page (a 24 px empty box) so the layout and screen readers find it.
 - Not tested: real screen-reader announcements; Chrome (only Chromium and Firefox here).
+
+## Fix round 1
+The architect found real bugs and I fixed them:
+- A command that succeeded used to wipe any notice it had sent (for example "preferences could not be saved"). Now success leaves the status-bar message alone.
+- A broken saved-shortcuts value was never reported at startup. Now the app shows "Saved shortcuts were not loaded: …" and still uses the default shortcuts.
+- `bindings.apply` now rejects bad key text with `KeymapFormatError` and changes nothing (before, it silently unbound the command).
+- When a command's arguments are bad, the status bar now shows the reason ("Set mouse gesture: …"). For this `RunEvent` in `src/core/command.ts` got an optional `message` (additive, same text as `RunResult.message`).
+- Unavailable toolbar buttons carry `aria-disabled` and still work when clicked.
+- Tests were added for all of these, plus a check that `dialog.close` works in every mode; two test files were renamed to the `*.tester.*` convention.
+
+Check: run `npm run dev`, then in the browser console run `localStorage.setItem('solid.keymap.v1','{bad')` and reload. The status bar shows "Saved shortcuts were not loaded: Not valid JSON" and Ctrl+Z still works. Then run `localStorage.clear()`.
+Limit: on the Linux box port 4173 was taken by another project's server, so I ran e2e on port 4183 with a throwaway config copy; the repo config is unchanged.

@@ -14,6 +14,7 @@ import { DialogHost } from './DialogHost';
 import { Inspector } from './Inspector';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
+import { startDispatcher } from '../keyboard/dispatcher';
 
 registerAll();
 
@@ -67,6 +68,11 @@ describe('Toolbar (AC1 groundwork)', () => {
     render(<Toolbar />);
     const undo = document.querySelector('[data-command="edit.undo"]')!;
     expect(undo.getAttribute('data-unavailable')).toBe('true');
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    expect(undo.hasAttribute('disabled')).toBe(false);
+    expect(
+      document.querySelector('[data-command="tool.select"]')!.getAttribute('aria-disabled'),
+    ).toBe('false');
     expect(
       document.querySelector('[data-command="tool.select"]')!.getAttribute('data-unavailable'),
     ).toBe('false');
@@ -109,6 +115,23 @@ describe('StatusBar', () => {
     expect(screen.getByTestId('status-last').textContent).toBe('Undo: disabled (toolbar)');
     act(() => setFeedback({ message: 'Hello' }));
     expect(screen.getByTestId('status-message').textContent).toBe('Hello');
+  });
+
+  it('keeps a notice sent during a successful run', () => {
+    render(<StatusBar />);
+    const stop = startDispatcher();
+    registry.register({
+      id: 'test.shellNotify',
+      name: 'Shell notify',
+      description: 'test',
+      category: 'Test',
+      isEnabled: () => true,
+      run: (ctx) => ctx.ui.notify('x'),
+    });
+    installUiPort(createAppUiPort({ notify: (message) => setFeedback({ message }) }));
+    act(() => void registry.run('test.shellNotify', undefined, 'test'));
+    stop();
+    expect(screen.getByTestId('status-message').textContent).toBe('x');
   });
 
   it('shows ui.notify messages', () => {

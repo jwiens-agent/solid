@@ -26,6 +26,8 @@ export interface RunEvent {
   source: CommandSource;
   ran: boolean;
   reason?: RunFailure;
+  /** Message of the parseArgs error, for 'bad-args' (same as RunResult.message). */
+  message?: string;
 }
 
 export interface GroundPoint {

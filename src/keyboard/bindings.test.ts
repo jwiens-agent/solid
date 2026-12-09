@@ -6,7 +6,9 @@ import {
   type Binding,
   type StorageLike,
 } from '@solid/keymap';
+import { KeymapFormatError } from '@solid/keymap';
 import { registry } from '../core/registry';
+import type { ModeKind } from '../core/state';
 import { registerAll } from '../core/registerAll';
 import { KEYMAP_KEY, createBindingsStore, tableInputs } from './bindings';
 
@@ -232,5 +234,41 @@ describe('bindings store', () => {
     off();
     store.apply({});
     expect(n).toBe(2);
+  });
+});
+
+describe('round 1 fixes', () => {
+  it('loadProblem reports a corrupt stored value with no earlier table() call', () => {
+    const storage = memoryStorage();
+    storage.setItem(KEYMAP_KEY, '{not json');
+    const store = createBindingsStore({ storage });
+    const problem = store.loadProblem();
+    expect(problem).not.toBeNull();
+    expect(problem?.loaded).toBe(false);
+  });
+
+  it('loadProblem is null for a missing value', () => {
+    expect(createBindingsStore({ storage: memoryStorage() }).loadProblem()).toBeNull();
+  });
+
+  it('apply throws KeymapFormatError on bad key text and changes nothing', () => {
+    const storage = memoryStorage();
+    const store = createBindingsStore({ storage });
+    store.apply({ 'edit.undo': ['Alt+u'] });
+    const saved = storage.data.get(KEYMAP_KEY);
+    let emitted = 0;
+    store.subscribe(() => emitted++);
+    const table = store.table();
+    expect(() => store.apply({ 'edit.undo': ['Bogus+++'] })).toThrow(KeymapFormatError);
+    expect(store.table()).toBe(table);
+    expect(store.overrides()).toEqual({ 'edit.undo': ['Alt+u'] });
+    expect(storage.data.get(KEYMAP_KEY)).toBe(saved);
+    expect(emitted).toBe(0);
+  });
+
+  it('dialog.close is allowed in every mode, so a modal can always be closed', () => {
+    const ALL: Record<ModeKind, true> = { idle: true, pastePreview: true };
+    const modes = registry.get('dialog.close')?.modes ?? [];
+    for (const kind of Object.keys(ALL) as ModeKind[]) expect(modes).toContain(kind);
   });
 });

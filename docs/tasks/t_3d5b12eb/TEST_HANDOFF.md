@@ -12,9 +12,9 @@ npm ci
 ## Full suite (expected results)
 ```
 npm run typecheck && npm run lint && npm run check:keymap && npm run build
-npm test            # 67 files, 1253 tests pass
-npm run e2e:firefox # 26 tests pass (headed; xvfb-run is automatic without DISPLAY)
-npx playwright test --project=chromium   # 26 tests pass
+npm test            # 68 files, 1271 tests pass
+npm run e2e:firefox # 33 tests pass (headed; xvfb-run is automatic without DISPLAY)
+npx playwright test --project=chromium   # 33 tests pass
 ```
 If port 4173 is busy, stop the other server first (the Playwright config needs it).
 
@@ -32,3 +32,17 @@ If port 4173 is busy, stop the other server first (the Playwright config needs i
 - Toolbar button of a disabled command: not greyed out of the DOM, has `data-unavailable=true`, still click-runs and reports it.
 - A dispatcher that was stopped runs nothing.
 - Carry-forward from T5: the dispatcher calls `matcher.cancel()` and clears the panel when a dialog opens (unit test). Tests send events from `document.body` and never assume `composedPath()` holds the global `window`. No closed shadow roots or iframes are used.
+
+## Fix round 1 (architect's nine changes)
+Run the suite as above. Then check each item (all are automated):
+1. `src/keyboard/dispatcher.test.ts` "notices sent during a run are kept": a test command that calls `ctx.ui.notify('x')` leaves `x` in `getFeedback().message`; `u t` with a throwing `setItem` leaves "Preferences could not be saved". `src/ui/shell.test.tsx` checks the StatusBar shows `x`. The old test "clears the message after the next command runs" is now "leaves the message as it is" (success never writes the message).
+2. `src/keyboard/bindings.test.ts`: `loadProblem()` on a fresh store over `{not json` is non-null without a `table()` call. `e2e/keyboard.spec.ts` "a corrupt saved keymap is reported": `__solidNotices` has "Saved shortcuts were not loaded", and Ctrl+Z still logs one `edit.undo`.
+3. `bindings.test.ts`: `apply({'edit.undo': ['Bogus+++']})` throws `KeymapFormatError`; the table object, overrides and stored text are unchanged and no listener fires.
+4. `dispatcher.test.ts` "bad arguments": a command whose `parseArgs` throws shows `Bad args: count must be positive`; `prefs.setGestures` with an invalid gesture shows `Set mouse gesture: <error>`. `RunEvent.message` is the new core field.
+5. `shell.test.tsx`: an unavailable toolbar button has `aria-disabled="true"`, no `disabled` attribute, and still runs on click. E2E clicks on it use `{ force: true }`, because Playwright waits on `aria-disabled` buttons otherwise.
+6. `bindings.test.ts`: `dialog.close` modes cover every `ModeKind` (`Record<ModeKind, true>`).
+7. `dispatcher.test.ts` pause test has no keypress while paused. Mutation check: with `matcher.cancel()` removed from `pause()` the test fails (done by hand; to repeat, comment out the first `matcher.cancel();` in `pause`, run `npx vitest run src/keyboard/dispatcher.test.ts`, expect 1 failure, restore).
+8. Files are now `src/keyboard/t8.tester.test.ts` and `e2e/keyboard.tester.spec.ts`.
+9. Comment-only change in `src/ui/ComboPanel.tsx`.
+Also: `e2e/prefs.spec.ts` now ignores the keymap notice in its notice helper, because a stored keymap that is invalid (those tests plant one) is now reported, as intended.
+Port 4173 must be free for the e2e run.

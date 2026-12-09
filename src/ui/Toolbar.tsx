@@ -39,6 +39,7 @@ export function Toolbar() {
                 className={styles.button}
                 data-command={c.id}
                 data-unavailable={!enabled}
+                aria-disabled={!enabled}
                 title={keys.length > 0 ? `${c.name} (${keys.join(', ')})` : c.name}
                 onClick={() => registry.run(c.id, undefined, 'toolbar')}
               >

@@ -15,8 +15,11 @@ const KEYMAP_KEY = 'solid.keymap.v1';
 
 const settings = (page: Page) =>
   page.evaluate(() => (window as unknown as HookWindow).__solid.state().project.settings);
+// The preference notices only: the keymap store has its own notice (keyboard.spec.ts covers it).
 const notices = (page: Page) =>
-  page.evaluate(() => (window as unknown as HookWindow).__solidNotices ?? []);
+  page
+    .evaluate(() => (window as unknown as HookWindow).__solidNotices ?? [])
+    .then((all) => all.filter((n) => !n.startsWith('Saved shortcuts were not loaded')));
 const stored = (page: Page, key: string) =>
   page.evaluate((k) => window.localStorage.getItem(k), key);
 

@@ -1,6 +1,6 @@
 # T8 test report (tester, card t_3d5b12eb)
 
-Developer head 2ad26db. Added: `src/keyboard/t8Tester.test.ts` (9 unit cases), `e2e/keyboardTester.spec.ts` (6 cases, run in Firefox and Chromium).
+Developer head 2ad26db. Added: `src/keyboard/t8.tester.test.ts` (9 unit cases), `e2e/keyboard.tester.spec.ts` (6 cases, run in Firefox and Chromium).
 
 ## Commands
 - `npm ci`; `npm run typecheck`, `npm run lint`, `npm run check:keymap`, `npm run build`: all clean.

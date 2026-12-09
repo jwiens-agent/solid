@@ -58,9 +58,11 @@ export function startDispatcher(deps: DispatcherDeps = {}): () => void {
   const matcher = createMatcher(() => table.bindings(), { contexts: activeContexts });
 
   const stopLog = reg.onRun((e) => {
+    const failure = failureMessage(nameOf(e.id), e.reason, e.message);
+    // A success leaves the message alone: a notice sent during the run must stay visible.
     setFeedback({
       last: { id: e.id, name: nameOf(e.id), source: e.source, ran: e.ran, reason: e.reason },
-      message: failureMessage(nameOf(e.id), e.reason),
+      ...(failure === null ? {} : { message: failure }),
     });
   });
 

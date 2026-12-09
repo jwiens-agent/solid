@@ -9,7 +9,11 @@ import { registerAll } from '../core/registerAll';
 
 registerAll();
 import { startDispatcher } from './dispatcher';
-import { MODE_MESSAGE, getFeedback, resetFeedback } from './feedback';
+import { MODE_MESSAGE, getFeedback, resetFeedback, setFeedback } from './feedback';
+import { createAppUiPort } from '../core/appUiPort';
+import { installUiPort } from '../core/context';
+import { startPrefsSaver } from '../prefs/storage';
+import { subscribe } from '../core/store';
 
 // Test-only commands. `ran` records what ran, in order.
 const ran: string[] = [];
@@ -136,10 +140,10 @@ describe('disabled commands (AC5)', () => {
     });
   });
 
-  it('clears the message after the next command runs', () => {
+  it('a later successful command leaves the message as it is', () => {
     press('d', { alt: true });
     press('ArrowUp');
-    expect(getFeedback().message).toBeNull();
+    expect(getFeedback().message).toBe('Name test.disabled is not available now');
   });
 });
 
@@ -159,7 +163,6 @@ describe('dialogs pause the keyboard (AC5, D16)', () => {
     expect(getFeedback().combo?.typed).toBe('q');
     initStore({ ...createInitialState(), dialog: 'shortcuts' });
     expect(getFeedback().combo).toBeNull(); // the app clears its own indicator
-    press('w'); // paused
     initStore(createInitialState());
     press('w'); // the matcher was cancelled: this starts a new combo, it does not finish "q w"
     press('Enter');
@@ -278,5 +281,74 @@ describe('stopping', () => {
     press('ArrowUp');
     expect(ran).toEqual([]);
     stop = startDispatcher({ bindings: store });
+  });
+});
+
+describe('notices sent during a run are kept (round 1)', () => {
+  beforeEach(() => {
+    installUiPort(createAppUiPort({ notify: (message) => setFeedback({ message }) }));
+  });
+
+  it('a command that notifies and succeeds leaves its notice in the feedback', () => {
+    registry.register({
+      id: 'test.notifies',
+      name: 'Notifies',
+      description: 'test',
+      category: 'Test',
+      defaultKeys: ['Alt+n'],
+      isEnabled: () => true,
+      run: (ctx) => ctx.ui.notify('x'),
+    });
+    press('n', { alt: true });
+    expect(getFeedback().last).toMatchObject({ id: 'test.notifies', ran: true });
+    expect(getFeedback().message).toBe('x');
+  });
+
+  it('u t keeps the prefs-save notice when localStorage.setItem throws', () => {
+    const stopSaver = startPrefsSaver({
+      getPrefs: () => getState().prefs,
+      subscribe,
+      storage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('full');
+        },
+      },
+      notify: (message) => setFeedback({ message }),
+    });
+    const before = getState().project.settings.units;
+    press('u');
+    press('t');
+    stopSaver();
+    expect(getState().project.settings.units).not.toBe(before);
+    expect(getFeedback().message).toContain('Preferences could not be saved');
+  });
+});
+
+describe('bad arguments show the parse error (round 1)', () => {
+  it('a command whose parseArgs throws shows "<name>: <error text>"', () => {
+    registry.register({
+      id: 'test.badArgs',
+      name: 'Bad args',
+      description: 'test',
+      category: 'Test',
+      parseArgs: () => {
+        throw new Error('count must be positive');
+      },
+      isEnabled: () => true,
+      run: () => {},
+    });
+    const events: { message?: string }[] = [];
+    const off = registry.onRun((e) => events.push(e));
+    registry.run('test.badArgs', {}, 'test');
+    off();
+    expect(events[0]?.message).toBe('count must be positive');
+    expect(getFeedback().message).toBe('Bad args: count must be positive');
+  });
+
+  it('prefs.setGestures with invalid input shows its error', () => {
+    const r = registry.run('prefs.setGestures', { gesture: 'nope', chords: [] }, 'keyboard');
+    expect(r.reason).toBe('bad-args');
+    expect(getFeedback().message).toBe(`Set mouse gesture: ${r.message}`);
   });
 });

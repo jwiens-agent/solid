@@ -30,7 +30,7 @@ test('AC1: Ctrl+Z and the Undo button each log one edit.undo run, with their sou
   page,
 }) => {
   await page.keyboard.press('Control+z');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click({ force: true }); // aria-disabled: still clickable
   const runs = await hook(page, (h) => h.log().filter((e) => e.id === 'edit.undo'));
   expect((runs as { source: string }[]).map((r) => r.source)).toEqual(['keyboard', 'toolbar']);
   await expect(page.getByTestId('status-message')).toHaveText('Undo is not available now');
@@ -150,4 +150,19 @@ test('AC7: "u t" and "g s" switch the units and snap shown in the status bar', a
     ['units.toggle', 'keyboard', true],
     ['grid.toggleSnap', 'keyboard', true],
   ]);
+});
+
+test('a corrupt saved keymap is reported, and the default shortcuts still work', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('solid.keymap.v1', '{not json'));
+  await page.reload();
+  await page.waitForFunction(() => !!(window as unknown as HookWindow).__solid);
+  const notices = await page.evaluate(
+    () => (window as unknown as { __solidNotices?: string[] }).__solidNotices ?? [],
+  );
+  expect(notices.some((n) => n.includes('Saved shortcuts were not loaded'))).toBe(true);
+  await page.keyboard.press('Control+z');
+  const runs = await hook(page, (h) => h.log().filter((e) => e.id === 'edit.undo'));
+  expect((runs as unknown[]).length).toBe(1);
 });

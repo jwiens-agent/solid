@@ -23,7 +23,7 @@ const settings = (page: Page) =>
 test('T-AC1 Ctrl+Z and Undo click: one run each, sources keyboard/toolbar', async ({ page }) => {
   await page.keyboard.press('Control+z');
   expect((await log(page)).filter((e) => e.id === 'edit.undo')).toHaveLength(1);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click({ force: true }); // aria-disabled: still clickable
   const runs = (await log(page)).filter((e) => e.id === 'edit.undo');
   expect(runs.map((r) => r.source)).toEqual(['keyboard', 'toolbar']);
 });
