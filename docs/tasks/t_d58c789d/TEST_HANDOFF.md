@@ -20,7 +20,7 @@ npm run e2e:chromium
 npm run e2e:firefox          # headed; wraps itself in xvfb-run without a display
 ```
 
-Expected: vitest 69 files, 1286 tests, all passing (this branch added 15 tests in `src/ui/shortcuts/ShortcutManager.test.tsx`). Playwright: `e2e/shortcut-manager.spec.ts` has 7 tests, passing in both browsers (14 runs); the other specs are unchanged.
+Expected: vitest 76 files, 1367 tests, all passing (after merging main with T10 and fix round 1). Playwright: 67 tests per browser, all passing in firefox and chromium; `e2e/shortcut-manager.spec.ts` has 8 tests. If port 4173 is busy, copy `playwright.config.ts` with another port and use `-c`.
 
 ## Fix round 1 checks (architect's items 1-4)
 
