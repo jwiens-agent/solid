@@ -46,3 +46,9 @@ npx vitest run --project app src/model --reporter=verbose
 - Overlapping room volumes are allowed and not validated (risk K7).
 - Nothing here is shown in the UI yet (T11 and T14 do that).
 - Not tested in a browser: this task has no UI.
+
+## Round 1 changes (architect review)
+
+- `checkSurfaceInvariants` now also recomputes partners from the room geometry, with its own O(rooms²) scan in `invariants.ts` that does not use `surfaces.ts`. A missing link, a wrong overlap, a wrong area or a non-opposite partner is reported with the surface id, even when both sides agree with each other.
+- `overrideOf` and `rawOverrideOf` in `surfaces.ts` are shared by derive and the checker. A null or odd `typeOverrides` no longer throws. A bad value reports `<surface>: invalid type override <value>`.
+- Check: `npx vitest run --project app src/model --reporter=verbose` shows the `checkSurfaceInvariants(50 rooms)` time next to the derive time.

@@ -45,6 +45,8 @@ Every case below is automated in `src/model/*.test.ts`. Check that the named tes
 | 10 | Units | `src/model/units.test.ts` | all listed forms parse; every 1/16" up to 40 ft and every mm round-trips; bad input gives a message; `formatArea` ft² and m² | 5 |
 | 11 | Vertex order | `geometry.test.ts` room (1,2,3,5,base 0.5,height 3) | all six faces equal the PLAN table, Newell normal equals `normal` and points away from the room centre | 6 |
 | 12 | Invariants | every fixture; hand-broken sets in `invariants.test.ts` | `[]` for fixtures; each broken set gives a message starting with the surface id | 8 |
+| 13 | Geometric partner check (round 1) | `invariants.test.ts` "geometric partner check" | F1 link dropped on both sides gives `A:east: missing partner B:west`; both overlaps shrunk gives "true intersection"; partner rewritten to a non-opposite face gives "not the opposite face"; P1 area changed on both sides gives "true area"; the 50-room check logs its time and stays under 50 ms | 4 |
+| 14 | Overrides in the checker (round 1) | `invariants.test.ts` "type overrides in the checker" | `typeOverrides` null, number, string or an inherited key: no throw, `[]`. `{north: 'bogus'}` gives exactly `A:north: invalid type override "bogus"` | 4 |
 | 13 | Memo | `deriveSurfaces(m)` twice; `{...m, northAngle}`; `{...m, site}` | same object each time; new `rooms` array gives a new object that deep-equals | 9 |
 | 14 | 50 rooms | 5 x 5 x 2 | logs `deriveSurfaces(50 rooms): ~2 ms`; fails only above 50 ms | 10 |
 
