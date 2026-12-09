@@ -63,4 +63,6 @@ Commands: `npm test` (26 files, all pass, 0 failures), `npx tsc -b`, `npm run li
 Acceptance criteria: all covered. Handoff: followable as written.
 
 ## CI
-CI_PLACEHOLDER
+Job `ci` passed (2m0s) at head ea47a8d (developer eb7023e plus my test file and report): https://github.com/jwiens-agent/solid/actions/runs/48192522338/job/147923765302
+
+This section was filled in by a docs-only follow-up commit (only this file changed), which got its own `ci` run; its result is in the card summary.
