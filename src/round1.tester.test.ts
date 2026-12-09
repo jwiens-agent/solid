@@ -24,7 +24,11 @@ describe('round 1 change 2: keymap is self-contained', () => {
   });
   it('test script is plain vitest run; vitest and typescript are devDependencies; no dependencies', () => {
     expect(pkg.scripts.test).toBe('vitest run');
-    expect(Object.keys(pkg.devDependencies).sort()).toEqual(['typescript', 'vitest']);
+    expect(Object.keys(pkg.devDependencies).sort()).toEqual([
+      'jsdom', // T5: the DOM adapter and storage tests run in jsdom
+      'typescript',
+      'vitest',
+    ]);
     expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
   });
   it('root vitest config reuses packages/keymap as a project', () => {
