@@ -273,7 +273,9 @@ export class PointerRouter {
     if (!a || a.id !== input.pointerId || input.button !== this.buttonOf(a)) return;
     this.active = null;
     if (a.kind === 'pending') {
-      // No drag happened: the whole press goes to the tool as a click.
+      // No drag happened: the whole press goes to the tool as a click. The tool never saw the
+      // down while the press was pending, so it is replayed here (down, up, click in order); a
+      // plain click on a left-bound gesture therefore still selects (K12).
       this.sendDown(a.down);
       this.sendUp(input);
       this.sendClick(input);

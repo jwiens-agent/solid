@@ -34,7 +34,7 @@ registry.register({
   defaultKeys: ['o p'],
   isEnabled: () => true,
   run: (ctx) => {
-    ctx.ui.openDialog('prefs'); // a stub until T10 builds the dialog
+    ctx.ui.openDialog('prefs');
   },
 });
 
