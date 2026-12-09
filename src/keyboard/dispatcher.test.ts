@@ -11,7 +11,7 @@ registerAll();
 import { startDispatcher } from './dispatcher';
 import { MODE_MESSAGE, getFeedback, resetFeedback, setFeedback } from './feedback';
 import { createAppUiPort } from '../core/appUiPort';
-import { installUiPort } from '../core/context';
+import { createNullUiPort, installUiPort } from '../core/context';
 import { startPrefsSaver } from '../prefs/storage';
 import { subscribe } from '../core/store';
 
@@ -287,6 +287,9 @@ describe('stopping', () => {
 describe('notices sent during a run are kept (round 1)', () => {
   beforeEach(() => {
     installUiPort(createAppUiPort({ notify: (message) => setFeedback({ message }) }));
+  });
+  afterEach(() => {
+    installUiPort(createNullUiPort()); // the port the file started with
   });
 
   it('a command that notifies and succeeds leaves its notice in the feedback', () => {
