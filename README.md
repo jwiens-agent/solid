@@ -53,3 +53,4 @@ Kill any `vite preview` still listening on port 4173 before a run. Each browser 
 - `src/` is the app. `src/App.tsx` lays out the regions, and each region is its own component under `src/ui/` or `src/canvas/`.
 - `packages/keymap/` is the standalone shortcut package. Nothing in it may import from the rest of solid (ESLint enforces this).
 - `e2e/` has the Playwright specs. `scripts/` has the keymap standalone check and the Firefox wrapper.
+- `src/model/ops.ts` has the pure edit operations (push a face, move, duplicate, add, delete, room properties, type overrides, site settings). `src/model/site.ts` has `normalizeNorthAngle` and `validateSite`. An operation that changes nothing returns the same model object; one that changes a room returns a new `rooms` array.
