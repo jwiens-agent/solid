@@ -127,3 +127,25 @@ Tests: `packages/keymap/test/t5.round3.tester.test.ts` (6 cases, all PASS).
 Commands: `git archive HEAD packages/keymap | tar -x -C ~/scratch/t5-r3`, then in packages/keymap `npm install && npm run build && npm test`: 23 files, 535 tests pass (package-only). Root: `npx vitest run` 673 pass before my file; `tsc --noEmit`, `eslint .`, `prettier --check .`, `npm run check:keymap` clean.
 
 Handoff: clear and followable. Chromium steps were not run (jsdom only); they are manual/browser steps.
+
+## Round 4 (tester, developer head 35bdc49)
+
+Required changes: (1) typecheck red source-text scan removed, (2) root scope check on supplemental listener, (3) docs.
+
+| Case | Result |
+|---|---|
+| Developer 2(a) moved-out root: no onEnd, `r` runs (jsdom) | pass |
+| Developer 2(b) moved back: exactly one onEnd | pass |
+| Developer 2(c) nested open roots still cancel | pass |
+| Tester: Document target, same-root move cancels once | pass |
+| Tester: root outside the section from the start never cancels, `r` runs | pass |
+| Tester: nested root, outer host moved out: no cancel, `r` runs | pass |
+| Tester: after detach, root listener no longer cancels | pass |
+| **Chromium 159 replay of 2(a)** (Playwright, built `dist/index.js`): events `pending` then, after focusing the input in the moved root, nothing; `r` gives `run`. | pass |
+| Chromium 2(b): host moved back, `s` then input focus gives `pending, end` | pass |
+
+Tests added: `packages/keymap/test/t5.round4.tester.test.ts` (4 tests).
+
+Commands: `npm run typecheck` (clean), `npm run lint` (clean), `npx prettier --check packages docs` (clean), `npx vitest run` (37 files, 681 tests before my file; all pass), `npm run check:keymap` (OK), package-only run from `git archive HEAD packages/keymap` plus my test: install, build, test = 26 files, 547 tests pass.
+
+Criteria: all three architect changes are covered. Docs change 3 read in README and OWNER_GUIDE. Nothing uncovered. Handoff was followable; no browser binary needed installing (Playwright chromium was available).
