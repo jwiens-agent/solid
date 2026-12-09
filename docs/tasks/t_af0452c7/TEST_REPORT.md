@@ -70,3 +70,43 @@ Clean-consumer check: `npm run build -w @solid/keymap`, `npm pack -w @solid/keym
 Commands (TMPDIR under $HOME): `npm test -w @solid/keymap` (21 files, 487 pass, before my file), `npx vitest run` (32 files pass), `npx tsc -b`, `npx eslint .`, `npx prettier --check .`, `npm run check:keymap` (OK).
 
 Uncovered criteria: none. Handoff: clear and correct.
+
+## Round 2 (head e8b6689)
+
+New tests: `packages/keymap/test/t5.round2.tester.test.ts` (18 cases, all pass in jsdom).
+
+| Case | Result |
+| --- | --- |
+| 1(a) role=textbox shadow host, inner div no role: Ctrl+Z inert and not prevented; Esc blurs inner | pass |
+| 1(b) plain host, inner button: Ctrl+Z runs | pass |
+| Inner native input in open root stays editable | pass |
+| Button in light-DOM role=textbox: Ctrl+Z runs | pass |
+| Nested roots with editable outer host: inert | pass |
+| Custom `isEditable` is called with the host | pass |
+| 2(a) s, focus input, focus button2, r: nothing runs, `cancelled` once | pass |
+| 2(b) first focus into root before attach: same | pass |
+| 2(c) after detach, focus moves do nothing, combo still pending | pass |
+| 2(c) detach removes `focusin` from every observed root | pass |
+| Root listener added at most once despite many events | pass |
+| 2(d) entering root from outside: `cancelled` once, not twice | pass |
+| Detach idempotent | pass |
+| README: open roots / closed roots / `matcher.cancel()`; API entry names `focusin` and `removeEventListener` | pass (2 cases, wording checks only) |
+| OWNER_GUIDE mentions onEnd and `matcher.cancel()`, no "tester runs AC6"; TEST_HANDOFF mentions Chromium; no `dependencies` | pass (3 cases) |
+
+Mutation check: with the root `addEventListener('focusin', ...)` line removed from `dom.ts` (reverted afterwards), 2(a) and 2(b) fail as expected.
+
+### Chromium (1(a), 1(b), 2(a)-(d))
+Run in Chromium 159 via a browser session. I could not load files into that browser, so I pasted the adapter functions verbatim from the esbuild bundle of the built `dist` (`P`, editable helpers) and used a small stub matcher (the real matcher was not loaded). Events were synthetic `KeyboardEvent`s; focus moves were real `.focus()`.
+All pass: 1(a) Ctrl+Z not run and not prevented, Esc blurred inner, prevented; 1(b) runs; 2(a) and 2(b) `ends = [cancelled, no-match]`, nothing ran; 2(c) no ends, combo still pending; 2(d) `cancelled` once.
+Handoff gap: the page must have focus or Chromium fires no `focusin` for `.focus()`. Without it 2(a) fails (`sr` runs). I enabled `Emulation.setFocusEmulationEnabled`. Worth a line in TEST_HANDOFF for anyone running it by hand (click the page first).
+Firefox/WebKit not run.
+
+### Commands
+```
+TMPDIR=$HOME/scratch/t_d4b3f957 npx vitest run packages/keymap/test/t5.round2.tester.test.ts   # 18 passed
+npx vitest run        # 34 files, 670 tests passed
+npx tsc -b; npx eslint .; npx prettier --check .; npm run check:keymap   # clean, "check:keymap OK (no dependencies)"
+```
+
+### Coverage of the round 2 required changes
+Items 1, 2 and 3 are each covered above. Uncovered: none. The OWNER_GUIDE and README fixes are checked by wording only; I read them against the architect's list only through those patterns.
