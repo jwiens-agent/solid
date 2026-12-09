@@ -24,7 +24,7 @@ try {
   );
   run(['install', '--no-audit', '--no-fund', tarball], consumer);
 
-  // T3 adds parseSequence and T20 adds parseGestureChord. Until they exist only VERSION is checked.
+  // parseSequence (T3) is checked when present; parseGestureChord (T20) is required.
   const probe = `
     import * as keymap from '@solid/keymap';
     if (typeof keymap.VERSION !== 'string') throw new Error('VERSION missing');
@@ -32,6 +32,9 @@ try {
       const seq = keymap.parseSequence('Ctrl+Z');
       if (!Array.isArray(seq) || seq.length !== 1) throw new Error('parseSequence("Ctrl+Z") failed');
     }
+    const g = keymap.parseGestureChord('Shift+Middle');
+    if (g.button !== 'middle' || !g.shift || g.ctrl) throw new Error('parseGestureChord failed');
+    if (keymap.formatGestureChord(g) !== 'Shift+Middle') throw new Error('formatGestureChord failed');
     console.log('imported @solid/keymap ' + keymap.VERSION);
   `;
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', probe], {

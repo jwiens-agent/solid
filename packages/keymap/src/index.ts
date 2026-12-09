@@ -28,3 +28,19 @@ export {
   type Pending,
 } from './matcher.js';
 export { browserReserved, findConflicts, type Conflict } from './conflicts.js';
+export {
+  GestureTable,
+  findGestureConflicts,
+  formatGestureChord,
+  gestureChordFromEvent,
+  parseGestureChord,
+  parseGestureOverrides,
+  plainButtons,
+  type GestureBinding,
+  type GestureCheck,
+  type GestureChord,
+  type GestureOverrides,
+  type GestureTableOptions,
+  type MouseButton,
+  type MouseEventLike,
+} from './gesture.js';
