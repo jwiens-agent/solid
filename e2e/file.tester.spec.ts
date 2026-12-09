@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type FileChooser, type Page } from '@playwright/test';
 
 // T17 tester e2e: cases the developer's spec does not cover.
 type Hook = {
@@ -31,7 +31,22 @@ const file = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
+// Playwright turns file-chooser interception on asynchronously when the first listener is added.
+// A waitForEvent registered just before Ctrl+O can lose the chooser, so a listener is added before
+// the page loads and the choosers are queued here.
+const choosers = new WeakMap<Page, Promise<FileChooser>[]>();
+function nextChooser(page: Page): Promise<FileChooser> {
+  const queue = choosers.get(page);
+  const next = queue?.shift();
+  if (!next) throw new Error('no chooser listener');
+  return next;
+}
 test.beforeEach(async ({ page }) => {
+  const queue: Promise<FileChooser>[] = [];
+  choosers.set(page, queue);
+  const arm = () => queue.push(new Promise((res) => page.once('filechooser', res)));
+  arm();
+  page.on('filechooser', arm);
   await page.goto('/');
   await page.waitForFunction(() => '__solid' in window);
 });
@@ -39,10 +54,7 @@ test.beforeEach(async ({ page }) => {
 test('cancelling the file chooser changes nothing and shows no error', async ({ page }) => {
   await hook(page, 'run', 'file.open', { text: file() });
   const before = await project(page);
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.keyboard.press('Control+o'),
-  ]);
+  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
   await chooser.setFiles([]);
   await page.waitForTimeout(300);
   expect(await project(page)).toEqual(before);
@@ -58,10 +70,7 @@ test('Open with unsaved changes opens without asking; extra keys ignored; -30 be
     void d.dismiss();
   });
   await hook(page, 'run', 'units.toggle');
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page.keyboard.press('Control+o'),
-  ]);
+  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
   await chooser.setFiles({
     name: 'x.json',
     mimeType: 'application/json',

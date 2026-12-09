@@ -30,3 +30,11 @@ AC1-AC10 are each covered by the developer's tests (see TEST_HANDOFF) and re-ver
 ## Notes
 - During one full chromium run, `file.spec.ts` AC9 failed once while one of my draft tests was hanging on a file chooser (I removed that draft test). AC9 then passed 8/8 repeated and in full runs on both browsers. Treated as caused by my draft test, not a defect.
 - Handoff accurate; "expect 80" is now 83 with my tests. AC2 rooms come from `file.open {text}` (T11 not merged), as disclosed.
+
+## Round 2 (head d1439ac): root cause of the Ctrl+O race
+
+- Not a product defect. A probe with no retry, run 60 times in chromium, failed 5 times. In every failure the page had received Ctrl+O, the dispatcher had run `file.open`, and the hidden `<input type=file>` was in the DOM and clicked. Only Playwright's `filechooser` event was missing.
+- Cause: Playwright turns file-chooser interception on asynchronously when `page.waitForEvent('filechooser')` is first called. A chooser opened right after that call can be missed. The dispatcher is attached synchronously in main.tsx before `__solid` exists, so the "key before dispatcher" explanation in the helper comment is wrong.
+- Proof: with a `filechooser` listener registered before `page.goto`, the same probe passed 100/100.
+- Still flaky after the developer's fix: e2e/file.spec.ts AC4 (line ~167, bare `waitForEvent('filechooser')` with Ctrl+O) failed 1 in 10 runs (`--repeat-each=10`, 4 workers). Only openThroughChooser retries.
+- My own two bare waits (cancel and unsaved-open cases) failed the same way. I changed e2e/file.tester.spec.ts to queue choosers from a listener added in beforeEach: 120/120 pass at `--repeat-each=40`.
