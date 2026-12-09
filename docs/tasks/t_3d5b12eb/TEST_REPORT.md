@@ -32,3 +32,19 @@ None.
 - Handoff is accurate. Units appear as `IP`/`SI` (upper case) in state, not `ip`.
 - The developer's commit has `[skip ci]`; CI ran on my push.
 - Developer left ~/scratch/t_3d5b12eb cache files (not a repo issue).
+
+## Round 1 (fix round, head c8fbb7d)
+Commands (TMPDIR under $HOME/scratch): `npm run typecheck && npm run lint && npx prettier --check . && npm run check:keymap && npm run build` (all clean); `npm test` (68 files, 1271 tests pass); `npx playwright test --project=chromium` (33 pass); `npm run e2e:firefox` (33 pass). Port 4173 was free.
+
+Architect items, each covered by an automated test that I ran:
+1. Notices kept on success: dispatcher.test.ts "notices sent during a run are kept", shell.test.tsx StatusBar case. PASS
+2. Corrupt keymap reported: bindings.test.ts (loadProblem without table()), e2e keyboard.spec.ts "a corrupt saved keymap is reported". PASS
+3. apply validates, nothing changes on bad input: bindings.test.ts. PASS
+4. Bad-args detail via RunEvent.message: dispatcher.test.ts "bad arguments". PASS
+5. Toolbar aria-disabled and still clickable: shell.test.tsx. PASS
+6. dialog.close covers every ModeKind: bindings.test.ts. PASS
+7. Pause test mutation: I commented out `matcher.cancel()` in `pause()` (line 89); dispatcher.test.ts then fails 1 test ("a combo in progress is cancelled when a dialog opens"); restored, file unchanged. PASS
+8. Renames: src/keyboard/t8.tester.test.ts, e2e/keyboard.tester.spec.ts present. PASS
+9. ComboPanel comment only. PASS
+
+Original acceptance criteria AC1-AC8 are still covered (cases above); no uncovered criteria. The handoff was accurate. CI result: see the card.
