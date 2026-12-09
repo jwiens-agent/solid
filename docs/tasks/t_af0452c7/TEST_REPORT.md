@@ -33,8 +33,8 @@ New test file: `packages/keymap/test/t5.tester.test.ts` (independent of the deve
 
 I also read the README BindingTable entry and the contexts section: `opts.contexts`, lookup order, both constructor errors, a no-default modal command and the same-keys-conflict rule are all there (D34 met).
 
-## Not covered: AC6 (real Firefox and Chromium run of `examples/vanilla.html`)
-I could not run it. My sandbox has no Firefox or Chromium, and the browser tool refuses localhost URLs ("private or internal address"). `dist/` builds fine and the page is only verified in jsdom (developer's test). A person must do the manual steps in TEST_HANDOFF.md (AC6) and record the result.
+## AC6: real Firefox and Chromium run of `examples/vanilla.html`
+PASS (owner-run, Chromium and Firefox, 2026-12-09). The owner (raymaker27) ran the manual steps in TEST_HANDOFF.md and reported pass (card comment). I did not run it: my sandbox has no browser and the browser tool refuses localhost URLs. All acceptance criteria are now covered.
 
 ## Handoff notes
 - Handoff says unbound keys give no prevent; true for named keys like ArrowLeft but a plain unbound letter (e.g. `q`) starts combo mode and ends `no-match`, which IS prevented (matcher rules, not new). Worth a README sentence.
