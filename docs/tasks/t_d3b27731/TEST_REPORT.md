@@ -43,3 +43,17 @@ AC1 e2e + unit; AC2 unit (pivot, incl. faces); AC3 e2e rebinding; AC4 unit + e2e
 
 ## CI
 CI run for commit 515fbc6, an earlier commit and not the final PR tip (the exact-tip run URL is in the PR handoff comment and the card metadata). Check `ci` passed on head 515fbc6 (developer 0d53a04 + my tests and report): https://github.com/jwiens-agent/solid/actions/runs/48221566489 (2m1s). Steps lint, unit tests, e2e Firefox (headed under xvfb) and e2e Chrome all succeeded; "Install Firefox (cache miss)" and the report upload were skipped. This report was then updated with the link only (docs-only commit); the CI run of that commit is checked before the verdict.
+
+## Round 2 (tester, base 6b978f2)
+
+| Case | Result |
+|------|--------|
+| 12 press/release with no prior move; captured drag ending outside; move back inside (`Viewport.test.tsx`) | pass |
+| 13 zoom extents 1,200 m at aspect 0.5, smooth zoom-in, zoom-out unchanged (`commands.test.ts`) | pass |
+| Existing clamp/camera tests (normal range) | pass |
+
+Commands: `npx tsc -b`, `npm run lint`, `npx prettier --check .`, `npm test` (52 files, 0 failures).
+Mutation re-check by the tester: restoring the round-1 `camera.ts` and `Viewport.tsx` makes 5 of the new tests fail; restored afterwards.
+Acceptance criteria 1–6 and R4.1, R4.3, R4.5 are each covered by at least one case. Not run locally: e2e (left to CI).
+Handoff: clear and followable. Test 11 is listed before 9 in the table, which is harmless.
+CI: the exact-tip run URL is in the PR comment and card metadata, not in this file. The earlier link in this report is the 515fbc6 run.
