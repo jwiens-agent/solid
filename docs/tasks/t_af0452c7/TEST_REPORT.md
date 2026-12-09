@@ -41,3 +41,32 @@ PASS (owner-run, Chromium and Firefox, 2026-12-09). The owner (raymaker27) ran t
 - Canonical stored text lowercases letters (`Ctrl+z`), not `Ctrl+Z`.
 - Shared `/tmp` full affects `npm run check:keymap`; use `TMPDIR`.
 - CI: see PR checks below.
+
+## Round 1 (head c47200f)
+
+New tests: `packages/keymap/test/t5.round1.tester.test.ts` (22 cases, all pass).
+
+| Case | Result |
+| --- | --- |
+| range + ArrowRight bound: nothing runs, not prevented | pass |
+| radio + ArrowDown bound: nothing runs, not prevented | pass |
+| button, checkbox, submit, reset, image, file, color stay non-editable (ArrowRight runs, prevented) | pass (7) |
+| (a) `s`, focusin input, focusout, `r`: nothing runs, `onEnd` cancelled exactly once | pass |
+| focusin on a button keeps the combo (control) | pass |
+| (b) `s`, disabled + `matcher.cancel()`, enabled, `r`: nothing runs | pass |
+| disabled with a pending combo: next keydown cancels once | pass |
+| (c) after detach, focusin does nothing, combo still pending | pass |
+| detach removes both `keydown` and `focusin` listeners; return type is a function | pass |
+| shadow DOM, listener on document: Ctrl+Z in inner input runs nothing, not prevented; Esc blurs it | pass |
+| focusin from inside a shadow root cancels a pending combo | pass |
+| Ctrl+Z outside a shadow input still runs (control) | pass |
+| storage throwing `Object.create(null)`: read/load/save/clear return, message `storage error` | pass |
+| ordinary Error keeps its message | pass |
+| README: tarball-only, no `npm install github:` or `git+` in shell fences, subfolder reason, unbound-key sentence, `matcher.cancel()` contract | pass |
+| no `dependencies` in package.json (A11) | pass |
+
+Clean-consumer check: `npm run build -w @solid/keymap`, `npm pack -w @solid/keymap`, then in an empty folder `npm init -y && npm install <path>/solid-keymap-0.0.0.tgz`; an ESM file that imports `@solid/keymap` prints `function` for `attachKeymap`. Pass.
+
+Commands (TMPDIR under $HOME): `npm test -w @solid/keymap` (21 files, 487 pass, before my file), `npx vitest run` (32 files pass), `npx tsc -b`, `npx eslint .`, `npx prettier --check .`, `npm run check:keymap` (OK).
+
+Uncovered criteria: none. Handoff: clear and correct.
