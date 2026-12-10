@@ -34,3 +34,4 @@ Draw a box (`r b` or the draw tool), switch to select.
 - A drag moves one surface only (the pressed one) with its partners; other selected surfaces stay.
 - Arrow keys in the paste preview are still reserved for T15b.
 - Tested in Chromium and Firefox locally (122 e2e each) and by unit tests (1613). Not tested on the Mac or Safari.
+Kanban card: t_82949cc1
