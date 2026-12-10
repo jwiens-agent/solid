@@ -174,6 +174,63 @@ describe('gesture routing (R4.4, K12)', () => {
   });
 });
 
+describe('press ownership (D2)', () => {
+  function twoTools(replay: boolean) {
+    const next: Tool = { id: 'select', pointerUp: vi.fn(), click: vi.fn(), cancel: vi.fn() };
+    let active: Tool;
+    const first: Tool = {
+      id: 'drawBox',
+      pointerDown: vi.fn(() => {
+        active = next;
+      }),
+      pointerUp: vi.fn(),
+      click: vi.fn(),
+      cancel: vi.fn(),
+    };
+    active = first;
+    const gesture = replay ? (i: PointerInput) => (i.shiftKey ? 'pan' : null) : () => null;
+    const router = new PointerRouter({
+      controller: new CameraController(),
+      gestureFor: gesture,
+      pivot: () => ({ x: 0, y: 0, z: 0 }),
+      zoomAnchor: () => ({ x: 0, y: 0, z: 0 }),
+      viewportHeight: () => 600,
+      tool: () => active,
+      toolsEnabled: () => true,
+      ground: () => ({ x: 1, y: 2 }),
+    });
+    return { router, first, next };
+  }
+
+  it('the up and click go to the tool that got the down, not to the new active tool', () => {
+    const { router, first, next } = twoTools(false);
+    router.pointerDown(input());
+    router.pointerUp(input());
+    expect(first.pointerUp).toHaveBeenCalledTimes(1);
+    expect(first.click).toHaveBeenCalledTimes(1);
+    expect(next.pointerUp).not.toHaveBeenCalled();
+    expect(next.click).not.toHaveBeenCalled();
+  });
+
+  it('the same holds for a pending press replayed on release', () => {
+    const { router, first, next } = twoTools(true);
+    router.pointerDown(input({ shiftKey: true }));
+    router.pointerUp(input({ shiftKey: true }));
+    expect(first.pointerUp).toHaveBeenCalledTimes(1);
+    expect(first.click).toHaveBeenCalledTimes(1);
+    expect(next.pointerUp).not.toHaveBeenCalled();
+    expect(next.click).not.toHaveBeenCalled();
+  });
+
+  it('a cancel goes to the tool that got the down', () => {
+    const { router, first, next } = twoTools(false);
+    router.pointerDown(input());
+    router.cancel();
+    expect(first.cancel).toHaveBeenCalledTimes(1);
+    expect(next.cancel).not.toHaveBeenCalled();
+  });
+});
+
 describe('ground point under the cursor', () => {
   function top() {
     const cam = new PerspectiveCamera(45, 1, 0.1, 1000);

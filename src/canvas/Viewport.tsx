@@ -2,6 +2,8 @@ import { gestureChordFromEvent } from '@solid/keymap';
 import { useEffect, useRef } from 'react';
 import { registry } from '../core/registry';
 import { getState, subscribe } from '../core/store';
+import { deriveSurfaces } from '../model/surfaces';
+import { HeightPrompt } from '../ui/HeightPrompt';
 import { gestureTable } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
 import { directionForRegion } from './orbitCube';
@@ -14,6 +16,9 @@ import {
   type PointerInput,
 } from './pointer';
 import { BACKGROUND_COLOR, SceneRenderer, setViewportProbe } from './renderer';
+import { Legend } from './Legend';
+import { SceneSync, projectSurfaceCentre, setScreenPointProbe } from './sceneSync';
+import { attachDrawBoxKeys, bindDrawBoxHost, createDrawBoxHost } from './tools/drawBox';
 import './tools/select';
 import { getTool } from './tools/types';
 
@@ -50,11 +55,22 @@ export function Viewport() {
     const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
     const ndc = (x: number, y: number) => viewportNdc(x, y, size());
     // One snapped projection, shared by tool events and the cursor tracker.
-    const ground = createGroundResolver({
+    const groundSource = {
       sync: () => renderer.syncCamera(),
       camera: renderer.camera,
       size,
       settings,
+    };
+    const ground = createGroundResolver(groundSource);
+    // Draw box: work-plane projection and rays, room meshes, Esc, and the test hook's screenPoint.
+    bindDrawBoxHost(createDrawBoxHost(groundSource));
+    const sceneSync = new SceneSync(renderer.scene, () => renderer.invalidate());
+    const stopDrawKeys = attachDrawBoxKeys();
+    setScreenPointProbe((roomId, face) => {
+      const surface = deriveSurfaces(getState().project.model).get(`${roomId}:${face}`);
+      if (!surface) return null;
+      renderer.syncCamera();
+      return projectSurfaceCentre(surface, renderer.camera, rect());
     });
     pointerTracker.bind(ground);
 
@@ -177,6 +193,10 @@ export function Viewport() {
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('blur', onCancel);
       unsubscribe();
+      stopDrawKeys();
+      bindDrawBoxHost(null);
+      setScreenPointProbe(null);
+      sceneSync.dispose();
       setViewportProbe(null);
       pointerTracker.bind(null);
       pointerTracker.clear();
@@ -185,5 +205,11 @@ export function Viewport() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} data-testid="viewport" style={{ touchAction: 'none' }} />;
+  return (
+    <>
+      <canvas ref={canvasRef} data-testid="viewport" style={{ touchAction: 'none' }} />
+      <Legend />
+      <HeightPrompt />
+    </>
+  );
 }
