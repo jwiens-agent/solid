@@ -91,7 +91,8 @@ registry.register<{ text: string; discard?: boolean }>({
   defaultKeys: ['Ctrl+O'],
   parseArgs: (raw) => {
     const { text, discard } = (raw ?? {}) as { text?: unknown; discard?: unknown };
-    if (typeof text !== 'string') throw new Error('file.open takes { text: string }');
+    if (typeof text !== 'string')
+      throw new Error('file.open takes { text: string; discard?: boolean }');
     if (discard !== undefined && typeof discard !== 'boolean') {
       throw new Error('discard must be true or false');
     }

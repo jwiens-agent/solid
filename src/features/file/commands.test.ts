@@ -166,7 +166,15 @@ describe('file.open over unsaved changes (T25 AC1)', () => {
     run('file.open');
     await Promise.resolve();
     expect(confirm).not.toHaveBeenCalled();
-    pick(new File([SI_FILE], 'x.solid.json'));
+    // The file is chosen, but its text is not read yet: still nothing asked.
+    const chosenFile = new File([SI_FILE], 'x.solid.json');
+    let release!: (t: string) => void;
+    vi.spyOn(chosenFile, 'text').mockReturnValue(new Promise<string>((r) => (release = r)));
+    pick(chosenFile);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(confirm).not.toHaveBeenCalled();
+    release(SI_FILE);
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(getState().project.model.rooms).toHaveLength(2);
   });

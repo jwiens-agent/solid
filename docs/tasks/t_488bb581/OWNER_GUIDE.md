@@ -17,7 +17,7 @@ npm ci && npm run build && npx vite preview --port 4173
 
 Open http://localhost:4173 and check:
 
-1. Click the units toggle in the status bar (or draw a room) to make a change, then Ctrl+O and choose a project file. Expected: one question with the exact text. Cancel: nothing changes. Repeat and press OK: the file opens, "Opened project" shows, Undo is greyed out.
+1. Draw a room (press B, click two corners, type a height, Enter). Press Ctrl+O and choose a project file. Expected: one question, "Discard the changes to the current project?". Press Cancel: the room is still there, the project still shows unsaved changes, and Ctrl+Z removes the room (so the undo history survived). Redraw the room if you undid it, repeat Ctrl+O and press OK: the file opens, "Opened project" shows, and Undo is greyed out. (The units toggle is a toolbar button, not part of the status bar, and is not an undo step, so it does not test the history.)
 2. Open a file right after starting (no changes) or right after Save. Expected: no question.
 3. Make a change, Ctrl+O, choose a text file that is not a project. Expected: the error in the status bar, no question.
 4. Make a change, Ctrl+O, cancel the chooser. Expected: no question.

@@ -41,7 +41,7 @@ export TMPDIR=$HOME/scratch/<your-card-id>   # mkdir -p it first
 
 - `e2e/file.tester.spec.ts` "T25 AC3 … Accept": unsaved edit, Ctrl+O, choose a file with extra keys and
   `northAngle: -30`: exactly one dialog with the exact text; accepting opens it; north angle 330; "Opened project".
-- "T25 AC3 … dismissing": dismiss; project and undo button state as before; no "Opened project"; a second try asks again.
+- "T25 AC3 … dismissing": draws a room, Undo available; dismiss; project equals before, room still there, Undo still available, no "Opened project"; Ctrl+Z then removes the room (the history survived).
 - "T25 AC4": a new project, a just-opened project and a changed-then-saved project open with no dialog.
 - "T25: a bad file or a cancelled chooser asks nothing" with unsaved changes.
 - `e2e/file.spec.ts` AC2: opening over an unsaved drawn room shows the one question (accepted) and then

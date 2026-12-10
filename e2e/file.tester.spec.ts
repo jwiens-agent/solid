@@ -62,8 +62,6 @@ test('cancelling the file chooser changes nothing and shows no error', async ({ 
 });
 
 const QUESTION = 'Discard the changes to the current project?';
-const undoUnavailable = (p: Page) =>
-  p.locator('[data-command="edit.undo"]').getAttribute('data-unavailable');
 const chosen = (over: Record<string, unknown> = {}) => ({
   name: 'x.json',
   mimeType: 'application/json',
@@ -87,6 +85,66 @@ test('T25 AC3: Open with unsaved changes asks once; Accept opens; extra keys ign
   await expect(page.getByTestId('status-message')).toContainText('Opened project');
 });
 
+// Ground-to-pixel helpers copied from e2e/file.spec.ts (a spec file cannot be imported).
+const STEP = 0.3048;
+type Probe = {
+  camera(): { animating: boolean };
+  viewport(): { cursor?: { x: number; y: number } | null } | null;
+};
+const probe = <T>(page: Page, fn: (h: Probe) => T): Promise<T> =>
+  page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
+async function groundAt(page: Page, x: number, y: number) {
+  await page.mouse.move(x, y);
+  await expect.poll(() => probe(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
+  return (await probe(page, (h) => h.viewport()?.cursor ?? null))!;
+}
+/** Draws one room with the draw-box tool: b, two clicks, the height typed, Enter. */
+async function drawRoom(page: Page) {
+  await expect.poll(() => probe(page, (h) => h.viewport()?.cursor !== undefined)).toBe(true);
+  await hook(page, 'run', 'view.home');
+  await hook(page, 'run', 'view.top');
+  await expect
+    .poll(() => probe(page, (h) => h.camera().animating), { timeout: 20_000 })
+    .toBe(false);
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('no canvas');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const R = Math.min(box.width, box.height) / 3;
+  const g0 = await groundAt(page, cx - R, cy - R);
+  const gx = await groundAt(page, cx + R, cy - R);
+  const gy = await groundAt(page, cx - R, cy + R);
+  const m = [
+    [(gx.x - g0.x) / (2 * R), (gy.x - g0.x) / (2 * R)],
+    [(gx.y - g0.y) / (2 * R), (gy.y - g0.y) / (2 * R)],
+  ] as const;
+  const det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  const at = (x: number, y: number) => {
+    const dx = x - g0.x;
+    const dy = y - g0.y;
+    return {
+      x: cx - R + (m[1][1] * dx - m[0][1] * dy) / det,
+      y: cy - R + (-m[1][0] * dx + m[0][0] * dy) / det,
+    };
+  };
+  const gc = {
+    x: Math.round((g0.x + gx.x + gy.x) / 3 / STEP) * STEP,
+    y: Math.round((g0.y + gx.y + gy.y) / 3 / STEP) * STEP,
+  };
+  await page.keyboard.press('b');
+  for (const q of [at(gc.x - 4 * STEP, gc.y - 4 * STEP), at(gc.x + 4 * STEP, gc.y + 4 * STEP)]) {
+    await page.mouse.move(q.x, q.y);
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await expect(page.getByTestId('height-input')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('height-prompt')).toHaveCount(0);
+}
+const undoButton = (p: Page) => p.locator('[data-command="edit.undo"]');
+
 test('T25 AC3: dismissing the question keeps the project and the history, and says nothing', async ({
   page,
 }) => {
@@ -95,21 +153,23 @@ test('T25 AC3: dismissing the question keeps the project and the history, and sa
     seen.push(d.message());
     void d.dismiss();
   });
-  await hook(page, 'run', 'units.toggle');
+  // An undoable edit made with real input: a drawn room.
+  await drawRoom(page);
   const before = await project(page);
-  const undoBefore = await undoUnavailable(page);
+  expect(before.model.rooms).toHaveLength(1);
+  await expect(undoButton(page)).toHaveAttribute('data-unavailable', 'false');
   const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
   await chooser.setFiles(chosen({ northAngle: -30 }));
   await expect.poll(() => seen.length).toBe(1);
   await page.waitForTimeout(300);
   expect(seen).toEqual([QUESTION]);
   expect(await project(page)).toEqual(before);
-  expect(await undoUnavailable(page)).toBe(undoBefore);
+  expect((await project(page)).model.rooms).toHaveLength(1);
+  await expect(undoButton(page)).toHaveAttribute('data-unavailable', 'false');
   await expect(page.getByTestId('status-message')).not.toContainText('Opened project');
-  // Still unsaved: a second try asks again.
-  const [chooser2] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
-  await chooser2.setFiles(chosen());
-  await expect.poll(() => seen.length).toBe(2);
+  // The history survived: Ctrl+Z removes the drawn room.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await project(page)).model.rooms.length).toBe(0);
 });
 
 test('T25 AC4: Open on a saved or new project shows no dialog', async ({ page }) => {
