@@ -122,7 +122,7 @@ test('a new grid size changes the grid and the snap step, and snap off allows of
   lastCursor = '';
   await page.getByLabel('Units').selectOption('SI');
   await page.getByLabel('Grid size').fill('0.5');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('preferences-dialog')).toHaveCount(0);
 
   const s = await state(page);
@@ -141,7 +141,7 @@ test('a new grid size changes the grid and the snap step, and snap off allows of
   // Snap off: the cursor keeps the raw ground point.
   await openPrefs(page);
   await page.getByLabel('Snap to the grid').uncheck();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await state(page)).settings.snap).toBe(false);
   const raw = [
     await cursorAt(page, 37, 23),
@@ -165,11 +165,11 @@ test('an invalid grid size is refused and Save stays disabled', async ({ page })
   for (const text of ['', 'wide', '0', '-1']) {
     await page.getByLabel('Grid size').fill(text);
     await expect(page.getByTestId('grid-error')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   }
   await page.getByLabel('Grid size').fill("2'");
   await expect(page.getByTestId('grid-error')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
 
 test('Cancel after edits leaves state.prefs and project.settings unchanged', async ({ page }) => {
@@ -196,7 +196,7 @@ test('rebind Orbit to Alt+right, Save, reload: Alt+right-drag orbits and Shift+m
   await expect(page.getByTestId('chip-orbit')).toHaveCount(2);
   await page.getByRole('button', { name: 'Remove Shift+Middle from Orbit' }).click();
   await expect(page.getByTestId('chip-orbit')).toHaveText(['Alt+Right×']);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('preferences-dialog')).toHaveCount(0);
   expect((await state(page)).prefs.gestures).toEqual({ orbit: ['Alt+Right'] });
 
@@ -247,11 +247,11 @@ test("Shift+middle for Pan conflicts with Orbit's default on both rows and disab
   await capture(page, 'pan', 'middle', ['Shift']);
   await expect(page.getByTestId('conflict-pan')).toBeVisible();
   await expect(page.getByTestId('conflict-orbit')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Remove Shift+Middle from Pan' }).click();
   await expect(page.getByTestId('conflict-pan')).toHaveCount(0);
   await expect(page.getByTestId('conflict-orbit')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
 
 type Recorded = { type: string; button: number; event: Event };
