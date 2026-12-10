@@ -13,7 +13,7 @@ The `@solid/keymap` package could already parse shortcuts, hold a binding table 
 ## Run it on the Mac
 
 ```sh
-cd /Users/jwiens/hermes-workspace/repos/solid/.worktrees/t_af0452c7
+cd /Users/jwiens/hermes-workspace/repos/solid   # the checkout root (where the root package.json is)
 npm test -w @solid/keymap      # package tests
 npx vitest run                 # everything
 npm run check:keymap           # packs the package and imports it from a clean project
