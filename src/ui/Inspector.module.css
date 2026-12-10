@@ -1,0 +1,86 @@
+.title {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.heading {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  color: #aab2c0;
+}
+
+.subheading {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+
+.row {
+  margin-bottom: 6px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.field input,
+.field select {
+  font: inherit;
+}
+
+.label {
+  font-size: 12px;
+  color: #aab2c0;
+}
+
+.error {
+  margin: 2px 0 0;
+  color: #bf616a;
+  font-size: 12px;
+}
+
+.note {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #ebcb8b;
+}
+
+.list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #88c0d0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.marker {
+  color: #ebcb8b;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 2px 4px;
+}
+
+.scratch {
+  margin-top: 16px;
+  width: 100%;
+  opacity: 0.4;
+}
