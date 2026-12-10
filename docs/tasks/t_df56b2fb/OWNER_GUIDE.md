@@ -4,7 +4,7 @@
 Two new ways to paste. **Paste at cursor** (`Ctrl+Shift+V`) shows a translucent ghost of the copied
 rooms that follows the mouse, snapped to the grid. **Paste adjacent** (`p a`) shows the ghost beside
 the originals and lets you pick the side. While a preview is showing, nothing is in the model yet:
-Enter (or a plain click) places it as one undo step, Esc throws it away. Only view commands (pan,
+Enter (or a plain click) places it as one undo step, Esc throws it away. View commands and dialog completion (pan,
 orbit, zoom) work during a preview; anything else says "Finish or cancel the paste first".
 Shortcuts can now share keys across contexts (arrow keys are both nudge and "move the ghost"); the
 shortcut manager shows this as a note, not a conflict. If a preview starts while a mouse button is
@@ -38,6 +38,5 @@ Open the printed address.
 7. `e2e/paste-preview.spec.ts`, `e2e/shared-shortcuts.spec.ts`: real-key tests; `src/canvas/pointer.preview.test.ts`, `src/clipboard/strategies/strategies.test.ts`: unit tests.
 
 ## Known limits
-- Local Firefox e2e was run through a temporary config; the repo's CI run is the reference. Existing `clipboard.spec.ts` AC3 fails in my Firefox-under-Xvfb sandbox on page reload (unrelated to this change; passes in Chromium).
 - The ghost's look (colour, translucency) was not checked by pixels, only by its state.
 - The N3 follow-up (selection highlight follows drag preview) is not done: `sceneSync.ts` is untouched.

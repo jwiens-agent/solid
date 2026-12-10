@@ -131,6 +131,8 @@ test.describe('shared shortcuts across contexts (T15b)', () => {
     await expect(nudge.getByTestId('context-tag')).toHaveText('Global');
     await expect(side.getByTestId('context-tag')).toHaveText('Paste preview');
     await expect(nudge.getByTestId('chip-shared')).toContainText('Paste preview');
+    await expect(nudge.getByTestId('chip-shared')).toContainText('Paste side left');
+    await expect(side.getByTestId('chip-shared')).toContainText('Nudge left');
     await expect(side).toHaveAttribute('data-shared', 'true');
     await expect(nudge).toHaveAttribute('data-shared', 'true');
     await expect(nudge).toHaveAttribute('data-conflict', 'false');
@@ -215,7 +217,7 @@ test.describe('shared shortcuts across contexts (T15b)', () => {
     await save(page).click();
     await expect(page.getByTestId('dialog-shortcuts')).toHaveCount(0);
 
-    const behaviours = async (reloaded: boolean): Promise<void> => {
+    const behaviours = async (): Promise<void> => {
       const nudges0 = (await runs(page, 'nudge.up')).length;
       const above0 = (await runs(page, 'paste.side.above')).length;
       // A wall selected: PageUp nudges, exactly like ArrowUp.
@@ -244,13 +246,12 @@ test.describe('shared shortcuts across contexts (T15b)', () => {
       const after = await rooms(page);
       expect(after).toHaveLength(2);
       expect(after[1]).toMatchObject({ x: before[0]!.x, y: before[0]!.y, base: 3 });
-      expect(reloaded || after.length === 2).toBe(true);
     };
-    await behaviours(false);
+    await behaviours();
 
     await page.reload();
     await start(page, false);
-    await behaviours(true);
+    await behaviours();
 
     // PageUp on nudge.down as well: a conflict in Global that disables Save.
     await openManager(page);

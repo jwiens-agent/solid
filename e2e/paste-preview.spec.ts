@@ -281,9 +281,15 @@ test.describe('paste previews (T15b)', () => {
   }) => {
     await load(page, ONE);
     await copyRoom(page);
+    // An undoable edit first (a nudge), so Ctrl+Z would have something to undo.
+    const original = await rooms(page);
+    await page.keyboard.press('ArrowRight');
+    const edited = await rooms(page);
+    expect(edited).not.toEqual(original);
     await page.keyboard.press('p');
     await page.keyboard.press('a');
     const before = await rooms(page);
+    expect(before).toEqual(edited);
     await page.keyboard.press('ArrowLeft');
     expect((await ghost(page))!.state.side).toBe('left');
     expect(await rooms(page)).toEqual(before);
@@ -293,28 +299,46 @@ test.describe('paste previews (T15b)', () => {
     await page.keyboard.press('Control+z');
     await expect(msg).toContainText('Finish or cancel the paste first');
     expect(await rooms(page)).toEqual(before);
-    await hook(page, (h) => h.log()); // keep the log read cheap
-    const undoRuns = await undoCount(page);
-    expect(undoRuns).toBe(0);
+    expect(await undoCount(page)).toBe(0);
     // aria-disabled buttons still take a real click (the registry then refuses it)
     await page.locator('[data-command="edit.undo"]').click({ force: true });
-    await expect(msg).toContainText('Finish or cancel the paste first');
     expect(await rooms(page)).toEqual(before);
     expect(await mode(page)).toBe('pastePreview');
+    const refused = (await hook(page, (h) => h.log())).filter(
+      (e) => e.id === 'edit.undo' && e.source !== 'keyboard',
+    );
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((e) => !e.ran && e.reason === 'mode')).toBe(true);
+    expect(await undoCount(page)).toBe(0);
 
-    // Orbit-free checks: a camera pan gesture (middle button drag) and the view key.
+    // Camera gestures keep working: pan (middle drag), orbit (Shift + middle drag), the view key.
     const cam0 = await hook(page, (h) => JSON.stringify(h.camera()));
     const box = (await page.getByTestId('viewport').boundingBox())!;
     await page.mouse.move(box.x + 300, box.y + 300);
     await page.mouse.down({ button: 'middle' });
     await page.mouse.move(box.x + 360, box.y + 330, { steps: 6 });
     await page.mouse.up({ button: 'middle' });
-    expect(await hook(page, (h) => JSON.stringify(h.camera()))).not.toBe(cam0);
+    const cam1 = await hook(page, (h) => JSON.stringify(h.camera()));
+    expect(cam1).not.toBe(cam0);
+    await page.keyboard.down('Shift');
+    await page.mouse.move(box.x + 300, box.y + 300);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(box.x + 340, box.y + 270, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await page.keyboard.up('Shift');
+    expect(await hook(page, (h) => JSON.stringify(h.camera()))).not.toBe(cam1);
+    expect(await mode(page)).toBe('pastePreview');
+    expect(await ghost(page)).not.toBeNull();
     await page.keyboard.press('v');
     await page.keyboard.press('t');
     expect(await logIds(page)).toContain('view.top');
     expect(await mode(page)).toBe('pastePreview');
     expect(await ghost(page)).not.toBeNull();
+    // Esc ends the preview; the history was there all along, so Ctrl+Z undoes the nudge.
+    await page.keyboard.press('Escape');
+    expect(await mode(page)).toBe('idle');
+    await page.keyboard.press('Control+z');
+    expect(await rooms(page)).toEqual(original);
   });
 
   test('AC7: the toolbar buttons start the previews; Enter after a button click places once', async ({
