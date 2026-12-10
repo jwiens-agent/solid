@@ -64,7 +64,6 @@ beforeAll(() => {
   test('test.b', 'testPreview', ['ArrowLeft']);
   test('test.c', 'testPreview');
   test('test.d', undefined);
-  test('test.e', undefined, ['Escape']); // stands in for a command with a default Esc
 });
 
 beforeEach(() => {
@@ -263,8 +262,8 @@ describe('manager behaviour', () => {
 
   it('a removed Esc shortcut comes back with that command Reset, and the hint says so', () => {
     render(<ShortcutManager />);
-    const esc = { command: 'test.e' };
-    const name = 'Test E';
+    const esc = { command: 'selection.clear' }; // the real command with a default Esc (T12)
+    const name = 'Clear selection';
     fireEvent.click(screen.getByRole('button', { name: `Remove Escape from ${name}` }));
     expect(chip(esc!.command, 'Escape')).toBeNull();
     fireEvent.click(within(row(esc!.command)).getByRole('button', { name: /^Add a shortcut to/ }));
