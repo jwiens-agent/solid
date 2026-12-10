@@ -41,6 +41,23 @@ export interface BindingsHook {
   all(): BindingInfo[];
 }
 
+/** One timed main-thread event (T18). `kind` is the command id that ran, or drag, ghost or the event type. */
+export interface PerfEvent {
+  kind: string;
+  ms: number;
+}
+
+/**
+ * Responsiveness numbers since the last `perf({ reset: true })` (T18, R4.6): the main-thread time
+ * of each pointer and key event (command, surface derivation and scene sync run synchronously
+ * inside the event, so this covers them; also published as `performance.measure` entries named
+ * `solid:<kind>`), and the rAF frame intervals.
+ */
+export interface PerfInfo {
+  events: PerfEvent[];
+  frames: number[];
+}
+
 export interface SolidHook {
   run(id: string, args?: unknown, source?: CommandSource): RunResult;
   state(): AppState;
@@ -62,6 +79,8 @@ export interface SolidHook {
   dragPreview(): { roomId: string; face: string; distance: number } | null;
   /** The paste ghost's placement now, or null outside a paste preview (T15b). */
   ghost(): GhostInfo | null;
+  /** Per-event main-thread times and frame intervals; `{ reset: true }` clears them first (T18). */
+  perf(opts?: { reset?: boolean }): PerfInfo;
 }
 
 declare global {
@@ -70,9 +89,62 @@ declare global {
   }
 }
 
+const TIMED_EVENTS = ['pointermove', 'pointerdown', 'pointerup', 'keydown'] as const;
+
+/** Times every pointer and key event from the window's capture phase to its bubble phase. */
+function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
+  let events: PerfEvent[] = [];
+  let frames: number[] = [];
+  let ran: string | null = null;
+  let last: number | null = null;
+  let started = false;
+  registry.onRun((e) => {
+    if (e.ran) ran = e.id;
+  });
+  const frame = (t: number) => {
+    if (last !== null) frames.push(t - last);
+    last = t;
+    target.requestAnimationFrame(frame);
+  };
+  for (const type of TIMED_EVENTS) {
+    let t0 = 0;
+    target.addEventListener(
+      type,
+      () => {
+        t0 = performance.now();
+        ran = null;
+      },
+      true,
+    );
+    target.addEventListener(type, () => {
+      const t1 = performance.now();
+      const kind = ran ?? (getDragPreview() ? 'drag' : ghostInfo() ? 'ghost' : type);
+      events.push({ kind, ms: t1 - t0 });
+      try {
+        performance.measure(`solid:${kind}`, { start: t0, end: t1 });
+      } catch {
+        // measure is best effort; the array above is what the checks read
+      }
+    });
+  }
+  return (opts) => {
+    if (!started) {
+      started = true;
+      target.requestAnimationFrame(frame);
+    }
+    if (opts?.reset) {
+      events = [];
+      frames = [];
+      last = null;
+    }
+    return { events: [...events], frames: [...frames] };
+  };
+}
+
 export function installTestHook(target: Window = window): SolidHook {
   const log: RunEvent[] = [];
   registry.onRun((e) => log.push(e));
+  const perf = installPerf(target);
   const hook: SolidHook = {
     run: (id, args, source = 'test') => registry.run(id, args, source),
     state: getState,
@@ -106,6 +178,7 @@ export function installTestHook(target: Window = window): SolidHook {
       return d ? { roomId: d.roomId, face: d.face, distance: d.distance } : null;
     },
     ghost: ghostInfo,
+    perf,
     bindings: {
       apply: (o) => bindings.apply(o),
       resetAll: () => bindings.resetAll(),
