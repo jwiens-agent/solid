@@ -55,3 +55,21 @@ Run https://github.com/jwiens-agent/solid/actions/runs/48661292803 on head 6685d
 (7m16s). Firefox e2e 166 passed, Chrome e2e 166 passed, including both tester cases. The earlier failure
 (`preferences.spec.ts:117`, run 48659439793 on 33f9529) did not recur; treated as a flake outside this task.
 The final head is this report's commit; its `ci` result is recorded in the card summary.
+
+## Fix round 1 re-test (head 910e5be)
+
+Mutation checks on the strengthened tests (Chromium, `--workers=1`, a temporary untracked config on port 4391). Every mutation was reverted with `git checkout`; no application change is committed.
+
+| # | Mutation | Test | Result |
+|---|---|---|---|
+| base | none | AC5, AC6 | pass |
+| A | `edit.undo` allowed in `pastePreview` mode | AC5 | FAIL: Ctrl+Z ran, message was "Copied" instead of "Finish or cancel the paste first" |
+| B | an orbit drag sets the mode to idle | AC5 | FAIL: expected `pastePreview`, got `idle` |
+| C | the orbit gesture does nothing | AC5 | FAIL: camera() unchanged after Shift + middle drag |
+| D | chip-shared shows only the context, not the other command's name | AC6 | FAIL: expected "Paste side left", got "Shared. Also: Paste preview" |
+
+Notes:
+- Mutation A tripped the first (keyboard) refusal check, so it did not isolate the toolbar-click refusal. That check reads the log directly and is non-vacuous (`refused.length > 0` is asserted, and every entry must be ran:false, reason:'mode').
+- Chromium sometimes reported "Target crashed" when the machine was short on memory; reruns passed. Not related to the change.
+- The always-true assertion is gone, the T15a report has the browser versions and CI link, and OWNER_GUIDE n4 is reworded.
+- CI: the exact-head result is in the card summary.
