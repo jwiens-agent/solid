@@ -3,6 +3,7 @@ import { registry } from '../core/registry';
 import type { DialogId } from '../core/state';
 import { useAppState } from '../core/store';
 import { PreferencesDialog } from './PreferencesDialog';
+import { ProjectSettingsDialog } from './ProjectSettingsDialog';
 import { ShortcutManager } from './shortcuts/ShortcutManager';
 import styles from './DialogHost.module.css';
 
@@ -19,7 +20,7 @@ function close() {
 function Body({ id }: { id: DialogId }) {
   if (id === 'prefs') return <PreferencesDialog />;
   if (id === 'shortcuts') return <ShortcutManager />;
-  return <div data-testid="project-dialog">Project settings</div>; // T22
+  return <ProjectSettingsDialog />;
 }
 
 function ModalDialog({ id }: { id: DialogId }) {
