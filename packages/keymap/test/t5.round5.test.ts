@@ -42,6 +42,8 @@ describe.each([
     key(ob, 's');
     expect(m.pending()).not.toBeNull();
     ib.focus();
+    expect(h.onEnd).not.toHaveBeenCalled();
+    expect(m.pending()).not.toBeNull();
     ii.focus();
     expect(h.onEnd).toHaveBeenCalledTimes(1);
     expect(h.onEnd.mock.calls[0]![0]).toMatchObject({ reason: 'cancelled' });
