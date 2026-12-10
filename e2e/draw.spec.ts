@@ -84,8 +84,21 @@ async function canvasBox(page: Page) {
 /** Ground metres under a page position, read from the app's own snapped cursor. */
 async function groundAt(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
-  await expect.poll(() => hook(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
-  return (await hook(page, (h) => h.viewport()?.cursor ?? null))!;
+  // Return the value the poll accepted. The cursor is null when the tracker was cleared
+  // (pointerleave or an out-of-canvas event) or when the ray misses the ground, so on null
+  // move the pointer again: the poll heals instead of timing out on a cleared tracker.
+  let cursor: { x: number; y: number } | null = null;
+  await expect
+    .poll(
+      async () => {
+        cursor = await hook(page, (h) => h.viewport()?.cursor ?? null);
+        if (!cursor) await page.mouse.move(x, y);
+        return cursor;
+      },
+      { timeout: 10_000 },
+    )
+    .not.toBeNull();
+  return cursor!;
 }
 
 /**

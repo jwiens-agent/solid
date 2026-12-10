@@ -111,8 +111,21 @@ const drawHook = <T>(page: Page, fn: (h: Hook & DrawHook) => T): Promise<T> =>
 
 async function groundAt(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
-  await expect.poll(() => drawHook(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
-  return (await drawHook(page, (h) => h.viewport()?.cursor ?? null))!;
+  // Return the value the poll accepted. The cursor is null when the tracker was cleared
+  // (pointerleave or an out-of-canvas event) or when the ray misses the ground, so on null
+  // move the pointer again: the poll heals instead of timing out on a cleared tracker.
+  let cursor: { x: number; y: number } | null = null;
+  await expect
+    .poll(
+      async () => {
+        cursor = await drawHook(page, (h) => h.viewport()?.cursor ?? null);
+        if (!cursor) await page.mouse.move(x, y);
+        return cursor;
+      },
+      { timeout: 10_000 },
+    )
+    .not.toBeNull();
+  return cursor!;
 }
 
 /** A straight-down view, and a map from ground metres to page pixels (from three cursor probes). */
