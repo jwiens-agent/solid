@@ -70,25 +70,31 @@ async function save(page: Page, path: string): Promise<string> {
   return path;
 }
 
+// Playwright turns file-chooser interception on asynchronously when the first listener is added,
+// so a waitForEvent registered just before Ctrl+O can miss the chooser. A listener is added before
+// the page loads and the choosers are queued here.
+const choosers = new WeakMap<Page, Promise<FileChooser>[]>();
+function nextChooser(page: Page): Promise<FileChooser> {
+  const next = choosers.get(page)?.shift();
+  if (!next) throw new Error('no chooser listener');
+  return next;
+}
+
 /** Ctrl+O, then the file chooser gets `file`. */
 async function openThroughChooser(
   page: Page,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  // The key can land before the keyboard dispatcher is attached right after load, so retry.
-  let chooser: FileChooser | undefined;
-  for (let attempt = 0; attempt < 8 && !chooser; attempt++) {
-    await page.locator('body').focus();
-    [chooser] = await Promise.all([
-      page.waitForEvent('filechooser', { timeout: 2500 }).catch(() => undefined),
-      page.keyboard.press('Control+o'),
-    ]);
-  }
-  if (!chooser) throw new Error('file chooser never opened');
+  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
   await chooser.setFiles(file);
 }
 
 test.beforeEach(async ({ page }) => {
+  const queue: Promise<FileChooser>[] = [];
+  choosers.set(page, queue);
+  const arm = () => queue.push(new Promise((res) => page.once('filechooser', res)));
+  arm();
+  page.on('filechooser', arm);
   await page.goto('/');
   await page.waitForFunction(() => '__solid' in window);
 });
@@ -164,7 +170,7 @@ test('AC4: Ctrl+S and Ctrl+O are consumed, so the browser shows no save or open 
     document.addEventListener('keydown', (e) => w.__keys.push(e));
   });
   await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
-  await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
+  await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
   const prevented = await page.evaluate(() =>
     (window as unknown as { __keys: KeyboardEvent[] }).__keys
       .filter((e) => e.ctrlKey && (e.code === 'KeyS' || e.code === 'KeyO'))
