@@ -197,7 +197,7 @@ type Active =
       pivot: Vec3;
       anchor: Vec3;
     }
-  | { kind: 'tool'; id: number; down: PointerInput; moved: boolean };
+  | { kind: 'tool'; id: number; down: PointerInput; moved: boolean; tool: Tool | undefined };
 
 function toolEvent(input: PointerInput, ground: GroundPoint | null): ToolPointerEvent {
   return {
@@ -241,8 +241,17 @@ export class PointerRouter {
       }
       return true;
     }
-    this.active = { kind: 'tool', id: input.pointerId, down: { ...input }, moved: false };
-    this.sendDown(input);
+    const press: Extract<Active, { kind: 'tool' }> = {
+      kind: 'tool',
+      id: input.pointerId,
+      down: { ...input },
+      moved: false,
+      tool: undefined,
+    };
+    this.active = press;
+    // The tool that gets the down keeps the press: up, click and cancel go to it even if the
+    // active tool changes meanwhile (D2).
+    press.tool = this.sendDown(input);
     return true;
   }
 
@@ -276,12 +285,12 @@ export class PointerRouter {
       // No drag happened: the whole press goes to the tool as a click. The tool never saw the
       // down while the press was pending, so it is replayed here (down, up, click in order); a
       // plain click on a left-bound gesture therefore still selects (K12).
-      this.sendDown(a.down);
-      this.sendUp(input);
-      this.sendClick(input);
+      const owner = this.sendDown(a.down);
+      this.sendUp(input, owner);
+      this.sendClick(input, owner);
     } else if (a.kind === 'tool') {
-      this.sendUp(input);
-      if (!a.moved) this.sendClick(input);
+      this.sendUp(input, a.tool);
+      if (!a.moved) this.sendClick(input, a.tool);
     }
   }
 
@@ -289,7 +298,7 @@ export class PointerRouter {
   cancel(): void {
     const a = this.active;
     this.active = null;
-    if (a?.kind === 'tool' && this.deps.toolsEnabled()) this.deps.tool()?.cancel?.();
+    if (a?.kind === 'tool') a.tool?.cancel?.();
   }
 
   /** The wheel always zooms toward the cursor (R4.3). */
@@ -329,11 +338,13 @@ export class PointerRouter {
     return this.deps.toolsEnabled() ? this.deps.tool() : undefined;
   }
 
-  private sendDown(input: PointerInput): void {
+  /** Gives the down to the active tool and returns it, the owner of the press. */
+  private sendDown(input: PointerInput): Tool | undefined {
     const tool = this.tool();
-    if (!tool) return;
+    if (!tool) return undefined;
     this.counts.down++;
     tool.pointerDown?.(toolEvent(input, this.deps.ground(input.x, input.y)));
+    return tool;
   }
 
   private sendMove(input: PointerInput): void {
@@ -343,15 +354,13 @@ export class PointerRouter {
     tool.pointerMove?.(toolEvent(input, this.deps.ground(input.x, input.y)));
   }
 
-  private sendUp(input: PointerInput): void {
-    const tool = this.tool();
+  private sendUp(input: PointerInput, tool: Tool | undefined): void {
     if (!tool) return;
     this.counts.up++;
     tool.pointerUp?.(toolEvent(input, this.deps.ground(input.x, input.y)));
   }
 
-  private sendClick(input: PointerInput): void {
-    const tool = this.tool();
+  private sendClick(input: PointerInput, tool: Tool | undefined): void {
     if (!tool) return;
     this.counts.click++;
     tool.click?.(toolEvent(input, this.deps.ground(input.x, input.y)));

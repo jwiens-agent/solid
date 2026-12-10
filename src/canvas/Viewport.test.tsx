@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Scene, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registry } from '../core/registry';
 import { createInitialState } from '../core/state';
@@ -16,6 +16,7 @@ vi.mock('./renderer', async (importOriginal) => {
   const real = await importOriginal<typeof import('./renderer')>();
   class StubRenderer {
     readonly camera = new PerspectiveCamera(45, 800 / 600, 0.05, 5000);
+    readonly scene = new Scene();
     readonly cube = new OrbitCube();
     private grid = 0;
     constructor(
@@ -41,6 +42,7 @@ vi.mock('./renderer', async (importOriginal) => {
     aspect() {
       return 800 / 600;
     }
+    invalidate() {}
     dispose() {}
   }
   return { ...real, SceneRenderer: StubRenderer };
