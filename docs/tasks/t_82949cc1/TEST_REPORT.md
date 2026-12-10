@@ -45,3 +45,18 @@ Exact-head `ci` for developer head 59a2431: https://github.com/jwiens-agent/soli
 
 ## Browser versions
 Playwright 1.65.2. Chromium 159.0.8154.6 and Firefox 159.0 (the builds Playwright pins; Firefox 159.0 headed under xvfb). In fix round 1 the developer ran both e2e projects locally: 137 passed each. The tester's sandbox could not launch Firefox (see above), so Firefox there is covered by CI.
+
+## Fix round 1 (developer head 188a8e4)
+Added `src/features/nudge/t13.round1.tester.test.ts` (5 cases, different room layout and selection order from the developer's):
+| # | Case | Result |
+|---|------|--------|
+| R1 | `partnerSet` of B.west holds A.east, B.west, C.west, starting with B.west | pass |
+| R2 | C.west + B.west, `nudge.right`: plane moves one step (out = west), one undo step | pass |
+| R3 | B.west + C.west, `nudge.left` (pull in): one step east, one undo step | pass |
+| R4 | B.west, A.east, C.west with bare `surface.push`: one move in B.west's direction, one undo step | pass |
+| R5 | A.east + C.west, `nudge.right`: one move east | pass |
+
+Developer round 1 cases verified present and passing in the full suite: m1 (`sceneSync.test.tsx` hides stored room), m2 (`select.test.ts` Esc after drawBox switch), m5 (`pointer.test.ts` `first` gets no extra pointerUp or click), M1 three-room tests (`commands.test.ts`). Root README.md has no diff against main. PR body has the "Outside the Files list" section. OWNER_GUIDE says `b`, no test counts, Firefox CI-only.
+
+Commands (TMPDIR=$HOME/tmp): `npm run typecheck`, `npm run lint` (eslint + prettier) clean; `npx vitest run`: 99 files, 1666 tests passed; `npm run check:keymap` OK. e2e not rerun in my sandbox (Firefox cannot launch there); both browsers are covered by CI on the final head.
+Handoff note: in the round 1 handoff, nudge.right means push out (a west face moves west); the case wording "moves one step" does not say direction. Not wrong, only unspecific.
