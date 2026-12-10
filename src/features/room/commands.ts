@@ -109,7 +109,7 @@ function registerProp<A extends RoomArgs>(spec: {
   registry.register<A>({
     id: spec.id,
     name: spec.name,
-    description: `Set a room's ${spec.what}. ${spec.shape} (lengths in metres) edits that room as one undo step. Without arguments, focuses the Inspector field for the selected room.`,
+    description: `Set a room's ${spec.what}. ${spec.shape} (lengths in metres) edits that room as one undo step; a size is never cut below the grid step (or its current size, if smaller). Without arguments, focuses the Inspector field for the selected room.`,
     category: 'Room',
     parseArgs: (raw) => {
       const o = record(raw, spec.id, spec.shape);
@@ -121,7 +121,8 @@ function registerProp<A extends RoomArgs>(spec: {
         ctx.ui.focusField(spec.field);
         return;
       }
-      ctx.transact(spec.label, (m) => setRoomProps(m, args.roomId, spec.props(args)));
+      const grid = ctx.state.project.settings.gridSize;
+      ctx.transact(spec.label, (m) => setRoomProps(m, args.roomId, spec.props(args), grid));
     },
   });
 }

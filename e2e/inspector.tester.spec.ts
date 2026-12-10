@@ -137,7 +137,10 @@ test.describe('Inspector (T14, tester)', () => {
     await expect.poll(eastOverlap).toBeCloseTo(before + 0.3048 * 3, 5);
     expect((await surf()).violations).toEqual([]);
     await select(page, 'A', 'east');
-    await expect(page.getByTestId('partner-overlap')).toContainText('ft²');
+    // One grid step more of overlap: 2 m + 0.3048 m wide (7' 6 3/4") by 3 m high, in ft².
+    await expect(page.getByTestId('partner-overlap')).toHaveText(
+      `7' 6 3/4" × 9' 10 1/8" · 74.43 ft²`,
+    );
     // raise A's base by one step in the Inspector
     await selectRoom(page, 'A');
     await field(page, 'room.base').fill('1');
@@ -175,12 +178,40 @@ test.describe('Inspector (T14, tester)', () => {
     await details.locator('summary').click();
     const lis = page.getByTestId('geometry-vertices').locator('li');
     await expect(lis).toHaveCount(4);
-    const texts = await lis.allTextContents();
-    expect(new Set(texts).size).toBe(4);
-    const verts = await hook(page, (h) => {
+    const hv = await hook(page, (h) => {
       const s = h.surfaces().surfaces.find((x) => x.roomId === 'A' && x.face === 'east');
-      return (s as unknown as { vertices: unknown[] }).vertices.length;
+      return (s as unknown as { vertices: { x: number; y: number; z: number }[] }).vertices;
     });
-    expect(verts).toBe(4);
+    expect(hv).toHaveLength(4);
+    // Same four points, same order as `__solid.surfaces()`, written in the current units (IP).
+    const ip = (m: number): string => {
+      if (m === 0) return '0"';
+      const sixteenths = Math.round((m / 0.0254) * 16);
+      const feet = Math.floor(sixteenths / 192);
+      const rest = sixteenths - feet * 192;
+      const inches = Math.floor(rest / 16);
+      const frac = rest % 16;
+      const parts: string[] = [];
+      if (inches > 0 || frac > 0) {
+        let f = '';
+        if (frac > 0) {
+          let n = frac;
+          let d = 16;
+          while (n % 2 === 0) {
+            n /= 2;
+            d /= 2;
+          }
+          f = `${n}/${d}`;
+        }
+        parts.push(`${[inches > 0 ? String(inches) : '', f].filter(Boolean).join(' ')}"`);
+      }
+      return [`${feet}'`, ...parts].join(' ');
+    };
+    const expected = hv.map((v) => `(${ip(v.x)}, ${ip(v.y)}, ${ip(v.z)})`);
+    await expect(lis).toHaveText(expected);
+    // Reversed order must not satisfy the same check.
+    expect(expected.slice().reverse()).not.toEqual(expected);
+    await expect(lis.first()).toHaveAttribute('data-vertex', `${hv[0]!.x},${hv[0]!.y},${hv[0]!.z}`);
+    await expect(lis.last()).toHaveAttribute('data-vertex', `${hv[3]!.x},${hv[3]!.y},${hv[3]!.z}`);
   });
 });

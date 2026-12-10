@@ -50,6 +50,14 @@ describe('room property commands', () => {
     expect(rooms()[0]).toMatchObject({ width: 5, depth: 3 });
   });
 
+  it('a size below the grid is clamped to the grid step (m1)', () => {
+    // The default grid is 1 ft.
+    expect(registry.run('room.setHeight', { roomId: 'a', height: 0.01 * 0.3048 }).ran).toBe(true);
+    expect(rooms()[0]!.height).toBeCloseTo(0.3048, 6);
+    expect(registry.run('room.setSize', { roomId: 'a', width: 0.001 }).ran).toBe(true);
+    expect(rooms()[0]!.width).toBeCloseTo(0.3048, 6);
+  });
+
   it('a value the room already has adds no step', () => {
     registry.run('room.setHeight', { roomId: 'a', height: 3 });
     expect(history.undoDepth()).toBe(0);

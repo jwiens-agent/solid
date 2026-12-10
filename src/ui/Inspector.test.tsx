@@ -131,6 +131,51 @@ describe('Inspector room fields', () => {
     expect(field('room.height').value).toBe('9\' 10 1/8"');
   });
 
+  it('a press outside the focused field commits the draft once, as one step (M1)', () => {
+    start([{ kind: 'room', roomId: 'a' }]);
+    const input = field('room.height');
+    input.focus();
+    fireEvent.change(input, { target: { value: '3 m' } });
+    // The canvas stops the blur, so only the press and then the blur reach the field.
+    fireEvent.pointerDown(document.body);
+    fireEvent.blur(input);
+    expect(a().height).toBe(3);
+    expect(history.undoDepth()).toBe(1);
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it('a press inside the field does not commit', () => {
+    start([{ kind: 'room', roomId: 'a' }]);
+    const input = field('room.height');
+    input.focus();
+    fireEvent.change(input, { target: { value: '3 m' } });
+    fireEvent.pointerDown(input);
+    expect(history.undoDepth()).toBe(0);
+  });
+
+  it('an invalid draft is dropped on an outside press', () => {
+    start([{ kind: 'room', roomId: 'a' }]);
+    const input = field('room.height');
+    input.focus();
+    fireEvent.change(input, { target: { value: 'tall' } });
+    fireEvent.pointerDown(document.body);
+    expect(history.undoDepth()).toBe(0);
+    expect(input.value).toBe("10'");
+  });
+
+  it('commits a pending draft when the field unmounts, for the room it showed (M1)', () => {
+    const view = start([{ kind: 'room', roomId: 'a' }]);
+    fireEvent.change(field('room.height'), { target: { value: '3 m' } });
+    // Selecting the other room replaces the panel before any blur.
+    act(() => {
+      initStore({ ...getState(), selection: [] });
+    });
+    view.unmount();
+    expect(a().height).toBe(3);
+    expect(getState().project.model.rooms[1]!.height).toBe(size);
+    expect(history.undoDepth()).toBe(1);
+  });
+
   it('an invalid entry shows a message and adds no step (AC 3)', () => {
     start([{ kind: 'room', roomId: 'a' }]);
     for (const bad of ['abc', '0', '-2']) {
@@ -167,10 +212,15 @@ describe('Inspector surfaces', () => {
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual(
       ['bottom', 'top', 'north', 'south', 'east', 'west'].map((f) => `surface-row-${f}`),
     );
-    expect(rows[4]!.textContent).toContain('East wall');
-    expect(rows[4]!.textContent).toContain('Surface');
-    expect(rows[4]!.textContent).toMatch(/1$/);
-    expect(rows[0]!.textContent).toContain('Ground');
+    const cells = rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent));
+    expect(cells).toEqual([
+      ['Bottom', 'Floor', 'Ground', '0'],
+      ['Top', 'Roof', 'Outdoors', '0'],
+      ['North wall', 'External wall', 'Outdoors', '0'],
+      ['South wall', 'External wall', 'Outdoors', '0'],
+      ['East wall', 'Internal wall', 'Surface', '1'],
+      ['West wall', 'External wall', 'Outdoors', '0'],
+    ]);
   });
 
   it('a row selects its surface, shown with boundary, partner and geometry', () => {

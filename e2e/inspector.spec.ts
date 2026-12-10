@@ -30,6 +30,10 @@ interface Hook {
   run(id: string, args?: unknown): { ran: boolean; reason?: string };
   state(): { selection: SelItem[]; project: { model: { rooms: Room[] } } };
   surfaces(): { surfaces: HookSurface[] };
+  camera(): { animating: boolean };
+  screenPoint(roomId: string, face: string): { x: number; y: number } | null;
+  camera(): { animating: boolean };
+  screenPoint(roomId: string, face: string): { x: number; y: number } | null;
   viewport(): { frames: number } | null;
 }
 type HookWindow = Window & { __solid: Hook };
@@ -109,40 +113,103 @@ const A = room('A', 0, 0);
 const B = room('B', 4, 1);
 // C stacked on A.
 const C = room('C', 0, 0, 3);
+test('AC1: an Internal wall override survives push, a neighbour and undo/redo; Reset restores', async ({
+  page,
+}) => {
+  await load(page, [A]);
+  await select(page, 'A', 'east');
+  const type = page.getByTestId('surface-type');
+  const state = page.getByTestId('type-state');
+  await expect(type.locator('option:checked')).toHaveText('Automatic (External wall)');
+  await type.selectOption('internalWall');
+  await expect
+    .poll(async () => (await rooms(page))[0]!.typeOverrides)
+    .toEqual({ east: 'internalWall' });
+  await expect(state).toHaveText('Type overridden (automatic: External wall)');
+  // Push the wall, then add a neighbour that touches the pushed wall: the automatic type
+  // changes to Internal wall, and the override stays.
+  await hook(page, (h) => h.run('surface.push', { roomId: 'A', face: 'east', distance: 0.3048 }));
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await hook(page, (h) =>
+    h.run('room.drawBox', { x: 4.3048, y: 0, width: 4, depth: 3, height: 3, base: 0 }),
+  );
+  expect((await rooms(page)).length).toBe(2);
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await select(page, 'A', 'east');
+  await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
+  await expect(state).toHaveText('Type overridden (automatic: Internal wall)');
+  await expect(type.locator('option:checked')).toHaveText('Internal wall');
+  await expect(type.locator('option').first()).toHaveText('Automatic (Internal wall)');
+  // Undo the neighbour and the push: still overridden, automatic text follows the geometry.
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect((await rooms(page)).length).toBe(1);
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await expect(state).toHaveText('Type overridden (automatic: External wall)');
+  // One more undo removes the override itself; redo brings back all three edits.
+  await page.keyboard.press('Control+z');
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({});
+  await page.keyboard.press('Control+y');
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await page.keyboard.press('Control+y');
+  await page.keyboard.press('Control+y');
+  expect((await rooms(page)).length).toBe(2);
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await expect(state).toHaveText('Type overridden (automatic: Internal wall)');
+  // Reset restores automatic, and is undoable
+  await page.getByTestId('surface-reset').click();
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({});
+  await expect(state).toHaveText('Type is automatic');
+  await expect(type.locator('option:checked')).toHaveText('Automatic (Internal wall)');
+  await page.keyboard.press('Control+z');
+  expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'internalWall' });
+  await expect(state).toHaveText('Type overridden (automatic: Internal wall)');
+});
+
+test('M1: a typed height commits as one undo step when a canvas click ends the edit', async ({
+  page,
+}) => {
+  await load(page, [A, room('D', 10, 0)]);
+  await hook(page, (h) => h.run('view.zoomExtents'));
+  await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
+  await selectRoom(page, 'A');
+  await field(page, 'room.height').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('5');
+  // Click D's south wall on the canvas. The canvas keeps the focus where it was.
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  let p: { x: number; y: number } | null = null;
+  await expect
+    .poll(async () => {
+      p = await page.evaluate(() =>
+        (window as unknown as HookWindow).__solid.screenPoint('D', 'south'),
+      );
+      return p !== null && p.x > box.x && p.x < box.x + box.width;
+    })
+    .toBe(true);
+  await page.mouse.move(p!.x, p!.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  // 5 ft, committed once, for A (the room the field showed), and D's wall is now selected.
+  await expect.poll(async () => (await rooms(page))[0]!.height).toBeCloseTo(1.524, 5);
+  expect((await rooms(page))[1]!.height).toBe(3);
+  await expect
+    .poll(() => selection(page))
+    .toEqual([{ kind: 'surface', roomId: 'D', face: 'south' }]);
+  // The next shortcut reaches the app, not the text box: `s r` selects room D.
+  await expect(field(page, 'room.height')).not.toBeFocused();
+  await page.keyboard.press('s');
+  await page.keyboard.press('r');
+  await expect.poll(() => selection(page)).toEqual([{ kind: 'room', roomId: 'D' }]);
+  // One undo step: A's height is back to 3 after a single Ctrl+Z, and both rooms remain.
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await rooms(page))[0]!.height).toBe(3);
+  expect((await rooms(page)).length).toBe(2);
+  await page.keyboard.press('Control+y');
+  await expect.poll(async () => (await rooms(page))[0]!.height).toBeCloseTo(1.524, 5);
+});
 
 test.describe('Inspector (T14)', () => {
-  test('AC1: a type override survives push, a new neighbour and undo/redo; Reset restores', async ({
-    page,
-  }) => {
-    await load(page, [A]);
-    await select(page, 'A', 'east');
-    const type = page.getByTestId('surface-type');
-    await expect(type.locator('option:checked')).toHaveText('Automatic (External wall)');
-    await type.selectOption('roof');
-    await expect.poll(async () => (await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-    await expect(page.getByTestId('type-state')).toContainText('overridden');
-    // push the wall, then add a neighbour: the override stays
-    await hook(page, (h) => h.run('surface.push', { roomId: 'A', face: 'east', distance: 0.3048 }));
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-    await hook(page, (h) =>
-      h.run('room.drawBox', { x: 10, y: 0, width: 4, depth: 3, height: 3, base: 0 }),
-    );
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-    await page.keyboard.press('Control+z');
-    await page.keyboard.press('Control+z');
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-    await page.keyboard.press('Control+z');
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({});
-    await page.keyboard.press('Control+y');
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-    // Reset restores automatic, and is undoable
-    await page.getByTestId('surface-reset').click();
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({});
-    await expect(type.locator('option:checked')).toHaveText('Automatic (External wall)');
-    await page.keyboard.press('Control+z');
-    expect((await rooms(page))[0]!.typeOverrides).toEqual({ east: 'roof' });
-  });
-
   test('AC2: 9\' 6" in IP, units toggle shows 2.896 m, 3 m sets 3.0; one undo step per edit', async ({
     page,
   }) => {
