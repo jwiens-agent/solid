@@ -1,10 +1,20 @@
 # solid: Plan for v1 Phase 1
 
-**Status:** revision 3 (architect), for owner review
-**Date:** 2026-12-08
-**Inputs:** `SPEC.md` with Spec amendments 1, 2 and 3 (`main` e983a92), `README.md`. T1 (scaffold and CI, PR #5) is merged. T3 (PR #8) is in fix round 1. T2 starts now from the revision 2 text. No other task has started.
+**Status:** revision 4 (architect), for owner review
+**Date:** 2026-12-09
+**Inputs:** `SPEC.md` with Spec amendments 1, 2 and 3 (unchanged since revision 3), `README.md`, and `main` at f1d2254. T1–T12, T16, T17 and T20–T23 are merged. T13, T14, T15a, T15b, T18 and T19 remain, plus the new T24, T25 and T26 (rev 4).
 
-This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, project settings, copy and paste, a performance pass and the docs.
+This plan turns SPEC §4 and §5 into 27 tasks (rev 4 added T24–T26). T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, project settings, copy and paste, a performance pass and the docs.
+
+**Revision 4 (2026-12-09)** records two owner decisions from 2026-12-09 (Q17 and Q18). It also folds in the open follow-ups from the assessments of PRs #22–#24 and the keymap backlog card t_11635abb. SPEC does not change. What changed:
+
+- **Roof edges and a ground modifier (Q17 = C, D39, D40).** A first draw-box press on a roof edge still stacks a new room, and T11's nearest-visible-face rule stays. Holding **Alt** on the first press starts the box on the ground instead, even over a roof. The modifier is a new Preferences entry, "Draw box on the ground" (`drawOnGround`, default `Alt+Left`), under the same rules as pan, orbit and zoom (§3.9). A new task, **T24**, builds it. **T13** first gives draw box and picking one ray host and one nearest-hit helper (T12 follow-up F3), because its drag needs the same ray.
+- **Open asks first (Q18, D41).** With unsaved changes, Open asks "Discard the changes to the current project?" after a file is chosen and read, and before it loads. Cancel changes nothing. A new task, **T25**, builds it and flips the e2e test that expects no question.
+- **Press ownership (D36).** The tool that gets a press keeps all of it: moves, up, click and cancel (n1: moves too). If tools turn off during the press because a paste preview starts, the press is cancelled, not finished (n2: this changes today's behaviour). **T13** sends moves to the owner. **T15b** adds the cancel.
+- **Selection rules (D38).** Shift-click on empty space keeps the selection (P1; already true in code, T13 adds the test). With rooms and surfaces both selected (P2): nudge moves the rooms and leaves the surfaces; a drag starts only on a selected surface; the Inspector shows counts; copy, cut and delete act on the rooms only.
+- **Smaller decisions.** Async commands get one rule (§3.2, D37). The saved file stays `project.solid.json` (§3.8, D42). `selection.clear` stays always enabled, so T12 follow-up F4 is declined (D43). `sameData` stays in `dirty.ts` (D44). The keymap backlog becomes a small task, **T26**, with no new CI step (D45).
+
+**Changes to tasks.** Merged tasks do not change. **T13** gets the shared ray host and nearest-hit helper (in `picking.ts`, `drawBox.ts` and `Viewport.tsx`), sends moves to the press owner (`pointer.ts`), and gets tests for P1 and the mixed-selection rules. **T14** shows counts for a mixed selection. **T15a** applies the mixed-selection rule to copy, cut and delete, and drops deleted rooms from the selection. **T15b** cancels an owned press when a preview starts, and now also depends on T24, because both edit `Viewport.tsx`. **T18** only gets new parallel partners. **T19** depends on T24–T26 and documents the ground modifier and Open's question. New: **T24** (draw box on the ground), **T25** (Open asks first) and **T26** (keymap tidy-ups). No task needs owner approval before merge. Each change is marked "(rev 4)" in its section.
 
 **Revision 3 (2026-12-08)** applies Spec amendment 3 (PR #9): context-dependent shortcuts (R3.9), the new shortcut-manager bullet in R3.6 and the updated A9. It also records the owner's approval of Q8–Q15 as defaulted. What changed:
 
@@ -50,16 +60,19 @@ This plan turns SPEC §4 and §5 into 24 tasks. T1 sets up the scaffold and CI. 
 | T10 | Orbit cube, view commands, Preferences dialog | T8, T9 | T16 | no |
 | T11 | Draw box and room rendering (rev 2: `surfaces()` hook) | T7, T10 | T16, T17 or T22 | no |
 | T12 | Selection | T11 | T17 or T22 | no |
-| T13 | Surface drag and nudge | T12 | T15a | no |
-| T14 | Inspector (rev 2: boundary conditions, partners, overlaps) | T13 | T15a or T15b | no |
-| T15a | Clipboard format, paste pipeline, copy, cut, delete, paste in place | T12, T17 | T13 or T14 | no |
-| T15b | Paste previews: paste at cursor and paste adjacent (rev 3: real-browser A9 checks) | T13, T15a, T16 | T14 | no |
+| T13 | Surface drag and nudge (rev 4: press owner gets moves, one ray host, mixed selections) | T12 | T15a, T25 or T26 | no |
+| T14 | Inspector (rev 2: boundary conditions, partners, overlaps) | T13 | T15a, T15b, T24, T25 or T26 | no |
+| T15a | Clipboard format, paste pipeline, copy, cut, delete, paste in place | T12, T17 | T13, T14, T24, T25 or T26 | no |
+| T15b | Paste previews: paste at cursor and paste adjacent (rev 3: real-browser A9 checks; rev 4: a preview cancels a press) | T13, T15a, T16, T24 | T14, T25 or T26 | no |
 | T16 | Shortcut manager (rev 3: contexts, shared shortcuts) | T8 | T10, T11 | no |
 | T17 | Save, Open, New (rev 2: north angle and site in the file) | T6, T7, T8, T21 | T11 or T12 | no |
 | T22 | Project settings: north angle and site (new in rev 2) | T7, T8, T17 | T11 or T12 | no |
-| T18 | Responsiveness with 50 rooms | T13, T14, T15b, T17 | T23 | no |
+| T18 | Responsiveness with 50 rooms | T13, T14, T15b, T17 | T25 or T26 | no |
 | T23 | Design notes: ENERGYPLUS_INTERFACE.md and FLUID_INTERFACE.md (new in rev 2, docs only) | T7, T17, T22 | T14 or T18 | no |
-| T19 | Docs, Phase 1 acceptance walk | T16, T18, T23 | — | no |
+| T24 | Draw box on the ground: the `drawOnGround` modifier (new in rev 4, Q17) | T13 | T14, T15a, T25 or T26 | no |
+| T25 | Open asks before discarding unsaved changes (new in rev 4, Q18) | T17 | any remaining task except T19 | no |
+| T26 | Keymap tidy-ups from card t_11635abb (new in rev 4) | T5 | any remaining task except T19 | no |
+| T19 | Docs, Phase 1 acceptance walk | T16, T18, T23, rev 4: T24, T25, T26 | — | no |
 
 The machine runs at most two cards at once. The "parallel partner" column lists pairs whose **Files** lists do not overlap. Any pair not listed there runs in sequence. The table is in schedule order: T20–T23 were added in revisions 1 and 2 and keep their numbers so that older references stay valid, and T15a/T15b replace the old T15.
 
@@ -73,6 +86,15 @@ lane 2:      T3 ─ T4 ─ T20 ─ T5 ─ T8 ─ T16 ─ T17 ─ T22 ─ T15a �
 In revision 1, lane 2 idled for about one task after T17, because T15a waits for T12 from lane 1. T22 fills that slot, so it costs no schedule time (D32). T23 is docs only and runs beside T18. T6, T7 and T14 grow in revision 2 and sit on lane 1, the longer lane, so revision 2 lengthens the critical path by roughly one task in total. T22 and T23 add nothing to it.
 
 Revision 3 changes no lane. T4 and T16 grow a little on lane 2, the shorter lane. T15b now also waits for T13. T13 and T15a run side by side, so T13 is normally done when T15a is. If it is not, T15b waits for it.
+
+Rev 4: the remaining work, from `main` f1d2254:
+
+```
+lane 1: T13 ─ T14 ─ T25 ─ T18 ─ T19
+lane 2: T15a ─ T24 ─ T15b ─ T26 ┘
+```
+
+T24 waits for T13 (both edit `drawBox.ts` and `Viewport.tsx`) and runs beside T14. T15b waits for T13 (`pointer.ts`) and T24 (`Viewport.tsx`). T25 and T26 are small and fill the gaps. The critical path is still T13 ─ T14 ─ T18 ─ T19, with T15b just in time for T18, so revision 4 adds no schedule time.
 
 No task needs the owner's approval before merge. Nothing here migrates data, handles credentials, reaches the network at runtime, or deletes existing features. Revision 1 adds browser storage (`solid.prefs.v1`), but there is no released version and no stored data to migrate yet. Revision 2 adds two fields to the project file's schema version 1, which is not released either, so no migration is needed. Revision 3 changes no stored format: overrides stay keyed by command id (§3.3). The owner approves this plan, and later reads the T19 acceptance walk (§9).
 
@@ -197,7 +219,7 @@ interface ProjectState { model: Model; settings: ProjectSettings }   // only `mo
                                                                        // (rev 2: north angle and site are in `model`, §3.14)
 interface ProjectSettings { units: 'IP' | 'SI'; gridSize: number; snap: boolean }
 interface UserPrefs extends ProjectSettings {
-  gestures: Record<string /* 'pan' | 'orbit' | 'zoom' */, string[]>;  // overrides only, gesture string form (§3.9)
+  gestures: Record<string /* 'pan' | 'orbit' | 'zoom' | rev 4: 'drawOnGround' */, string[]>;  // overrides only, gesture string form (§3.9)
 }
 type Mode = { kind: 'idle' } | { kind: 'pastePreview'; session: PasteSession };   // PasteSession: §3.10
 type ModeKind = Mode['kind'];
@@ -215,6 +237,7 @@ T2 writes all of these types. `PasteSession` and `ClipboardPayload` are declared
 - **Not commands:** continuous camera gestures (pan, orbit, zoom by drag or wheel), hover highlight, the drag preview, the paste ghost following the cursor, the pending combo and typing inside a form field are transient feedback, not actions. Discrete view actions (orbit cube clicks, views, frame selection) are commands. Gesture bindings are edited in user preferences, not in the shortcut manager (SPEC R4.4, owner decision Q3).
 - **Modes and the mode guard** (D23): `state.mode` is `idle` or a modal preview (only `pastePreview` in Phase 1). A command runs only in the modes listed in its `modes` (default `['idle']`). Otherwise `run` returns `ran: false, reason: 'mode'`, and the status bar says "Finish or cancel the paste first". View commands list every mode, so the user can still turn the view during a preview. The dispatcher also turns the mode into the keyboard's active context (D22), so a preview's keys win over global ones.
 - **Disabled commands:** a matched shortcut is always consumed (`preventDefault`). If the command is disabled, nothing runs and the status bar says "<name> is not available now".
+- **Async commands (rev 4, D37).** `run` may return a promise, for example `file.open` while it waits for the file chooser. The `registry.run` result and the `onRun` event cover only the part of `run` before its first `await`. Code after an `await` does not change state through the old `ctx`. It calls `registry.run` again, so that change gets its own run event, mode check and undo step. `file.open` already works this way: once the file is read, it runs `file.open { text }` with source `dialog` (T17). T2's registry needs no change.
 
 ### 3.3 Keymap package (R3, A11)
 
@@ -425,7 +448,7 @@ interface Model {
   - **Pan** moves camera and target in the view plane.
   - **Orbit** rotates the camera and target about the **pivot**. The pivot is fixed when the orbit starts: the bounding-box centre of the selection, or of the model if nothing is selected, or the grid origin when the model is empty (R4.5).
   - **Zoom** by drag moves the camera toward or away from the point under the press, by the vertical drag distance. The **wheel** always zooms toward the point under the cursor (R4.3). The wheel is not a gesture binding in Phase 1.
-  - **Gesture bindings** (R4.4) come from `gestureTable(state.prefs)` in `src/prefs/gestures.ts` (§3.9, §3.11). On `pointerdown` the viewport turns the event into a gesture chord (`gestureChordFromEvent`) and asks the table for a gesture. If there is one, the camera takes the drag with pointer capture. Otherwise the event goes to the paste preview (if one shows) or to the active tool.
+  - **Gesture bindings** (R4.4) come from `gestureTable(state.prefs)` in `src/prefs/gestures.ts` (§3.9, §3.11). On `pointerdown` the viewport turns the event into a gesture chord (`gestureChordFromEvent`) and asks the table for a gesture. If there is one, the camera takes the drag with pointer capture. Otherwise the event goes to the paste preview (if one shows) or to the active tool. Rev 4: the viewport asks only for camera gestures (`cameraGestureFor`, T24). The `drawOnGround` entry is read by draw box, not by the camera (§3.9).
   - **Click versus drag:** a gesture bound to the left button with modifiers (for example Shift+Left) only starts after the pointer moves more than 4 px. A press and release without that movement goes to the tool as a click, so Shift-click still toggles the selection (R5.5).
   - The viewport calls `preventDefault()` on `contextmenu` (Phase 1 has no context menu, and right-button drags need it, §2) and on middle-button `mousedown` (Firefox autoscroll on Windows).
 - `grid.ts`: a ground grid at z = 0 with a line every grid step and a heavier line every 10 steps, faded with distance. `snapPoint()` and `snapValue()` respect `snap`.
@@ -434,13 +457,15 @@ interface Model {
   - Front looks from −y toward +y.
   - View changes animate for 200 ms, or not at all under `prefers-reduced-motion`.
 - **Tools** (`src/canvas/tools/`): `select` (click, Shift-click, drag a selected surface) and `drawBox`. A tool gets pointer events from the viewport and calls `registry.run`. During a gesture, Esc cancels it and is consumed by the tool, like releasing the mouse. While a paste preview shows, tools get no pointer events (§3.10).
+- **Press ownership (rev 4, D36; T11 D2).** The tool that gets a `pointerdown` owns that press until it ends. The press's moves, up, click and cancel go to the owner, even if the active tool changes meanwhile (for example `b` during a drag) (n1). Moves with no button down go to the active tool. If tools turn off during an owned press, because a paste preview starts and `mode` leaves `idle`, the router calls the owner's `cancel()` at once (n2). The rest of that press goes nowhere: not to a tool and not to the paste preview. Starting a preview also calls the active tool's `cancel()`, so draw box drops a footprint waiting for its second click. A camera gesture is not a tool press and keeps running. T13 sends moves to the owner, and T15b adds the cancel.
 - **Paste ghost** (`src/canvas/ghost.ts`, T15b): translucent, unpickable meshes of the clipboard rooms at the preview's current placement. Like the drag preview, it is drawn without touching the store.
-- **Drag** (R5.6): the drag only starts on a surface that is **already selected**, after the pointer moves more than 4 px. The pointer ray is projected onto the face's normal line (closest point between two lines). The preview is a model computed with `pushFace` and rendered without touching the store. On release, `surface.push { surface, distance }` runs once.
+- **Drag** (R5.6): the drag only starts on a surface that is **already selected**, after the pointer moves more than 4 px. The pointer ray is projected onto the face's normal line (closest point between two lines). The preview is a model computed with `pushFace` and rendered without touching the store. On release, `surface.push { surface, distance }` runs once. Rev 4 (D38): the surface itself must be in the selection. A face of a selected room does not count, and a press there is a plain click. Only the pressed surface moves, even when several surfaces are selected.
 - **Draw box** (R5.1):
   - press and drag, or click twice, for the footprint corners, snapped;
   - a height field appears near the cursor with the default height; Enter or a click confirms, and Esc cancels;
   - the confirm runs `room.drawBox { x, y, width, depth, base, height }`;
   - if the first corner is on a room's top face, the work plane is that face's elevation, so drawing on a roof stacks a room (A2). The base elevation can also be edited in the Inspector;
+  - rev 4 (Q17, D39, D40): a top face counts only when it is the nearest visible face under the cursor (T11's rule). Roof edges are inclusive, so a press on a roof edge stacks. Holding the `drawOnGround` modifier (default Alt) on the first press puts the work plane at z = 0, even over a roof. Draw box and picking use one ray host and one nearest-hit helper;
   - afterwards the tool returns to `select`.
 - **Test hook:** `window.__solid` is always installed (it is small and useful for debugging):
   - `run(id, args)`, `state()` (a snapshot), `commands()` and `log()` (the `onRun` events with their source);
@@ -528,7 +553,7 @@ npm run e2e:chromium     # bundled Chromium headless (WebGL via SwiftShader)
 }
 ```
 
-- Save downloads `<name>.solid.json` through a Blob and an `<a download>` link. Both browsers support this, and it needs no File System Access API. Open uses `<input type="file">`.
+- Save downloads `project.solid.json` (rev 4, D42: Phase 1 has no project name, and the site name names a place, not a file) through a Blob and an `<a download>` link. Both browsers support this, and it needs no File System Access API. Open uses `<input type="file">`.
 - `src/model/project.ts` exports `toProjectJson(state)`, `fromProjectJson(text) → ProjectState | { error }` and `validateRoom(value)`, which the clipboard parser reuses (§3.10). The validator is hand-written (no schema library).
 - `units`, `gridSize` and `snap` in the file are the project's `settings`. Opening a file uses them and leaves the user preferences alone. A new project takes them from the preferences (R6.3, D24, §3.11).
 - Rev 2 (R6.4): `northAngle` and `site` are model data (§3.14). Save always writes both, with `null` for unset site fields. Open accepts a file without them and uses the defaults (0, all null). They are validated with `validateSite` from `src/model/site.ts` (T7). Schema version 1 is not released yet, so it gains these fields without a version bump.
@@ -541,6 +566,7 @@ npm run e2e:chromium     # bundled Chromium headless (WebGL via SwiftShader)
   - an unknown face or type;
   - rev 2: a non-finite `northAngle`, a site field of the wrong type, or a site number outside the ranges of §3.14.
 - On error the current project is untouched and the status bar shows the reason.
+- Rev 4 (Q18, D41): **Open asks before it discards unsaved changes.** `file.open { text }` first parses and checks the text. A bad file shows its error and asks nothing. A good file, when the project has unsaved changes (the same test as `beforeunload`), asks `Discard the changes to the current project?`, the same `window.confirm` text as New. OK loads the file. Cancel changes nothing: the project, the selection, the undo history and the unsaved-changes state stay as they were, and no status message shows. `file.open { text, discard: true }` skips the question, like `file.new { discard: true }`. In the chooser path the question comes after the file is chosen and read, and before it loads. Tests that open a fixture over unsaved changes pass `discard: true`, because Playwright dismisses dialogs by default and that would cancel the open.
 - `beforeunload` warns when the model or the project settings have changed since the last save, open or new.
 
 ### 3.9 Mouse gesture bindings (R4.4, owner decision Q3)
@@ -585,11 +611,14 @@ parseGestureOverrides(value: unknown, gestures: string[]): GestureOverrides;   /
 | `pan` | `Middle` | R4.3 |
 | `orbit` | `Shift+Middle` | R4.3 |
 | `zoom` | `Ctrl+Middle` (drag up/down) | R4.4 lets zoom be a drag. The wheel always zooms as well (R4.3) |
+| `drawOnGround` (rev 4) | `Alt+Left` | Q17. Not a camera gesture: held on draw box's first press, it starts the box on the ground (D39) |
 
 - `isReserved = plainButtons('left', 'right')` (R4.4). Plain middle is allowed: it is the default pan.
 - A gesture may have zero, one or more chords. One with none shows a note in Preferences ("Orbit has no mouse binding; use the orbit cube or the view shortcuts"). The wheel still zooms.
 - The same chord on two gestures is a conflict. The Preferences dialog shows it on both rows and blocks Save, and `prefs.setGestures` refuses it (R4.4 "conflicts are shown").
 - A gesture chord never conflicts with a keyboard shortcut: they are different inputs, and the keyboard matcher ignores bare modifier presses.
+- Rev 4 (Q17, D39): `drawOnGround` is a **tool modifier**, not a camera gesture. It lives in the same table, so Preferences shows and edits it with pan, orbit and zoom (row "Draw box on the ground", hint "Hold while you start a box to draw on the ground, even over a roof."), the conflict rule covers it, and it is stored in `prefs.gestures`. Its chords must use the **left** button with at least one modifier. Preferences and `prefs.setGestures` refuse other chords with the message "Draw box on the ground needs the left button and a modifier." With no chord, every first press follows T11's rule. The viewport asks the table only for camera gestures (`cameraGestureFor`), so an `Alt+Left` press goes to the tool. Draw box checks the press's chord against the table itself.
+- Rev 4, why Alt. Probe on 2026-12-09 in the sandbox, Firefox 159 and Chromium 159: an Alt+left press, click and drag reach the canvas with `altKey` set, all moves arrive, the window keeps focus, and the next key reaches the page. In the app, no default gesture uses the left button, and the only Alt default, `Alt+N` (`file.new`), is a key, so there is no clash (keys and chords never conflict, see above). On macOS, Option+click has no system meaning in a page, while Ctrl+click turns into a right click (K10). Shift+left already toggles the selection (R5.5). Known limits (K17): some Linux desktops move windows on Alt+drag, and ChromeOS turns Alt+click into a right click. There the user rebinds it in Preferences, for example to `Ctrl+Shift+Left`.
 
 ### 3.10 Clipboard and paste pipeline (R5.10, owner decisions Q4 and Q6)
 
@@ -704,6 +733,16 @@ The browser keeps one preferences record, separate from the keyboard bindings (`
 | D33 | (rev 2) `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` are written together in their own docs task, T23, instead of in T19 | The EnergyPlus note needs domain reading, and the two notes must agree on the load hand-off (R7.4). A separate docs-only task runs beside T18 with no file overlap and keeps T19 to one session |
 | D34 | (rev 3) A command's keyboard context is command metadata (`Command.keyContext`, T2). `BindingTable` takes an optional command → context map (`opts.contexts`), and the app builds it from `registry.list()` (T8). **T4** adds the map to the package | R3.9: a command's context "is known even when the command has no default shortcut". Deriving it from the defaults (T3) would put a no-default `pastePreview` command in `global` the first time the user binds it. The owner agreed (Q16). Rejected: a registry rule that every command outside `global` must have defaults, because it forbids exactly the command R3.9 describes. Why T4: T3 is in fix round 1 and must not grow; T4 has not started, is next in the keymap lane, is small, and its matcher is the first consumer of `Binding.context`; T5 then documents the option in the README with the rest of the API; T8 is app code and already large, and a package change there would mix the package and the app in one PR |
 | D35 | (rev 3) The shortcut manager shows a context tag on every binding chip, a "shared" marker on keys that are also bound to a command in another context, and a key search that lists every command on the captured keys across all contexts, each with its context. Conflicts stay per context (D22) and are the only thing that blocks Save | R3.6 and A9 as amended: a cross-context share is allowed and must be visible, and must not look like an error. A separate marker style keeps a share apart from a conflict at a glance |
+| D36 | (rev 4) Press ownership: a tool press belongs to the tool that got the down. Its moves, up, click and cancel go to that tool. If tools turn off during the press, the press is cancelled at once and the rest of it goes nowhere | Moves sent to another tool would split one drag across two tools (n1). Finishing a press inside a paste preview would run a command the mode guard refuses, or let the release confirm the preview by accident (n2) |
+| D37 | (rev 4) An async command's run event covers only the part before its first `await`. Work after an `await` goes back through `registry.run` | Every state change keeps its own run event, mode check and undo step (rule B, A12) |
+| D38 | (rev 4) Mixed selections. Nudge: if any room is selected, the selected rooms move and the selected surfaces stay; otherwise each selected surface is pushed. Drag: starts only on a surface that is itself selected, and moves only that surface. Inspector: one item shows its fields; more show counts by kind. Copy, cut and delete: the selected rooms only. After cut or delete, the selection keeps only items whose room still exists. Shift-click on empty space keeps the selection | Each action has one clear target. R5.7 already moves a selected room as a whole, and R5.10 says the clipboard holds rooms |
+| D39 | (rev 4) The ground modifier is the gesture-table entry `drawOnGround`, default `Alt+Left`, left button plus a modifier only, read by draw box on its first press | Owner decision Q17: editable in Preferences under the existing gesture rules, with conflict checks for free. Alt is free in the app and on macOS and Windows (§3.9, K17) |
+| D40 | (rev 4) One ray host (`PickHost.rayAt`) serves picking, draw box and the drag. Draw box's first-press elevation uses picking's nearest-hit helper. On an exact tie a front-facing face wins, then a top face over a wall, then model order | One place decides which face is under the cursor, so draw box and selection never disagree (T12 follow-up F3). T13 builds it because its drag needs the ray |
+| D41 | (rev 4) `file.open { text }` asks before discarding unsaved changes, after the text is checked and before it loads. `discard: true` skips the question | Owner decision Q18. Checking first means no question for a file that cannot open anyway |
+| D42 | (rev 4) The saved file is `project.solid.json` | Phase 1 has no project name. SPEC R6.2 names no file, and the site name describes a place |
+| D43 | (rev 4) `selection.clear` stays enabled when the selection is empty | Esc is pressed often. A disabled command would show "Clear selection is not available now" on every extra Esc (T12 follow-up F4, declined) |
+| D44 | (rev 4) `sameData` stays private in `src/features/file/dirty.ts` | It has one user. The first task that needs a deep compare elsewhere moves it to a pure `src/model/equal.ts` in that task |
+| D45 | (rev 4) The T5 keymap follow-ups (card t_11635abb) become T26. No CI step is added | CI's `npm test` already runs the package's own tests with the package's own self-contained config (the root `vitest.config.ts` lists `packages/keymap` as a project), and `check:keymap` checks the tarball. Another step would run the same tests again and cost CI minutes |
 
 ### 3.13 EnergyPlus-ready surfaces (R5.13, rev 2)
 
@@ -847,13 +886,19 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
     - `src/clipboard/types.ts`: T2 (types only), then T15a;
     - `src/testing/hook.ts`: T2, extended by T9, T11 (rev 2: `surfaces()`), T12, T15b and T18 in sequence;
     - `src/main.tsx`: T1, T2, T21, T8, in that order;
-    - `src/canvas/Viewport.tsx`: T1 stub, then T9, T11 (tool wiring and legend), T15b (paste preview routing);
+    - `src/canvas/Viewport.tsx`: T1 stub, then T9, T11 (tool wiring and legend), rev 4: T13 (one ray host), T24 (camera-only gesture lookup), then T15b (paste preview routing; cancel a press when a preview starts);
     - `src/features/clipboard/commands.ts`: T15a, then T15b;
     - `src/ui/DialogHost.tsx`: T1 stub, T8, then T22 (rev 2: the `project` dialog);
     - rev 2: `src/model/surfaces.ts` and `src/model/invariants.ts`: T6, then T18 only for a measured perf fix;
     - rev 2: `src/model/site.ts`: T7;
     - rev 3: `packages/keymap/src/keymap.ts`: T3, then T4 (the context map only);
     - rev 3: `src/keyboard/bindings.ts`: T8. T16 only calls it (`createDraft()`, `apply`, `export`, `import`).
+    - rev 4: `src/canvas/pointer.ts`: T9, T11, then T13 (moves to the press owner), then T15b (cancel when tools turn off);
+    - rev 4: `src/canvas/picking.ts` and `src/canvas/tools/select.ts`: T12, then T13;
+    - rev 4: `src/canvas/tools/drawBox.ts`: T11, then T13 (ray host and nearest-hit helper only), then T24;
+    - rev 4: `src/prefs/gestures.ts`, `src/ui/prefs/**`, `src/ui/PreferencesDialog.tsx` and `src/features/prefs/commands.ts`: T21 and T10, then T24;
+    - rev 4: `src/features/file/**` and `e2e/file*.spec.ts`: T17, then T25;
+    - rev 4: `packages/keymap/README.md`: T5, then T26, then T19. The root `README.md`: T19 only.
   - Later tasks fill in their own components and files, which T1 created as stubs.
 - **B. Commands only.** UI, canvas and keyboard code may read state (`useAppState`, `getState`, `subscribe`) and call `registry.run`. They may not import `src/core/store.ts`'s write functions or `src/core/history.ts`. ESLint `no-restricted-imports` enforces this for `src/ui/**`, `src/canvas/**`, `src/keyboard/**`, `src/prefs/**`, `src/clipboard/**` and every file under `src/features/**` except files named exactly `commands.ts` (rev 2: only `commands.ts` is exempt, not `commands.tsx`, matching T1's ESLint config). Unit-test files (`*.test.ts`, `*.test.tsx`, which includes the tester's `*.tester.test.ts`) are exempt too, because tests set up state directly (rev 3: this matches T1's ESLint config, which revision 2 did not mention). `src/clipboard/pipeline.ts` changes state only through the `CommandContext` that a command passes in. `src/prefs/storage.ts` only reads state and writes localStorage. The reviewer checks each PR for new action paths that bypass the registry (A12).
 - **C. Keymap independence (A11).** Nothing under `packages/keymap/` imports from outside the package. It has no runtime `dependencies`, and it uses no React and no app types. `npm run check:keymap` must pass.
@@ -1249,6 +1294,9 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 - Drag in the `select` tool (§3.6, D9).
 - `src/features/surface/commands.ts`: `surface.push { roomId, face, distance }`. Without arguments it pushes every selected surface out one step.
 - `src/features/nudge/commands.ts`: the 8 nudge commands (D11). Nudging surfaces uses `pushFace`, nudging rooms uses `moveRooms`, and each run is one `transact`.
+- Rev 4, one ray host (D40, T12 follow-up F3): `src/canvas/picking.ts` exports `rayAt(x, y)` from its host and one nearest-hit helper (inclusive edges; on an exact tie a front-facing face wins, then a top face over a wall, then model order). `Viewport.tsx` binds one host. `drawBox.ts` drops its own host (`bindDrawBoxHost`, `createDrawBoxHost`) and its own box test, and `pickTopElevation` uses the helper. Draw box behaves exactly as before. The drag projects `rayAt` onto the face's normal line.
+- Rev 4, press ownership (D36 n1): `src/canvas/pointer.ts` sends the moves of an owned press to its owner, not to the active tool.
+- Rev 4, mixed selections (D38): nudge moves the selected rooms when any room is selected, and otherwise pushes each selected surface. `surface.push` without arguments pushes the selected surfaces and ignores rooms. A drag starts only on a surface that is itself in the selection, and moves only that surface. Shift-click on empty space keeps the selection (already in `select.ts`; T13 adds the test).
 
 **Acceptance criteria:**
 1. e2e (both browsers): selecting a wall and dragging it 2.4 grid steps outward ends 2 steps out (snapped). The room size and `__solid.log()` show exactly one `surface.push`, and one undo restores the size (A4, R2.3).
@@ -1257,8 +1305,12 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 4. e2e: with a room selected (`s r`), ArrowUp moves it 1 step north and Shift+ArrowRight moves it 10 steps east (R5.7).
 5. e2e: snap off, then a drag gives an unsnapped result.
 6. e2e: Esc during a drag restores the preview and adds no step.
+7. Rev 4, unit (D36 n1): while a tool owns a press, switching the active tool sends that press's moves, up and click to the owner and nothing to the new tool. Moves with no button down go to the active tool.
+8. Rev 4, e2e (P1, D38): with a wall selected, Shift-click on empty space keeps the selection. A plain click on empty space clears it.
+9. Rev 4, e2e (D38): select room A (`s r`) and Shift-click a wall of room B. ArrowRight moves A one step east, B does not change, and it is one undo step. Pressing on a face of A that is not itself selected and dragging it changes nothing.
+10. Rev 4, unit (D40): picking and draw box get the same ray for the same point from the one host. A ray exactly through a roof edge gives the top face in both. T11's draw box tests and T12's picking tests still pass, changed only where they bind the host.
 
-**Files:** `src/canvas/tools/select.ts`, `src/features/{surface,nudge}/commands.ts`, `e2e/edit-surface.spec.ts`. **Depends on:** T12. **Parallel with:** T15a.
+**Files:** `src/canvas/tools/select.ts`, `src/features/{surface,nudge}/commands.ts`, `e2e/edit-surface.spec.ts`, rev 4: `src/canvas/picking.ts`, `src/canvas/tools/drawBox.ts` (host and helper only), `src/canvas/Viewport.tsx` (one ray host only), `src/canvas/pointer.ts` (moves to the owner), and their tests. **Depends on:** T12. **Parallel with:** T15a, T25 or T26.
 
 ### T14 — Inspector (rev 2: boundary conditions, partners, overlaps)
 
@@ -1269,6 +1321,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
   - with one room selected: name, base elevation, height, width and depth;
   - with one surface selected: also its type, as a select with "Automatic (<auto type>)" plus the five types, and a "Reset to automatic" button;
   - with several selected: a count only.
+  - rev 4 (D38): the count is by kind, for example "1 room, 2 surfaces selected", and it shows no fields. A room and one of its own surfaces still count as two items;
 - Each field commits on Enter or blur through a command:
   - `room.setName`, `room.setBaseElevation`, `room.setHeight`, `room.setSize`;
   - `surface.setType`, `surface.resetType`.
@@ -1293,8 +1346,9 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 7. Rev 2, e2e (A13.1, moving, resizing and undo through real input): select room B (`s r` from its wall) and press ArrowRight: A's east wall shows "Outdoors" and no partners. Ctrl+Z: the partner and its overlap are back exactly as before. Ctrl+Y: gone again. Ctrl+Z once more, then select A's north wall and push it out with ArrowUp: A's east-wall overlap grows by one grid step, in the Inspector and in `__solid.surfaces()`. Raising A's base elevation by one step in the Inspector makes A's bottom "Outdoors"; undo makes it "Ground". `violations` is empty after every step.
 8. Rev 2, e2e: overriding A's east wall to External wall leaves its boundary "Surface" and its partner list unchanged, and shows the note. The Geometry disclosure lists four vertices whose order matches `__solid.surfaces()`.
 9. Rev 2, unit: boundary labels, normal labels, overlap sizes and areas format correctly in IP and SI. The Surfaces table lists six rows in the order bottom, top, north, south, east, west.
+10. Rev 4, unit (D38): a selection of one room and one surface shows "1 room, 1 surface selected" and no fields. Two surfaces show "2 surfaces selected".
 
-**Files:** `src/ui/Inspector.tsx` (+ CSS), `src/ui/inspector/**` (rev 2), `src/features/room/commands.ts` (property commands), `src/features/surface/commands.ts` (type commands), `e2e/inspector.spec.ts`, `e2e/inspector-surfaces.spec.ts` (rev 2), `e2e/fixtures/partial-and-stacked.solid.json` (rev 2). **Depends on:** T13. **Parallel with:** T15a or T15b.
+**Files:** `src/ui/Inspector.tsx` (+ CSS), `src/ui/inspector/**` (rev 2), `src/features/room/commands.ts` (property commands), `src/features/surface/commands.ts` (type commands), `e2e/inspector.spec.ts`, `e2e/inspector-surfaces.spec.ts` (rev 2), `e2e/fixtures/partial-and-stacked.solid.json` (rev 2). **Depends on:** T13. **Parallel with:** T15a, T15b, rev 4: T24, T25 or T26.
 
 ### T15a — Clipboard format, paste pipeline, copy, cut, delete, paste in place
 
@@ -1310,6 +1364,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
   - `edit.delete` removes the selected rooms;
   - pasted rooms are selected afterwards;
   - with only surfaces selected, copy, cut and delete are disabled and do nothing (owner decision Q6).
+  - rev 4 (D38): with rooms and surfaces both selected, copy, cut and delete act on the selected rooms and ignore the surfaces. After cut or delete, the selection keeps only the items whose room still exists.
 
 **Acceptance criteria:**
 1. Unit: `serializePayload` → `parsePayload` round-trips a two-room payload with overrides. `parsePayload` rejects a wrong `format`, `version: 2` ("made by a newer version of solid") and a bad room, each with its message. The stored payload is a copy by value: later model edits do not change it.
@@ -1320,8 +1375,9 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 6. e2e: with only a surface selected, `Ctrl+C`, `Ctrl+X` and `Delete` report "not available" and change nothing, and the clipboard stays as it was (Q6).
 7. e2e: Backspace deletes like Delete. Backspace inside a pending combo edits the combo instead (R3.3).
 8. Rev 2, e2e (A13.1, deleting and undoing): with room B sharing part of A's east wall (a two-room project written inline in the spec and opened through `file.open` with `text`; T14 may run at the same time, so this spec does not share T14's fixture file), select B and press Delete: in `__solid.surfaces()` A's east wall is `outdoors` with no partners. Ctrl+Z brings the partner and the same overlap back. Cut B (Ctrl+X), then paste in place (Ctrl+V): the pasted room has a new id, and A's east wall partners its west wall with the same overlap as before. `violations` is empty after every step.
+9. Rev 4, e2e (D38): select room A (`s r`) and Shift-click a wall of room B. `Ctrl+C`, then `Ctrl+V`, pastes one room, a copy of A. Select A and B's wall again and press Delete: A is gone, B is unchanged, and the selection holds only B's wall. One undo brings A back.
 
-**Files:** `src/clipboard/{format,pipeline}.ts`, `src/clipboard/strategies/inPlace.ts` (+ tests), `src/clipboard/types.ts` (only if a type needs a fix), `src/features/clipboard/commands.ts`, `e2e/clipboard.spec.ts`. **Depends on:** T12, T17 (`validateRoom`). **Parallel with:** T13 or T14.
+**Files:** `src/clipboard/{format,pipeline}.ts`, `src/clipboard/strategies/inPlace.ts` (+ tests), `src/clipboard/types.ts` (only if a type needs a fix), `src/features/clipboard/commands.ts`, `e2e/clipboard.spec.ts`. **Depends on:** T12, T17 (`validateRoom`). **Parallel with:** T13, T14, rev 4: T24, T25 or T26.
 
 ### T15b — Paste previews: paste at cursor and paste adjacent (rev 3: real-browser A9 checks)
 
@@ -1335,6 +1391,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 - `src/canvas/Viewport.tsx`: while `mode` is `pastePreview`, gestures still go to the camera; other pointer moves update the ghost through `strategy.pointer` (not the store); a plain left click runs `paste.confirm` with source `mouse` when the strategy has `confirmOnClick`; tools get no pointer events.
 - `src/ui/PastePreviewPanel.tsx`, over the viewport: the mode name and the **current** bindings of the preview commands (read from the binding table, so rebinding shows), for example "←→↑↓ PgUp PgDn: side · Tab: next · Enter: place · Esc: cancel".
 - `src/testing/hook.ts`: `ghost()`.
+- Rev 4 (D36 n2): `src/canvas/pointer.ts` and `Viewport.tsx`: when `mode` leaves `idle` during a tool-owned press, the router calls the owner's `cancel()` at once. The rest of that press (moves, up, click) goes to no tool and not to the preview. A camera gesture keeps running. Starting a preview also calls the active tool's `cancel()`.
 
 **Acceptance criteria:**
 1. e2e (both browsers): copy a room, `Ctrl+Shift+V`, move the mouse over two grid points: `ghost()` follows the snapped cursor each time and the model is unchanged. A click places the copy there (its south-west corner on the clicked grid point, same base), selected, as one undo step (A6.1).
@@ -1350,8 +1407,10 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
    - copy a room, `p a`, `PageUp`: the ghost moves above (`ghost()`), the model is unchanged, and the log shows `paste.side.above` and no `nudge.up`. Enter places the copy above;
    - after a reload, both behaviours still hold.
    Then bind `PageUp` to `nudge.down` as well: the manager shows a conflict between `nudge.up` and `nudge.down` in Global and disables Save (same context).
+10. Rev 4, e2e (both browsers, D36 n2): with a room on the clipboard, start dragging a selected wall and press `Ctrl+Shift+V` while the button is still down. The drag preview goes away, the preview starts, and the release pushes nothing and places nothing: no `surface.push` in `__solid.log()`, the model is unchanged and `ghost()` is not null. Esc then leaves everything as it was before the drag.
+11. Rev 4, unit (D36 n2): when tools turn off during an owned press, the owner gets exactly one `cancel()` and no up or click. A camera gesture running at that moment continues. A draw box waiting for its second click is cancelled when a preview starts.
 
-**Files:** `src/clipboard/strategies/{atCursor,adjacent}.ts` (+ tests), `src/features/clipboard/commands.ts`, `src/features/paste/commands.ts`, `src/canvas/ghost.ts`, `src/canvas/Viewport.tsx` (paste preview routing only), `src/ui/PastePreviewPanel.tsx`, `src/testing/hook.ts`, `e2e/paste-preview.spec.ts`, rev 3: `e2e/shared-shortcuts.spec.ts` (AC 9). **Depends on:** T15a, T16 (AC 6 and 9 use the manager), rev 3: T13 (AC 5, 6 and 9 use the nudge commands). **Parallel with:** T14.
+**Files:** `src/clipboard/strategies/{atCursor,adjacent}.ts` (+ tests), `src/features/clipboard/commands.ts`, `src/features/paste/commands.ts`, `src/canvas/ghost.ts`, `src/canvas/Viewport.tsx` (paste preview routing; rev 4: the press cancel), rev 4: `src/canvas/pointer.ts` (the press cancel), `src/ui/PastePreviewPanel.tsx`, `src/testing/hook.ts`, `e2e/paste-preview.spec.ts`, rev 3: `e2e/shared-shortcuts.spec.ts` (AC 9). **Depends on:** T15a, T16 (AC 6 and 9 use the manager), rev 3: T13 (AC 5, 6 and 9 use the nudge commands), rev 4: T24 (`Viewport.tsx`, which T24 edits first). **Parallel with:** T14, rev 4: T25 or T26.
 
 ### T16 — Shortcut manager (rev 3: contexts, shared shortcuts)
 
@@ -1438,6 +1497,66 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 
 ---
 
+### T24 — Draw box on the ground (new in rev 4, Q17)
+
+**Goal:** owner decision Q17 = C. Roof edges stay inclusive, and a held modifier starts a box on the ground (R5.1, A2). The modifier is bound in Preferences under the gesture rules (R4.4, §3.9, D39).
+
+**Build:**
+- `src/prefs/gestures.ts`: add `drawOnGround` to `GESTURES`, default `Alt+Left`. Its chords must be the left button with at least one modifier; `checkGestureChords` refuses others with "Draw box on the ground needs the left button and a modifier." Export `cameraGestureFor(prefs, chord)`, which returns only `pan`, `orbit` or `zoom`.
+- `src/canvas/Viewport.tsx`: the router's `gestureFor` uses `cameraGestureFor`, so an `Alt+Left` press goes to the tool. No other change.
+- `src/canvas/tools/drawBox.ts`: on the first press, if the press's chord is bound to `drawOnGround`, the base is 0 and the first corner is the ground point under the cursor. Otherwise T11's rule applies, through T13's helper. The second corner, the height field and Esc do not change. Pressing or releasing the modifier after the first press changes nothing.
+- Preferences (`src/ui/PreferencesDialog.tsx`, `src/ui/prefs/**`): a "Draw box on the ground" row with its hint, capture, chips, conflict display and reset, like the other rows.
+- `src/features/prefs/commands.ts`: `prefs.setGestures` accepts the new id, and its description names it.
+
+**Acceptance criteria:**
+1. Unit: the defaults include `drawOnGround: ['Alt+Left']`. `prefs.setGestures` and the Preferences draft refuse `Alt+Middle`, `Alt+Right` and plain `Left` for it, with the message, and accept `Ctrl+Shift+Left`. Binding `Alt+Left` to pan as well shows a conflict on both rows and blocks Save. `cameraGestureFor` never returns `drawOnGround`.
+2. Unit (T11's rule kept): without the modifier, a ray onto a roof gives the roof's elevation, a ray exactly through a roof edge gives the roof, and a ray that hits a wall in front of a roof gives the ground. With the modifier, all three give 0.
+3. e2e (both browsers, real mouse and keyboard): draw room A (base 0, height 3 m). A plain first press at A's roof centre (`screenPoint(A, 'top')`) starts a box whose base is A's top. The same press with Alt held starts a box with base 0, at the ground point under the cursor. Each finished box is one `room.drawBox` and one undo step.
+4. e2e: an Alt press-and-drag draws a ground footprint and the camera does not move (`camera()` unchanged). Alt with two clicks works too.
+5. e2e: rebind it in Preferences to `Ctrl+Shift+Left` through the capture area, Save, reload. `Ctrl+Shift` on the first press now draws on the ground, and Alt on the first press stacks again.
+6. e2e (K17): after an Alt press, the next shortcut still reaches the app (`Ctrl+Z` undoes).
+
+**Files:** `src/prefs/gestures.ts` (+ test), `src/canvas/tools/drawBox.ts` (+ tests), `src/canvas/Viewport.tsx` (the gesture lookup only), `src/ui/PreferencesDialog.tsx`, `src/ui/prefs/**`, `src/features/prefs/commands.ts`, `e2e/draw-ground.spec.ts`. **Depends on:** T13 (the ray host and helper in `drawBox.ts`, and `Viewport.tsx`). **Parallel with:** T14, T15a, T25 or T26. Not with T15b, which also edits `Viewport.tsx`.
+
+### T25 — Open asks before discarding unsaved changes (new in rev 4, Q18)
+
+**Goal:** owner decision Q18. Open asks before it throws away unsaved changes, like New (R6.2, §3.8, D41).
+
+**Build:**
+- `src/features/file/commands.ts`: `file.open` takes `{ text: string; discard?: boolean }`. With `text` it parses and checks the file first. A bad file shows its error as today and asks nothing. For a good file, if `isDirty()` and `discard` is not `true`, it asks `confirmDiscard()`, whose text is "Discard the changes to the current project?". OK loads the file as today ("Opened project"). Cancel returns with nothing changed and no status message, and the run event still says `ran: true`, as New does.
+- The chooser path does not change: choose, read, then `file.open { text }` with source `dialog`. So the question comes after the choice and before the load.
+- Tests that open over unsaved changes pass `discard: true`, or accept the dialog.
+
+**Acceptance criteria:**
+1. Unit: with unsaved changes and a good file, a declined question leaves the model, the settings, the selection, the undo history and the unsaved-changes state as they were, with no status message. An accepted question loads the file, empties the history and marks the project saved. `discard: true` never asks. A saved project never asks. A bad file shows its error and never asks. `discard: 'yes'` is `bad-args`.
+2. Unit: in the chooser path the question is asked only after the file is chosen and read. A cancelled chooser or an unreadable file asks nothing.
+3. e2e (both browsers): the test at `e2e/file.tester.spec.ts:64` ("Open with unsaved changes opens without asking") is flipped. With an unsaved edit, `Ctrl+O` and a chosen file show exactly one dialog with the exact text. Dismissing it leaves the project and the undo history as they were, and "Opened project" does not show. Accepting it opens the file, and the test's other checks (extra keys ignored, −30 becomes 330) still pass.
+4. e2e: Open on a saved or new project shows no dialog.
+5. Every existing unit and e2e test that opens a file still passes.
+
+**Files:** `src/features/file/commands.ts`, `src/features/file/commands.test.ts`, `e2e/file.spec.ts`, `e2e/file.tester.spec.ts`. **Depends on:** T17. **Parallel with:** any remaining task except T19.
+
+### T26 — Keymap tidy-ups (new in rev 4, card t_11635abb)
+
+**Goal:** close the T5 follow-ups from PR #15 (card t_11635abb). No behaviour change.
+
+**Build:**
+1. `packages/keymap/test/t5.round5.test.ts:43`: between `ib.focus()` and `ii.focus()`, check that `onEnd` has not been called and the sequence is still pending.
+2. `docs/tasks/t_af0452c7/OWNER_GUIDE.md:16`: run the quick start from the checkout root.
+3. `docs/tasks/t_af0452c7/TEST_REPORT.md:167`: fix the checklist numbering (Chromium = 3, exact-head CI = 4, detach on its own) and link CI run 48402210216.
+4. `packages/keymap/README.md`: say that an element-scoped attach does not follow a host that is moved between nested roots; detach and attach again after the move. This is documented, not handled in code.
+5. `packages/keymap/README.md`: say that iframes are not observed; attach inside the iframe's own window instead.
+6. No CI step is added (D45). The PR says why.
+
+**Acceptance criteria:**
+1. The new check fails if the matcher ends the sequence on the first focus move (the tester shows this with a mutation), and the suite passes.
+2. The keymap README states both limits in its attach section.
+3. The two task documents are fixed as listed.
+4. `npm test` (including `packages/keymap/test/readme.test.ts`) and `npm run check:keymap` pass.
+5. When T26 merges, card t_11635abb is closed.
+
+**Files:** `packages/keymap/test/t5.round5.test.ts`, `packages/keymap/README.md`, `docs/tasks/t_af0452c7/OWNER_GUIDE.md`, `docs/tasks/t_af0452c7/TEST_REPORT.md`. **Depends on:** T5. **Parallel with:** any remaining task except T19, which checks `packages/keymap/README.md` last.
+
 ## 7. Tasks: responsiveness and documentation
 
 ### T18 — Responsiveness with 50 rooms
@@ -1459,7 +1578,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 3. Each nudge on the fixture is still one undo step. Surface types are correct after 20 nudges (a regression check). Rev 2: `__solid.surfaces().violations` is empty after the nudges, and the fixture's partner count (every shared wall, floor and ceiling pair) is as generated. The drag preview's per-move time includes `deriveSurfaces` on the preview model.
 4. Manual, by the owner in the T19 walk: no visible lag on the owner's Mac in Firefox and Chrome (R4.6).
 
-**Files:** `e2e/perf.spec.ts`, `e2e/fixtures/rooms-50.solid.json`, `scripts/make-fixture-50.mjs`, `src/testing/hook.ts`, plus any perf fixes, listed in the PR (normally `src/canvas/sceneSync.ts`, `src/canvas/ghost.ts`, rev 2: `src/model/surfaces.ts`). **Depends on:** T13, T14, T15b, T17. **Parallel with:** T23.
+**Files:** `e2e/perf.spec.ts`, `e2e/fixtures/rooms-50.solid.json`, `scripts/make-fixture-50.mjs`, `src/testing/hook.ts`, plus any perf fixes, listed in the PR (normally `src/canvas/sceneSync.ts`, `src/canvas/ghost.ts`, rev 2: `src/model/surfaces.ts`). **Depends on:** T13, T14, T15b, T17. **Parallel with:** T23 (merged); rev 4: T25 or T26.
 
 ### T23 — Design notes: ENERGYPLUS_INTERFACE.md and FLUID_INTERFACE.md (new in rev 2, docs only)
 
@@ -1497,6 +1616,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 - `docs/OWNER_GUIDE.md`: the screen layout; drawing rooms; selecting; drag and nudge; the Inspector and overrides; rev 2: **boundary conditions, partners and overlaps** in the Inspector (what Outdoors, Ground and Surface mean, what "partial" means, that the boundary comes from the geometry and not the type, and that a partly shared surface is not split in Phase 1); units and grid; navigation and the orbit cube; **Preferences** (units, grid and snap as defaults for new projects, and mouse gesture bindings with the reserved plain left/right clicks); rev 2: **Project settings** (north angle as EnergyPlus's North Axis, plan north versus true north, and the site fields); copy, cut and the **three paste modes** with the preview keys; the shortcut manager (both shortcut kinds, combos, contexts, conflicts, export/import; rev 3: the context tag on each binding, shortcuts shared across contexts such as the arrow keys for nudge and paste side, and why a share is not a conflict); save/open; the default shortcut table and the default gesture table. Short sentences, with steps the owner can follow.
 - `packages/keymap/README.md`: final check against the code, including the gesture module.
 - `docs/ACCEPTANCE.md`: a table of A1–A14, A6.1 and A13.1, each with the test(s) that cover it, the tester's sandbox result in Firefox and Chromium, the CI Chrome result, and the owner's manual checklist (§9).
+- Rev 4: the owner guide explains the draw-box ground modifier (Alt by default, how to change it in Preferences, and K17's limits) and Open's question about unsaved changes. `docs/ACCEPTANCE.md` names T24 and T25 in the A2, A10 and A13 rows, and lists §9 item 10.
 
 **Acceptance criteria:**
 1. Every A1–A14, A6.1 and A13.1 row in `docs/ACCEPTANCE.md` names its automated tests and their results at `main`'s current head in both sandbox browsers and in CI (A12, A14). The A13.1 row names at least T6 AC 7, T7 AC 8–9, T14 AC 6–7, T15a AC 8, T17 AC 9 and T22 AC 4. Rev 3: the A9 row names at least T3 AC 5, T4 AC 13, T8 AC 8, T16 AC 2 and 7, and T15b AC 6 and 9.
@@ -1504,7 +1624,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 3. The owner guide covers every R3.8 default, every paste preview key, every default gesture binding and every toolbar command (a tester checks this against `registry.list()` and `src/prefs/gestures.ts`), and rev 2's boundary conditions and Project settings.
 4. The README links `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` (written in T23).
 
-**Files:** `README.md`, `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md`, `packages/keymap/README.md`. **Depends on:** T16, T18, T23.
+**Files:** `README.md`, `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md`, `packages/keymap/README.md`. **Depends on:** T16, T18, T23, rev 4: T24, T25, T26 (T26 edits `packages/keymap/README.md` first).
 
 ---
 
@@ -1513,7 +1633,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 | Requirement | Tasks |
 | --- | --- |
 | R1.1 browser app, Firefox and Chrome | T1, every e2e task |
-| R1.2 keymap package | T3, T4, T20, T5 |
+| R1.2 keymap package | T3, T4, T20, T5, T26 (rev 4) |
 | R1.3 CI on PRs | T1 |
 | R2.1–R2.4 command API, undo, list | T2 (+ every feature task registers its commands) |
 | R3.1, R3.6 bind anything, manager | T3, T4 (rev 3: a command with no defaults keeps its context when bound), T8, T16, T15b (preview keys) |
@@ -1526,26 +1646,26 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 | R4.1 grid, snap | T9, T21, T10 |
 | R4.2 orbit cube | T10 |
 | R4.3 middle pan, Shift+middle orbit, wheel zoom | T9 |
-| R4.4 gesture bindings in user preferences | T20, T21, T9, T10, T16 (not listed there) |
+| R4.4 gesture bindings in user preferences | T20, T21, T9, T10, T16 (not listed there), T24 (rev 4: the `drawOnGround` entry) |
 | R4.5 orbit centre | T9, T12 |
 | R4.6 responsive with 50 rooms | T18 |
-| R5.1 draw box | T11 |
+| R5.1 draw box | T11, T13 (rev 4: one ray host), T24 (rev 4: ground modifier, Q17) |
 | R5.2–R5.4 surface typing, overrides | T6, T11, T14 |
-| R5.5 selection | T12 |
+| R5.5 selection | T12, T13 (rev 4: Shift-click on empty space, mixed selections), T14, T15a (rev 4: mixed selections) |
 | R5.6–R5.9 drag, nudge, shared walls, clamp | T7, T13 |
 | R5.10 copy/cut/paste, paste modes, pipeline | T7 (duplicate), T15a, T15b, with T3/T4/T8 (contexts) and T2 (modes) |
 | R5.11 undo/redo coverage | T2, T11, T13, T14, T15a, T15b |
 | R5.12 Inspector | T14 |
 | R5.13 EnergyPlus-ready geometry: polygons, normals, vertex order, boundary conditions, partners, overlaps, kept through edits and undo/redo (rev 2) | T6 (derivation, fixtures, invariants), T7 (correct through every op, undo/redo), T11 (`surfaces()` hook), T13 (drag keeps partners), T14 (Inspector), T15a (delete, cut, paste), T17 (save/open), T18 (perf, regression), T23 (mapping note) |
 | R6.1 units | T6, T21, T14 |
-| R6.2 save/open | T17 |
+| R6.2 save/open | T17, T25 (rev 4: Open asks first, Q18) |
 | R6.3 user preferences | T2 (state), T21, T10, T17 |
 | R6.4 north angle and site (rev 2) | T2 (`Model` fields), T7 (`site.ts`, `setSiteSettings`), T17 (file), T22 (dialog and undoable command) |
-| R7.1 README, owner guide, keymap README | T5, T19 |
+| R7.1 README, owner guide, keymap README | T5, T19, T26 (rev 4: keymap README limits) |
 | R7.2 FLUID_INTERFACE.md | T23 (moved from T19 in rev 2) |
 | R7.3 ENERGYPLUS_INTERFACE.md (rev 2) | T23 |
 | R7.4 load hand-off as time series per room per design day (rev 2) | T23 |
-| A1, A2 | T6, T11 |
+| A1, A2 | T6, T11, T24 (rev 4: A2 with the ground modifier) |
 | A3 | T6, T14 |
 | A4 | T13 |
 | A5 | T12 |
@@ -1554,10 +1674,10 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 | A7 | T16 |
 | A8 | T4, T8, T12 |
 | A9 | same keys in one context are a conflict: T3 AC 5, T16 AC 2 and 7, T15b AC 6 and 9; one shortcut on two commands in different contexts is allowed and shown with both contexts: T16 AC 7 (component), T15b AC 6 and 9 (both browsers); each runs only in its own context: T4 AC 12–13, T8 AC 6 and 8, T15b AC 9; a command with no defaults keeps its context: T4 AC 13, T8 AC 8, T16 AC 7 (rev 3) |
-| A10 | T9, T10, T12, T20, T21 |
+| A10 | T9, T10, T12, T20, T21, T24 (rev 4) |
 | A11 | T1, T3, T20, T5 |
 | A12 | T2 (rule B), review of every PR, T19 |
-| A13 | T17, T21, T10 |
+| A13 | T17, T21, T10, T25 (rev 4) |
 | A13.1 (rev 2) | boundary conditions shown: T14 AC 6; partners and overlaps incl. a partly shared wall: T6 AC 7, T14 AC 6; moving, resizing, deleting and undoing: T7 AC 7–9, T13 AC 3, T14 AC 7, T15a AC 8; north angle and site survive save and open: T17 AC 7 and 9, T22 AC 4; walk: T19 |
 | A14 | T1, T19 |
 
@@ -1576,6 +1696,7 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 7. Rev 2 (R6.4): open Project settings (`p s`), enter a north angle and your site, save the project, reload and open it: are the values there? Does one Ctrl+Z undo a settings change? Does the dialog make clear that Phase 1 stores these only for a later EnergyPlus export?
 8. Rev 2 (R7.3, R7.4): read `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md`. Do they match your direction on loads (monthly heating and cooling design days, time series per room)? Which heating design-day option should the loads phase start with?
 9. Rev 3 (R3.9, A9): open the shortcut manager (`k m`) and search by keys for ArrowLeft. Do you see both Nudge left (Global) and Side left (Paste preview), and is it clear that sharing a key across contexts is fine while the same key twice in one context is a conflict? Bind PageUp, which the paste preview uses for "above", to Nudge up as well: does PageUp nudge normally, and does it still move the ghost above during paste adjacent?
+10. Rev 4 (Q17, Q18): draw a room, then start a new box on its roof, near an edge: does it stack? Hold Option (Alt) on the first press over the roof: does the box start on the ground? Make an edit, then Open a file: are you asked first, and does Cancel keep your work?
 
 ---
 
@@ -1599,6 +1720,7 @@ These go in `docs/ACCEPTANCE.md` (T19) as checklist O1. The owner runs them on t
 | K14 | (rev 2) SPEC R5.13 says each surface is "stored" as a polygon; this plan derives it (D26) | The polygon, normal, boundary and partners are a pure function of the stored rooms, exposed through one model API, and cannot disagree with them. The owner can still ask for a derived block in the file (Q12) |
 | K15 | (rev 2) A later export needs things Phase 1 does not model: split pieces, below-grade walls, constructions, unique EnergyPlus names | Phase 1 keeps the data the split needs (overlaps in each surface's plane, D28). T23 lists the rest as open questions for the loads phase |
 | K16 | (rev 2) Spawn takes an IDF at a pinned EnergyPlus version, not epJSON (V6) | Not a Phase 1 concern. T23 records the conversion step and the version question |
+| K17 | (rev 4) The `drawOnGround` default, Alt+left, may not reach the page everywhere. Some Linux desktops move windows on Alt+drag, ChromeOS turns Alt+click into a right click, and Firefox on Windows and Linux shows its menu bar when Alt is pressed and released alone | The owner's Mac is the main target, and Option+click is free there (§9 item 10). Alt is held together with a click, not alone; T24 AC 6 checks that the next key still reaches the app. Users elsewhere rebind it in Preferences, which shows what the browser delivers (K10). The sandbox probe ran without a window manager, so it cannot show desktop effects |
 
 ---
 
@@ -1624,5 +1746,7 @@ The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are rec
 | Q14 | (rev 2) How should site and north angle be edited? SPEC says "a project settings panel" | **A modal Project settings dialog** (`p s`, toolbar), with one Save = one undo step, as defaulted (approved 2026-12-08) | D32, §3.14, T22 |
 | Q15 | (rev 2) Which direction does `northAngle` measure? SPEC gives only "degrees, default 0" | **EnergyPlus's Building North Axis**: clockwise from true north to the model's +y, as defaulted (approved 2026-12-08), so a later export copies it unchanged | V4, D31, §3.14, T23 |
 | Q16 | (rev 3; raised in the T3 assessment, PR #8) Where does a command's keyboard context come from when the command has no default shortcut? T3 takes it from the default bindings, so such a command would land in `global` when the user binds it | **The context is command metadata** (`keyContext`), and `BindingTable` takes an optional command → context map, as the architect recommended (owner, 2026-12-08; also SPEC R3.9, Spec amendment 3). T4 adds the map, and T8 passes it in from the registry. T3 does not change | §3.3, D34, T4, T5, T8, T16 |
+| Q17 | (rev 4; from the T11 and T12 assessments) A first draw-box press on a roof edge stacks a new room, because edges are inclusive. How does the user start a box on the ground right next to a room? | **C (2026-12-09, raymaker27): keep inclusive roof edges, and holding a modifier on the first press draws on the ground.** The modifier is Alt by default and is a Preferences entry under the gesture rules (D39) | §3.6, §3.9, D39, D40, K17, T13, T24 |
+| Q18 | (rev 4; from the T17 assessment) Should Open ask before it discards unsaved changes, as New does? | **Yes (2026-12-09, raymaker27).** It asks "Discard the changes to the current project?" after a file is chosen and read, and before it loads. Cancel changes nothing | §3.8, D41, T25 |
 
-**Remaining open questions:** none. Revision 3 raises no new question: R3.9, R3.6 and A9 settle the manager's behaviour, and D34 and D35 record how the plan builds it.
+**Remaining open questions:** none blocks T13. Revision 3 raised no new question. Revision 4 records Q17 and Q18 (owner, 2026-12-09) and makes the other rev 4 choices itself (D36–D45). Three of them change behaviour the owner may want to check in review: a paste preview now cancels a press in progress instead of letting it finish (D36 n2); with rooms and surfaces both selected, the arrow keys move only the rooms (D38); and Alt is the default ground modifier (D39, K17).
