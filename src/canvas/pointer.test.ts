@@ -427,3 +427,81 @@ describe('one snapped ground point for tool events and the tracker', () => {
     expect(r.controller.position.distanceTo(expected)).toBeLessThan(1e-6);
   });
 });
+
+describe('press ownership: moves (D36 n1)', () => {
+  function swap() {
+    const mk = (id: 'select' | 'drawBox'): Tool => ({
+      id,
+      pointerDown: vi.fn(),
+      pointerMove: vi.fn(),
+      pointerUp: vi.fn(),
+      click: vi.fn(),
+      cancel: vi.fn(),
+    });
+    const first = mk('select');
+    const second = mk('drawBox');
+    let active = first;
+    const router = new PointerRouter({
+      controller: new CameraController(),
+      gestureFor: () => null,
+      pivot: () => ({ x: 0, y: 0, z: 0 }),
+      zoomAnchor: () => ({ x: 0, y: 0, z: 0 }),
+      viewportHeight: () => 600,
+      tool: () => active,
+      toolsEnabled: () => true,
+      ground: () => ({ x: 1, y: 2 }),
+    });
+    return { router, first, second, use: (t: Tool) => (active = t) };
+  }
+
+  it('after the active tool changes, the press sends its moves, up and click to the owner only', () => {
+    const { router, first, second, use } = swap();
+    router.pointerDown(input());
+    router.pointerMove(input({ x: 101 }));
+    use(second);
+    router.pointerMove(input({ x: 102 }));
+    router.pointerMove(input({ x: 150 }));
+    router.pointerUp(input({ x: 150 }));
+    expect(first.pointerMove).toHaveBeenCalledTimes(3);
+    expect(first.pointerUp).toHaveBeenCalledTimes(1);
+    expect(second.pointerMove).not.toHaveBeenCalled();
+    expect(second.pointerUp).not.toHaveBeenCalled();
+    expect(second.click).not.toHaveBeenCalled();
+    // The tool that got the click is the owner too: a still press clicks the owner.
+    router.pointerDown(input());
+    use(first);
+    router.pointerUp(input());
+    expect(second.click).toHaveBeenCalledTimes(1);
+    expect(first.pointerUp).toHaveBeenCalledTimes(1); // still only the first press's release
+    expect(first.click).not.toHaveBeenCalled();
+  });
+
+  it('moves with no button down go to the active tool', () => {
+    const { router, first, second, use } = swap();
+    router.pointerMove(input({ x: 5 }));
+    expect(first.pointerMove).toHaveBeenCalledTimes(1);
+    use(second);
+    router.pointerMove(input({ x: 6 }));
+    expect(second.pointerMove).toHaveBeenCalledTimes(1);
+    expect(first.pointerMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press that no tool got gives no moves to a tool that appears later', () => {
+    const tool: Tool = { id: 'select', pointerMove: vi.fn() };
+    let enabled = false;
+    const router = new PointerRouter({
+      controller: new CameraController(),
+      gestureFor: () => null,
+      pivot: () => ({ x: 0, y: 0, z: 0 }),
+      zoomAnchor: () => ({ x: 0, y: 0, z: 0 }),
+      viewportHeight: () => 600,
+      tool: () => tool,
+      toolsEnabled: () => enabled,
+      ground: () => null,
+    });
+    router.pointerDown(input());
+    enabled = true;
+    router.pointerMove(input({ x: 120 }));
+    expect(tool.pointerMove).not.toHaveBeenCalled();
+  });
+});

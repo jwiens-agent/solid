@@ -2,17 +2,18 @@
 // plane is the ground, or the top face under the first press, so drawing on a roof stacks a room
 // (A2). The tool keeps its gesture in a small observable of its own, not in the store; only the
 // confirm writes, through `room.drawBox`. Esc abandons the gesture and adds no undo step.
-import { PerspectiveCamera, Vector3 } from 'three';
 import type { GroundPoint } from '../../core/command';
 import { registry } from '../../core/registry';
 import { getState, subscribe } from '../../core/store';
-import { DRAG_THRESHOLD_PX, groundPointAt, viewportNdc, type GroundSource } from '../pointer';
-import { snapPoint } from '../grid';
+import { DRAG_THRESHOLD_PX } from '../pointer';
+import { groundAt, hasPickHost, pickSurface, rayAt, type PickRay } from '../picking';
+import { deriveSurfaces } from '../../model/surfaces';
 
 import { FOOT, formatLength, parseLength } from '../../model/units';
 import { round6 } from '../../model/geometry';
 import type { Room } from '../../model/types';
 import { registerTool, type Tool, type ToolPointerEvent } from './types';
+import { isSelectDragActive } from './select';
 
 export type DrawPhase = 'idle' | 'down' | 'second' | 'height';
 
@@ -91,97 +92,22 @@ export function parseHeight(text: string): HeightResult {
   return r;
 }
 
-export interface Ray {
-  origin: { x: number; y: number; z: number };
-  dir: { x: number; y: number; z: number };
-}
-
-/** What the tool needs from the viewport. Unit tests run without one. */
-export interface DrawBoxHost {
-  /** The snapped point under a viewport position on the horizontal plane at elevation z. */
-  groundAt(x: number, y: number, z: number): GroundPoint | null;
-  rayAt(x: number, y: number): Ray | null;
-}
-
-let host: DrawBoxHost | null = null;
-
-export function bindDrawBoxHost(next: DrawBoxHost | null): void {
-  host = next;
-}
-
-const scratchNear = new Vector3();
-
-/** The host for a viewport's camera, built from the same source as the ground resolver. */
-export function createDrawBoxHost(src: GroundSource): DrawBoxHost {
-  const ndc = (x: number, y: number) => viewportNdc(x, y, src.size());
-  return {
-    groundAt(x, y, z) {
-      src.sync();
-      const p = ndc(x, y);
-      const hit = groundPointAt(src.camera as PerspectiveCamera, p.x, p.y, z);
-      return hit ? snapPoint(hit, src.settings()) : null;
-    },
-    rayAt(x, y) {
-      src.sync();
-      const p = ndc(x, y);
-      scratchNear.set(p.x, p.y, 0.5).unproject(src.camera);
-      const o = src.camera.position;
-      return {
-        origin: { x: o.x, y: o.y, z: o.z },
-        dir: { x: scratchNear.x - o.x, y: scratchNear.y - o.y, z: scratchNear.z - o.z },
-      };
-    },
-  };
-}
+/** The ray type, shared with picking. */
+export type Ray = PickRay;
 
 /**
  * The elevation of the top face a press lands on, or null for the ground. The nearest hit
- * among all six faces of every room box decides: a top face gives its elevation, a wall (or
- * nothing) gives the ground, so a taller room hides the roof behind it. Edges are inclusive.
+ * (picking's helper, D40) decides: a top face gives its elevation, a wall (or nothing) gives
+ * the ground, so a taller room hides the roof behind it. Edges are inclusive, and a ray exactly
+ * through a roof edge gives the roof.
  */
 export function pickTopElevation(rooms: readonly Room[], ray: Ray): number | null {
-  const org = [ray.origin.x, ray.origin.y, ray.origin.z];
-  const dir = [ray.dir.x, ray.dir.y, ray.dir.z];
-  let best: { t: number; top: number | null } | null = null;
-  for (const r of rooms) {
-    const lo = [r.x, r.y, r.base];
-    const hi = [r.x + r.width, r.y + r.depth, round6(r.base + r.height)];
-    let tMin = 0;
-    let tMax = Infinity;
-    let enter = -1; // axis of the entry face
-    let miss = false;
-    for (let i = 0; i < 3; i++) {
-      const o = org[i] ?? 0;
-      const d = dir[i] ?? 0;
-      const l = lo[i] ?? 0;
-      const h = hi[i] ?? 0;
-      if (Math.abs(d) < 1e-12) {
-        if (o < l || o > h) {
-          miss = true;
-          break;
-        }
-        continue;
-      }
-      let t1 = (l - o) / d;
-      let t2 = (h - o) / d;
-      if (t1 > t2) [t1, t2] = [t2, t1];
-      // On a tie (a ray through an edge) the top face wins: top edges are inclusive.
-      if (t1 > tMin || (i === 2 && t1 === tMin && (dir[2] ?? 0) < 0)) {
-        tMin = t1;
-        enter = i;
-      }
-      if (t2 < tMax) tMax = t2;
-      if (tMin > tMax) {
-        miss = true;
-        break;
-      }
-    }
-    if (miss || !(tMax > 0) || !Number.isFinite(tMin)) continue;
-    // Entry through the top face: the ray comes down onto it.
-    const top = enter === 2 && (dir[2] ?? 0) < 0 ? (hi[2] ?? null) : null;
-    if (!best || tMin < best.t) best = { t: tMin, top };
-  }
-  return best ? best.top : null;
+  if (!(ray.dir.z < 0)) return null;
+  const model = { ...getState().project.model, rooms };
+  const hit = pickSurface(deriveSurfaces(model).all, ray);
+  if (!hit || hit.face !== 'top') return null;
+  const room = rooms.find((r) => r.id === hit.roomId);
+  return room ? round6(room.base + room.height) : null;
 }
 
 export interface Footprint {
@@ -212,7 +138,7 @@ export function previewBox(
 }
 
 function pointAt(e: ToolPointerEvent): GroundPoint | null {
-  if (host) return host.groundAt(e.x, e.y, state.base);
+  if (hasPickHost()) return groundAt(e.x, e.y, state.base);
   return state.base === 0 ? e.ground : null;
 }
 
@@ -261,7 +187,7 @@ export const drawBoxTool: Tool = {
     const at = { x: e.x, y: e.y };
     if (state.phase === 'idle') {
       let base = 0;
-      const ray = host?.rayAt(e.x, e.y);
+      const ray = rayAt(e.x, e.y);
       if (ray) base = pickTopElevation(getState().project.model.rooms, ray) ?? 0;
       downXY = at;
       set({ base });
@@ -316,6 +242,8 @@ export function attachDrawBoxKeys(target: Window = window): () => void {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const s = getState();
     if (s.tool !== 'drawBox' || s.dialog !== null) return;
+    // A select drag that was started before the tool switched keeps Esc (D36): it cancels first.
+    if (isSelectDragActive()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     cancelDraw();

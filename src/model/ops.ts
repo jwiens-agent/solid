@@ -18,6 +18,7 @@ import { FACE_ORDER, faceBounds, faceNormal, createRoom, isFaceKey, isSurfaceTyp
 import type { RoomInit } from './room';
 import { normalizeNorthAngle, sameSite, validateSite } from './site';
 import { deriveSurfaces, surfaceId } from './surfaces';
+import type { SurfaceSet } from './surfaces';
 import type { FaceKey, Model, Room, Site, SurfaceType } from './types';
 
 /** A room, or just its id. */
@@ -124,6 +125,34 @@ const FACE_DIM: Record<FaceKey, readonly [Dim, 1 | -1]> = {
 };
 
 /**
+ * The partner set of a surface (D10): the surface itself and everything reachable over
+ * partner links, breadth-first, starting with the surface. `pushFace` moves the whole set.
+ */
+export function partnerSet(
+  set: SurfaceSet,
+  roomId: string,
+  face: FaceKey,
+): { roomId: string; face: FaceKey }[] {
+  const start = set.get(surfaceId(roomId, face));
+  if (!start) throw new RangeError(`No surface ${roomId}:${face}`);
+  const members: { roomId: string; face: FaceKey }[] = [];
+  const seen: Record<string, true> = Object.create(null);
+  const queue = [start];
+  seen[start.id] = true;
+  while (queue.length > 0) {
+    const s = queue.shift()!;
+    members.push({ roomId: s.roomId, face: s.face });
+    for (const p of s.partners) {
+      if (p.surfaceId in seen) continue;
+      seen[p.surfaceId] = true;
+      const next = set.get(p.surfaceId);
+      if (next) queue.push(next);
+    }
+  }
+  return members;
+}
+
+/**
  * Push a face by `distance` metres along its outward normal (positive grows the room,
  * negative pulls in).
  *
@@ -153,21 +182,7 @@ export function pushFace(
   const start = set.get(surfaceId(roomId, face));
   if (!start) throw new RangeError(`No surface ${roomId}:${face}`);
 
-  // Partner set: transitive closure over partner links.
-  const members: { roomId: string; face: FaceKey }[] = [];
-  const seen: Record<string, true> = Object.create(null);
-  const queue = [start];
-  seen[start.id] = true;
-  while (queue.length > 0) {
-    const s = queue.shift()!;
-    members.push({ roomId: s.roomId, face: s.face });
-    for (const p of s.partners) {
-      if (p.surfaceId in seen) continue;
-      seen[p.surfaceId] = true;
-      const next = set.get(p.surfaceId);
-      if (next) queue.push(next);
-    }
-  }
+  const members = partnerSet(set, roomId, face);
 
   // Per room and dimension: how the size changes per unit of world movement.
   const coeff: Record<string, Record<Dim, number>> = Object.create(null);

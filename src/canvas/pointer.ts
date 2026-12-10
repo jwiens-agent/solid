@@ -278,7 +278,8 @@ export class PointerRouter {
       this.drive(a, dx, dy);
     } else {
       if (Math.hypot(input.x - a.down.x, input.y - a.down.y) > DRAG_THRESHOLD_PX) a.moved = true;
-      this.sendMove(input);
+      // The owner of the press gets its moves, whatever tool is active now (D36 n1).
+      this.sendMoveTo(input, a.tool);
     }
   }
 
@@ -352,8 +353,12 @@ export class PointerRouter {
     return tool;
   }
 
+  /** A move with no button down goes to the active tool. */
   private sendMove(input: PointerInput): void {
-    const tool = this.tool();
+    this.sendMoveTo(input, this.tool());
+  }
+
+  private sendMoveTo(input: PointerInput, tool: Tool | undefined): void {
     if (!tool) return;
     this.counts.move++;
     tool.pointerMove?.(toolEvent(input, this.deps.ground(input.x, input.y)));
