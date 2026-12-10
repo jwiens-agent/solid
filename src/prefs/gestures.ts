@@ -9,7 +9,7 @@ import {
 } from '@solid/keymap';
 import type { UserPrefs } from '../core/state';
 
-export const GESTURES = ['pan', 'orbit', 'zoom'] as const;
+export const GESTURES = ['pan', 'orbit', 'zoom', 'drawOnGround'] as const;
 export type GestureId = (typeof GESTURES)[number];
 
 /** Built-in defaults (§3.9). R4.3: middle drag pans, Shift+middle orbits. */
@@ -17,10 +17,34 @@ export const DEFAULT_GESTURES: Readonly<Record<GestureId, readonly string[]>> = 
   pan: Object.freeze(['Middle']),
   orbit: Object.freeze(['Shift+Middle']),
   zoom: Object.freeze(['Ctrl+Middle']),
+  // Not a camera gesture: a tool modifier read by draw box on its first press (D39).
+  drawOnGround: Object.freeze(['Alt+Left']),
 });
 
 /** A plain left or right button is for selection and context actions (R4.4). */
 export const isReserved: (c: GestureChord) => boolean = plainButtons('left', 'right');
+
+export const CAMERA_GESTURES = ['pan', 'orbit', 'zoom'] as const;
+export type CameraGestureId = (typeof CAMERA_GESTURES)[number];
+
+export const DRAW_ON_GROUND_MESSAGE =
+  'Draw box on the ground needs the left button and a modifier.';
+
+/** Draw on the ground is the left button with at least one modifier (D39). */
+export function isDrawOnGroundChord(c: GestureChord): boolean {
+  return c.button === 'left' && (c.ctrl || c.alt || c.shift || c.meta);
+}
+
+/** The camera gesture bound to this chord, or null. Never returns `drawOnGround`. */
+export function cameraGestureFor(prefs: UserPrefs, chord: GestureChord): CameraGestureId | null {
+  const id = gestureTable(prefs).gestureFor(chord);
+  return (CAMERA_GESTURES as readonly string[]).includes(id ?? '') ? (id as CameraGestureId) : null;
+}
+
+/** True when the chord is bound to `drawOnGround` in these prefs. */
+export function isDrawOnGroundPress(prefs: UserPrefs, chord: GestureChord): boolean {
+  return gestureTable(prefs).gestureFor(chord) === 'drawOnGround';
+}
 
 export function isGestureId(id: unknown): id is GestureId {
   return typeof id === 'string' && (GESTURES as readonly string[]).includes(id);
@@ -81,6 +105,9 @@ export function checkGestureChords(gesture: unknown, chords: unknown): ChordsChe
       };
     }
     const formatted = formatGestureChord(chord);
+    if (gesture === 'drawOnGround' && !isDrawOnGroundChord(chord)) {
+      return { ok: false, message: DRAW_ON_GROUND_MESSAGE };
+    }
     if (isReserved(chord)) {
       return {
         ok: false,

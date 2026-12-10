@@ -23,6 +23,7 @@ const DEFAULTS: Draft['gestures'] = {
   pan: [...DEFAULT_GESTURES.pan],
   orbit: [...DEFAULT_GESTURES.orbit],
   zoom: [...DEFAULT_GESTURES.zoom],
+  drawOnGround: [...DEFAULT_GESTURES.drawOnGround],
 };
 
 /**

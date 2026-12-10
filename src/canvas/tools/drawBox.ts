@@ -1,12 +1,14 @@
 // The draw box tool (PLAN §3.6, R5.1). Two corners on the work plane, then a height. The work
 // plane is the ground, or the top face under the first press, so drawing on a roof stacks a room
-// (A2). The tool keeps its gesture in a small observable of its own, not in the store; only the
+// (A2). Holding the `drawOnGround` modifier on the first press starts on the ground instead (D39). The tool keeps its gesture in a small observable of its own, not in the store; only the
 // confirm writes, through `room.drawBox`. Esc abandons the gesture and adds no undo step.
 import type { GroundPoint } from '../../core/command';
 import { registry } from '../../core/registry';
 import { getState, subscribe } from '../../core/store';
 import { DRAG_THRESHOLD_PX } from '../pointer';
 import { groundAt, hasPickHost, pickSurface, rayAt, type PickRay } from '../picking';
+import { gestureChordFromEvent } from '@solid/keymap';
+import { isDrawOnGroundPress } from '../../prefs/gestures';
 import { deriveSurfaces } from '../../model/surfaces';
 
 import { FOOT, formatLength, parseLength } from '../../model/units';
@@ -101,8 +103,12 @@ export type Ray = PickRay;
  * the ground, so a taller room hides the roof behind it. Edges are inclusive, and a ray exactly
  * through a roof edge gives the roof.
  */
-export function pickTopElevation(rooms: readonly Room[], ray: Ray): number | null {
-  if (!(ray.dir.z < 0)) return null;
+export function pickTopElevation(
+  rooms: readonly Room[],
+  ray: Ray,
+  onGround = false,
+): number | null {
+  if (onGround || !(ray.dir.z < 0)) return null;
   const model = { ...getState().project.model, rooms };
   const hit = pickSurface(deriveSurfaces(model).all, ray);
   if (!hit || hit.face !== 'top') return null;
@@ -187,8 +193,12 @@ export const drawBoxTool: Tool = {
     const at = { x: e.x, y: e.y };
     if (state.phase === 'idle') {
       let base = 0;
+      // The ground modifier (D39) is read on the first press only: the chord of this press is
+      // checked against the gesture table. Later modifier changes do nothing.
+      const chord = gestureChordFromEvent(e);
+      const onGround = chord !== null && isDrawOnGroundPress(getState().prefs, chord);
       const ray = rayAt(e.x, e.y);
-      if (ray) base = pickTopElevation(getState().project.model.rooms, ray) ?? 0;
+      if (ray) base = pickTopElevation(getState().project.model.rooms, ray, onGround) ?? 0;
       downXY = at;
       set({ base });
       const p = pointAt(e);

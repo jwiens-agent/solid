@@ -108,7 +108,8 @@ interface SetGesturesArgs {
 registry.register<SetGesturesArgs>({
   id: 'prefs.setGestures',
   name: 'Set mouse gesture',
-  description: 'Bind chords such as "Alt+Right" to pan, orbit or zoom.',
+  description:
+    'Bind chords such as "Alt+Right" to pan, orbit or zoom, or "Alt+Left" to drawOnGround (hold while starting a box to draw on the ground; left button plus a modifier only).',
   category: 'Preferences',
   parseArgs: (raw) => {
     const o = plainObject(raw, 'prefs.setGestures arguments');

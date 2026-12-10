@@ -158,7 +158,12 @@ describe('PreferencesDialog Save and Esc', () => {
         units: 'SI',
         gridSize: 0.5,
         snap: false,
-        gestures: { pan: ['Middle'], orbit: ['Alt+Right'], zoom: ['Ctrl+Middle'] },
+        gestures: {
+          pan: ['Middle'],
+          orbit: ['Alt+Right'],
+          zoom: ['Ctrl+Middle'],
+          drawOnGround: ['Alt+Left'],
+        },
       },
     ]);
   });

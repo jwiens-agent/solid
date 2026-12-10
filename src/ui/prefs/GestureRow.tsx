@@ -4,7 +4,16 @@ import { chordFromPress } from './draft';
 import styles from './Preferences.module.css';
 import type { GestureChord } from '@solid/keymap';
 
-const LABELS: Record<GestureId, string> = { pan: 'Pan', orbit: 'Orbit', zoom: 'Zoom' };
+const LABELS: Record<GestureId, string> = {
+  pan: 'Pan',
+  orbit: 'Orbit',
+  zoom: 'Zoom',
+  drawOnGround: 'Draw box on the ground',
+};
+
+const HINTS: Partial<Record<GestureId, string>> = {
+  drawOnGround: 'Hold while you start a box to draw on the ground, even over a roof.',
+};
 
 interface Props {
   id: GestureId;
@@ -17,12 +26,13 @@ interface Props {
 
 /** One gesture: its chips and a capture area that turns a real mouse press into a chip. */
 export function GestureRow({ id, chords, conflict, onAdd, onRemove }: Props) {
+  const wide = id === 'drawOnGround';
   const [refusal, setRefusal] = useState<string | null>(null);
 
   const press = (e: PointerEvent<HTMLDivElement>) => {
     // Middle press would scroll, right press would open a menu.
     e.preventDefault();
-    const result = chordFromPress(e);
+    const result = chordFromPress(e, id);
     if (!result.ok) {
       setRefusal(result.message);
       return;
@@ -33,12 +43,20 @@ export function GestureRow({ id, chords, conflict, onAdd, onRemove }: Props) {
   const swallow = (e: MouseEvent) => e.preventDefault();
 
   return (
-    <li className={styles.gesture} data-testid={`gesture-row-${id}`}>
-      <span className={styles.gestureName}>{LABELS[id]}</span>
+    <li className={wide ? styles.gestureWide : styles.gesture} data-testid={`gesture-row-${id}`}>
+      <span className={wide ? styles.gestureNameWide : styles.gestureName}>{LABELS[id]}</span>
+      {HINTS[id] && (
+        <small className={styles.hint} data-testid={`hint-${id}`}>
+          {HINTS[id]}
+        </small>
+      )}
       <span className={styles.chips}>
         {chords.length === 0 && (
           <span className={styles.unbound} data-testid={`nobinding-${id}`}>
-            {LABELS[id]} has no mouse binding; use the orbit cube or the view shortcuts
+            {LABELS[id]}{' '}
+            {id === 'drawOnGround'
+              ? 'has no mouse binding; a box started on a roof stacks on it'
+              : 'has no mouse binding; use the orbit cube or the view shortcuts'}
           </span>
         )}
         {chords.map((text) => (

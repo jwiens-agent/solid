@@ -8,7 +8,14 @@ import {
 } from '@solid/keymap';
 import { formatLength, parseLength, type UnitSystem } from '../../model/units';
 import type { AppState } from '../../core/state';
-import { GESTURES, gestureTable, isReserved, type GestureId } from '../../prefs/gestures';
+import {
+  DRAW_ON_GROUND_MESSAGE,
+  GESTURES,
+  gestureTable,
+  isDrawOnGroundChord,
+  isReserved,
+  type GestureId,
+} from '../../prefs/gestures';
 
 export type Units = 'IP' | 'SI';
 
@@ -60,15 +67,21 @@ export function withUnits(d: Draft, units: Units): Draft {
 export type ChipResult = { ok: true; draft: Draft } | { ok: false; message: string };
 
 /** What a mouse press in the capture area means as a chord, or why it is refused. */
-export function chordFromPress(e: {
-  button: number;
-  ctrlKey: boolean;
-  altKey: boolean;
-  shiftKey: boolean;
-  metaKey: boolean;
-}): { ok: true; chord: GestureChord } | { ok: false; message: string } {
+export function chordFromPress(
+  e: {
+    button: number;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+    metaKey: boolean;
+  },
+  gesture?: GestureId,
+): { ok: true; chord: GestureChord } | { ok: false; message: string } {
   const chord = gestureChordFromEvent(e);
   if (chord === null) return { ok: false, message: 'That mouse button cannot be used.' };
+  if (gesture === 'drawOnGround' && !isDrawOnGroundChord(chord)) {
+    return { ok: false, message: DRAW_ON_GROUND_MESSAGE };
+  }
   if (isReserved(chord)) {
     return {
       ok: false,

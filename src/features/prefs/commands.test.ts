@@ -130,6 +130,17 @@ describe('prefs.setGestures and prefs.resetGestures (T21 AC3)', () => {
     expect(getState().prefs.gestures).toEqual({});
   });
 
+  it('drawOnGround takes the left button with a modifier only (T24)', () => {
+    for (const c of ['Alt+Middle', 'Alt+Right', 'Left']) {
+      const r = set('drawOnGround', [c]);
+      expect(r).toMatchObject({ ran: false, reason: 'bad-args' });
+      expect(r.message).toContain('Draw box on the ground needs the left button and a modifier.');
+    }
+    expect(set('drawOnGround', ['Ctrl+Shift+Left']).ran).toBe(true);
+    expect(getState().prefs.gestures).toEqual({ drawOnGround: ['Ctrl+Shift+Left'] });
+    expect(registry.get('prefs.setGestures')?.description).toContain('drawOnGround');
+  });
+
   it('refuses a chord already bound to another gesture, and names it', () => {
     const r = set('orbit', ['Middle']);
     expect(r).toMatchObject({ ran: false, reason: 'bad-args' });
@@ -160,9 +171,9 @@ describe('prefs.setGestures and prefs.resetGestures (T21 AC3)', () => {
 
   it('accepts Middle for another gesture after pan is moved off it', () => {
     expect(set('orbit', ['Middle']).ran).toBe(false);
-    expect(set('pan', ['Alt+Left']).ran).toBe(true);
+    expect(set('pan', ['Alt+Shift+Left']).ran).toBe(true);
     expect(set('orbit', ['Middle']).ran).toBe(true);
-    expect(getState().prefs.gestures).toEqual({ pan: ['Alt+Left'], orbit: ['Middle'] });
+    expect(getState().prefs.gestures).toEqual({ pan: ['Alt+Shift+Left'], orbit: ['Middle'] });
   });
 
   it('allows an unbound gesture (empty list)', () => {

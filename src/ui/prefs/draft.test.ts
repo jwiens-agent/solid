@@ -34,7 +34,12 @@ describe('draft', () => {
     expect(d.snap).toBe(true);
     expect(d.gridMetres).toBeCloseTo(0.3048, 9);
     expect(d.gridText).toBe("1'");
-    expect(d.gestures).toEqual({ pan: ['Middle'], orbit: ['Shift+Middle'], zoom: ['Ctrl+Middle'] });
+    expect(d.gestures).toEqual({
+      pan: ['Middle'],
+      orbit: ['Shift+Middle'],
+      zoom: ['Ctrl+Middle'],
+      drawOnGround: ['Alt+Left'],
+    });
     expect(canSave(d)).toBe(true);
   });
 
@@ -102,7 +107,12 @@ describe('draft', () => {
       units: 'SI',
       gridSize: 0.5,
       snap: false,
-      gestures: { pan: ['Middle'], orbit: ['Shift+Middle'], zoom: ['Ctrl+Middle'] },
+      gestures: {
+        pan: ['Middle'],
+        orbit: ['Shift+Middle'],
+        zoom: ['Ctrl+Middle'],
+        drawOnGround: ['Alt+Left'],
+      },
     });
   });
 });
