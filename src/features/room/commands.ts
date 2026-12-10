@@ -1,5 +1,6 @@
 import { registry } from '../../core/registry';
-import { addRoom } from '../../model/ops';
+import type { CommandContext } from '../../core/command';
+import { addRoom, setRoomProps, type RoomProps } from '../../model/ops';
 import type { Room } from '../../model/types';
 
 export interface DrawBoxArgs {
@@ -57,4 +58,130 @@ registry.register<DrawBoxArgs>({
   },
   defaultKeys: ['b'],
   toolbar: { group: 'tool', order: 20 },
+});
+
+// ---------------------------------------------------------------- Inspector (PLAN T14)
+// Property commands. With arguments they edit the named room (one undo step; metres). Without,
+// they focus the Inspector field, which is available when exactly one item is selected.
+
+/** The room the Inspector shows: the one selected item's room, else null. */
+export function inspectedRoomId(ctx: CommandContext): string | null {
+  const sel = ctx.state.selection;
+  return sel.length === 1 ? sel[0]!.roomId : null;
+}
+
+const hasRoom = (ctx: CommandContext, id: string) =>
+  ctx.state.project.model.rooms.some((r) => r.id === id);
+
+function record(raw: unknown, name: string, shape: string): Record<string, unknown> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error(`${name} needs ${shape}`);
+  }
+  return raw as Record<string, unknown>;
+}
+
+function roomIdOf(o: Record<string, unknown>): string {
+  if (typeof o.roomId !== 'string' || o.roomId === '') throw new Error('roomId must be a string');
+  return o.roomId;
+}
+
+function metres(o: Record<string, unknown>, key: string, positive: boolean): number {
+  const v = Object.hasOwn(o, key) ? o[key] : undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${key} must be a number`);
+  if (positive && !(v > 0)) throw new Error(`${key} must be above zero`);
+  return v;
+}
+
+interface RoomArgs {
+  roomId: string;
+}
+
+function registerProp<A extends RoomArgs>(spec: {
+  id: string;
+  name: string;
+  field: string;
+  what: string;
+  shape: string;
+  parse(o: Record<string, unknown>): Omit<A, 'roomId'>;
+  props(a: A): RoomProps;
+  label: string;
+}): void {
+  registry.register<A>({
+    id: spec.id,
+    name: spec.name,
+    description: `Set a room's ${spec.what}. ${spec.shape} (lengths in metres) edits that room as one undo step. Without arguments, focuses the Inspector field for the selected room.`,
+    category: 'Room',
+    parseArgs: (raw) => {
+      const o = record(raw, spec.id, spec.shape);
+      return { roomId: roomIdOf(o), ...spec.parse(o) } as A;
+    },
+    isEnabled: (ctx, args) => (args ? hasRoom(ctx, args.roomId) : inspectedRoomId(ctx) !== null),
+    run: (ctx, args) => {
+      if (args === undefined) {
+        ctx.ui.focusField(spec.field);
+        return;
+      }
+      ctx.transact(spec.label, (m) => setRoomProps(m, args.roomId, spec.props(args)));
+    },
+  });
+}
+
+registerProp<RoomArgs & { name: string }>({
+  id: 'room.setName',
+  name: 'Set room name',
+  field: 'room.name',
+  what: 'name',
+  shape: '{ roomId, name }',
+  label: 'Set room name',
+  parse: (o) => {
+    if (typeof o.name !== 'string' || o.name.trim() === '') {
+      throw new Error('name must be text that is not empty');
+    }
+    return { name: o.name };
+  },
+  props: (a) => ({ name: a.name }),
+});
+
+registerProp<RoomArgs & { base: number }>({
+  id: 'room.setBaseElevation',
+  name: 'Set base elevation',
+  field: 'room.base',
+  what: 'base elevation',
+  shape: '{ roomId, base }',
+  label: 'Set base elevation',
+  parse: (o) => ({ base: metres(o, 'base', false) }),
+  props: (a) => ({ base: a.base }),
+});
+
+registerProp<RoomArgs & { height: number }>({
+  id: 'room.setHeight',
+  name: 'Set room height',
+  field: 'room.height',
+  what: 'height',
+  shape: '{ roomId, height }',
+  label: 'Set room height',
+  parse: (o) => ({ height: metres(o, 'height', true) }),
+  props: (a) => ({ height: a.height }),
+});
+
+registerProp<RoomArgs & { width?: number; depth?: number }>({
+  id: 'room.setSize',
+  name: 'Set room size',
+  field: 'room.width',
+  what: 'width and depth',
+  shape: '{ roomId, width?, depth? } (at least one)',
+  label: 'Set room size',
+  parse: (o) => {
+    const out: { width?: number; depth?: number } = {};
+    if (o.width !== undefined) out.width = metres(o, 'width', true);
+    if (o.depth !== undefined) out.depth = metres(o, 'depth', true);
+    if (out.width === undefined && out.depth === undefined) {
+      throw new Error('room.setSize needs a width or a depth');
+    }
+    return out;
+  },
+  props: (a) => ({
+    ...(a.width !== undefined ? { width: a.width } : {}),
+    ...(a.depth !== undefined ? { depth: a.depth } : {}),
+  }),
 });
