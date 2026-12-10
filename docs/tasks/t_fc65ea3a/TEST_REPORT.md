@@ -32,3 +32,13 @@ Handoff was accurate. Port 4173 was free for me, so no config copy was needed.
 
 ## CI
 Run 48574049931 on head 59fc2dd, job `ci`: FAILED. Only failure: `[firefox] e2e/smoke.spec.ts:6` (cleared WebGL canvas), pixel off by 43 > 2 on the first read (no polling), 143 other Firefox tests passed. T24 does not touch smoke.spec.ts; it passes locally in Firefox 159 and Chromium. That run was a smoke pixel flake. Treated as a flake of that test; the exact-head `ci` result is recorded on the PR (a report cannot link its own head's run). `gh run rerun` is refused for this token, so the next push (this report update) is the re-run. Final CI result is in the card summary.
+
+## Round 1 re-test (head edac327)
+| Check | Result |
+|---|---|
+| Mutation A: remove the drawOnGround check in `chordFromPress` (`draft.ts`) | 2 new tests fail (draft refusal test, dialog plain-left refusal test); reverted |
+| Mutation B: GestureRow passes the wrong id to `chordFromPress` | dialog test "a plain left press on Draw box on the ground shows its own refusal and adds no chip" fails; reverted |
+| `npx tsc --noEmit`, `npx eslint src/ui`, prettier on docs and src/ui | clean |
+| `npx vitest run` (full) | 104 files, 1740 tests passed |
+| Targeted `draft.test.ts` + `PreferencesDialog.test.tsx` | 25 passed |
+Round 1 CI result is recorded on the PR and in the card summary.
