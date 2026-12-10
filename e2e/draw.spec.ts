@@ -84,8 +84,15 @@ async function canvasBox(page: Page) {
 /** Ground metres under a page position, read from the app's own snapped cursor. */
 async function groundAt(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
-  await expect.poll(() => hook(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
-  return (await hook(page, (h) => h.viewport()?.cursor ?? null))!;
+  // Return the value the poll accepted: a second read can race a frame and come back null.
+  let cursor: { x: number; y: number } | null = null;
+  await expect
+    .poll(async () => {
+      cursor = await hook(page, (h) => h.viewport()?.cursor ?? null);
+      return cursor;
+    })
+    .not.toBeNull();
+  return cursor!;
 }
 
 /**

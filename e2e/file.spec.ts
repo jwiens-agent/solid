@@ -111,8 +111,15 @@ const drawHook = <T>(page: Page, fn: (h: Hook & DrawHook) => T): Promise<T> =>
 
 async function groundAt(page: Page, x: number, y: number) {
   await page.mouse.move(x, y);
-  await expect.poll(() => drawHook(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
-  return (await drawHook(page, (h) => h.viewport()?.cursor ?? null))!;
+  // Return the value the poll accepted: a second read can race a frame and come back null.
+  let cursor: { x: number; y: number } | null = null;
+  await expect
+    .poll(async () => {
+      cursor = await drawHook(page, (h) => h.viewport()?.cursor ?? null);
+      return cursor;
+    })
+    .not.toBeNull();
+  return cursor!;
 }
 
 /** A straight-down view, and a map from ground metres to page pixels (from three cursor probes). */
