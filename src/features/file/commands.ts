@@ -24,12 +24,15 @@ function loadProject(project: ProjectState): void {
 }
 
 /** Loads project-file text. On a problem the project is untouched and the status bar says why. */
-function openText(ctx: CommandContext, text: string): void {
+function openText(ctx: CommandContext, text: string, discard: boolean): void {
   const result = fromProjectJson(text);
   if ('error' in result) {
     ctx.ui.notify(`Could not open the file: ${result.error}`);
     return;
   }
+  // A good file over unsaved changes: ask now (after the choice and the read, before the load).
+  // Cancel changes nothing and says nothing, as New does (R6.2, D41).
+  if (!discard && isDirty() && !confirmDiscard()) return;
   loadProject(result);
   ctx.ui.notify('Opened project');
 }
@@ -80,20 +83,24 @@ registry.register<{ discard?: boolean }>({
   toolbar: { group: 'file', order: 10 },
 });
 
-registry.register<{ text: string }>({
+registry.register<{ text: string; discard?: boolean }>({
   id: 'file.open',
   name: 'Open project',
   description: 'Open a project file. Without arguments it opens the file chooser.',
   category: 'File',
   defaultKeys: ['Ctrl+O'],
   parseArgs: (raw) => {
-    const text = (raw as { text?: unknown } | null)?.text;
-    if (typeof text !== 'string') throw new Error('file.open takes { text: string }');
-    return { text };
+    const { text, discard } = (raw ?? {}) as { text?: unknown; discard?: unknown };
+    if (typeof text !== 'string')
+      throw new Error('file.open takes { text: string; discard?: boolean }');
+    if (discard !== undefined && typeof discard !== 'boolean') {
+      throw new Error('discard must be true or false');
+    }
+    return discard === undefined ? { text } : { text, discard };
   },
   isEnabled: () => true,
   run: (ctx, args) => {
-    if (args) return openText(ctx, args.text);
+    if (args) return openText(ctx, args.text, args.discard === true);
     return pickAndOpen(ctx);
   },
   toolbar: { group: 'file', order: 20 },
