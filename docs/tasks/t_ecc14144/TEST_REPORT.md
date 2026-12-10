@@ -4,7 +4,7 @@ Branch `feat/t14-inspector`, PR #32, developer head 0c11171. Tester file added: 
 
 Browsers (Playwright 1.65.2): Chromium 159.0.8154.6 (headless shell), Firefox 159.0 (headed under xvfb).
 
-CI run: see the link at the end of this file (filled in after the run on the final head).
+CI: job `ci` passed (6m27s) on head b148c5f (developer 0c11171 plus the tester commit): https://github.com/jwiens-agent/solid/actions/runs/48574239536. This report was added in a later docs-only commit, whose own `ci` run is named in the card verdict.
 
 ## Cases
 
