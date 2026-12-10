@@ -57,3 +57,6 @@ Rooms are named "Room 1", "Room 2"... (T14 will rename). `screenPoint` was added
 | 13 | Unit tests | `drawBox.test.ts`, `pointer.test.ts` | SI default `3.05 m`; leaving the tool resets the gesture; a tool whose down switches tool does not get up/click/cancel sent to the new tool; a taller wall hiding a lower roof gives the ground, an unhidden roof (edges included) stacks | D1, D2, M1, R5.1 |
 
 The edge case "a press exactly on a room's edge counts as on its roof" now reads: only when that roof is the nearest face under the pixel.
+
+## Round 1 follow-up: AC3 pixel read made deterministic
+The AC3 test in e2e/draw.spec.ts now polls (expect.poll, 10 s) the face screen point and the pixel together until the expected colour shows, instead of reading once after the view change. Check: `xvfb-run -a npx playwright test e2e/draw.spec.ts --project=firefox --repeat-each=10 -g AC3` passes 10 of 10. Full Firefox and Chromium e2e: 84/84 each.
