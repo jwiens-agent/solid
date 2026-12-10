@@ -59,6 +59,14 @@ describe('clipboard format (AC1)', () => {
     expect(parsePayload(good)).toEqual({ error: 'bounds.max.z must be a finite number' });
   });
 
+  it('refuses bounds that do not enclose the rooms or are inverted (D1)', () => {
+    const good = JSON.parse(serializePayload(makePayload(two(), ['A', 'B'])));
+    const small = { ...good, bounds: { min: good.bounds.min, max: { x: 5, y: 4, z: 3 } } };
+    expect(parsePayload(small)).toEqual({ error: 'the bounds do not match the rooms' });
+    const inverted = { ...good, bounds: { min: good.bounds.max, max: good.bounds.min } };
+    expect(parsePayload(inverted)).toHaveProperty('error');
+  });
+
   it('makePayload refuses an empty selection', () => {
     expect(() => makePayload(two(), ['nope'])).toThrow(RangeError);
   });

@@ -12,7 +12,7 @@ removed rooms leave the selection.
 ```
 npm ci && npm run dev
 ```
-1. Draw a box (`b`), press `s r` to select the room, `Ctrl+C`, `Ctrl+V`: a copy sits exactly on the original and is selected. `Ctrl+Z` removes it.
+1. Draw a box (`b`). Drawing does not select it, so click one of its walls, press `s r` to select the room, then `Ctrl+C` and `Ctrl+V`: a copy sits exactly on the original and is selected. `Ctrl+Z` removes it.
 2. `Ctrl+X` removes the room (one undo step); `Ctrl+V` puts it back in place; `Ctrl+Z` undoes.
 3. `Delete` or `Backspace` removes the selected room. The toolbar has Copy, Cut, Paste and Delete buttons with the same effect.
 4. Click only a wall, press `Delete`: the status bar says "not available" and nothing changes.
@@ -31,4 +31,4 @@ npm ci && npm run dev
 - The clipboard lives inside the app, not the system clipboard, so nothing is shared between tabs.
 - None of these commands awaits, so the D37 "second half goes back through `registry.run`" rule did not apply.
 - The root README is untouched (T19 owns it).
-- Port 4173 was busy in my sandbox; I ran e2e on another port through a temporary config (not committed).
+

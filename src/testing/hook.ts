@@ -1,6 +1,7 @@
 // window.__solid: the test hook for unit and e2e tests (PLAN T2).
 import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
 import { screenPoint, type ScreenPoint } from '../canvas/sceneSync';
+import { ghostInfo, type GhostInfo } from '../canvas/ghost';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import { getDrawState, previewBox } from '../canvas/tools/drawBox';
 import { getDragPreview } from '../canvas/tools/select';
@@ -59,6 +60,8 @@ export interface SolidHook {
   drawPreview(): { phase: string; preview: boolean };
   /** The surface drag in progress and its snapped distance in metres, or null (T13). */
   dragPreview(): { roomId: string; face: string; distance: number } | null;
+  /** The paste ghost's placement now, or null outside a paste preview (T15b). */
+  ghost(): GhostInfo | null;
 }
 
 declare global {
@@ -102,6 +105,7 @@ export function installTestHook(target: Window = window): SolidHook {
       const d = getDragPreview();
       return d ? { roomId: d.roomId, face: d.face, distance: d.distance } : null;
     },
+    ghost: ghostInfo,
     bindings: {
       apply: (o) => bindings.apply(o),
       resetAll: () => bindings.resetAll(),

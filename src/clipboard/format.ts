@@ -17,6 +17,16 @@ export function makePayload(model: Model, roomIds: readonly string[]): Clipboard
     .filter((r) => wanted.has(r.id))
     .map((r) => ({ ...r, typeOverrides: { ...r.typeOverrides } }));
   if (rooms.length === 0) throw new RangeError('There are no rooms to copy');
+  return {
+    format: CLIPBOARD_FORMAT,
+    version: CLIPBOARD_VERSION,
+    rooms,
+    bounds: boundsOf(rooms),
+  };
+}
+
+/** The bounding box of rooms (an empty list gives an infinite, inverted box). */
+function boundsOf(rooms: readonly Room[]): { min: Vec3; max: Vec3 } {
   const min: Vec3 = { x: Infinity, y: Infinity, z: Infinity };
   const max: Vec3 = { x: -Infinity, y: -Infinity, z: -Infinity };
   for (const r of rooms) {
@@ -27,12 +37,7 @@ export function makePayload(model: Model, roomIds: readonly string[]): Clipboard
     max.y = Math.max(max.y, r.y + r.depth);
     max.z = Math.max(max.z, r.base + r.height);
   }
-  return {
-    format: CLIPBOARD_FORMAT,
-    version: CLIPBOARD_VERSION,
-    rooms,
-    bounds: { min, max },
-  };
+  return { min, max };
 }
 
 export function serializePayload(p: ClipboardPayload): string {
@@ -73,5 +78,17 @@ export function parsePayload(value: unknown): ClipboardPayload | { error: string
   if (typeof min === 'string') return { error: min };
   const max = parseVec((value.bounds as Record<string, unknown> | undefined)?.max, 'bounds.max');
   if (typeof max === 'string') return { error: max };
+  // The stored bounds must enclose the rooms and not be inverted. A payload that does not match
+  // its rooms (a hand-made or foreign one) is refused, so paste placement can trust the bounds.
+  const need = boundsOf(rooms);
+  const inverted = min.x > max.x || min.y > max.y || min.z > max.z;
+  const enclosed =
+    min.x <= need.min.x &&
+    min.y <= need.min.y &&
+    min.z <= need.min.z &&
+    max.x >= need.max.x &&
+    max.y >= need.max.y &&
+    max.z >= need.max.z;
+  if (inverted || !enclosed) return { error: 'the bounds do not match the rooms' };
   return { format: CLIPBOARD_FORMAT, version: 1, rooms, bounds: { min, max } };
 }

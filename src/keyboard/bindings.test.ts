@@ -116,14 +116,19 @@ describe('tableInputs (AC8, D34)', () => {
     expect(contexts['test.previewOnly']).toBe('pastePreview');
     for (const c of registry.list()) {
       expect(contexts[c.id], c.id).toBe(c.keyContext);
-      if (c.id !== 'test.previewOnly') expect(contexts[c.id], c.id).toBe('global');
+      if (c.id !== 'test.previewOnly' && !c.id.startsWith('paste.'))
+        expect(contexts[c.id], c.id).toBe('global');
     }
     expect(Object.keys(contexts).length).toBe(registry.list().length);
   });
 
   it('puts defaults in their command context', () => {
     const { defaults } = tableInputs();
-    expect(defaults.every((b) => b.context === 'global')).toBe(true);
+    expect(
+      defaults.every(
+        (b) => b.context === (b.command.startsWith('paste.') ? 'pastePreview' : 'global'),
+      ),
+    ).toBe(true);
     expect(keysOf(defaults, 'test.altJ')).toEqual(['global:Alt+j']);
   });
 

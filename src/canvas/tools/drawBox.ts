@@ -251,7 +251,8 @@ export function attachDrawBoxKeys(target: Window = window): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const s = getState();
-    if (s.tool !== 'drawBox' || s.dialog !== null) return;
+    // A paste preview owns Esc (paste.cancel): the tool has nothing to cancel by then.
+    if (s.tool !== 'drawBox' || s.dialog !== null || s.mode.kind !== 'idle') return;
     // A select drag that was started before the tool switched keeps Esc (D36): it cancels first.
     if (isSelectDragActive()) return;
     e.preventDefault();

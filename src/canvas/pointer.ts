@@ -183,6 +183,14 @@ export interface RouterDeps {
   toolsEnabled(): boolean;
   /** The snapped ground point under a viewport position. */
   ground(x: number, y: number): GroundPoint | null;
+  /**
+   * While a paste preview shows (tools off): the pointer moved over the canvas, or a plain left
+   * press and release without a drag happened (T15b). Both are optional.
+   */
+  preview?: {
+    move(input: PointerInput): void;
+    click(input: PointerInput): void;
+  };
 }
 
 type Active =
@@ -202,7 +210,11 @@ type Active =
       pivot: Vec3;
       anchor: Vec3;
     }
-  | { kind: 'tool'; id: number; down: PointerInput; moved: boolean; tool: Tool | undefined };
+  | { kind: 'tool'; id: number; down: PointerInput; moved: boolean; tool: Tool | undefined }
+  // A press that began while a paste preview showed: the release is a click if it did not move.
+  | { kind: 'preview'; id: number; down: PointerInput; moved: boolean }
+  // A tool-owned press cancelled because a preview started (D36 n2): it goes nowhere, until up.
+  | { kind: 'dead'; id: number; button: number };
 
 function toolEvent(input: PointerInput, ground: GroundPoint | null): ToolPointerEvent {
   return {
@@ -253,6 +265,11 @@ export class PointerRouter {
       moved: false,
       tool: undefined,
     };
+    if (!this.deps.toolsEnabled()) {
+      // A paste preview shows: the press goes to the preview, not to a tool (§3.10).
+      this.active = { kind: 'preview', id: input.pointerId, down: { ...input }, moved: false };
+      return true;
+    }
     this.active = press;
     // The tool that gets the down keeps the press: up, click and cancel go to it even if the
     // active tool changes meanwhile (D2).
@@ -266,37 +283,52 @@ export class PointerRouter {
       if (!a) this.sendMove(input);
       return;
     }
-    if (a.kind === 'pending') {
-      if (Math.hypot(input.x - a.down.x, input.y - a.down.y) <= DRAG_THRESHOLD_PX) return;
-      this.startGesture(a.id, a.down.button, a.gesture, a.down.x, a.down.y);
+    if (a.kind === 'tool' && !this.deps.toolsEnabled()) this.dropOwnedPress();
+    const now = this.active as Active;
+    if (now.kind === 'pending') {
+      if (Math.hypot(input.x - now.down.x, input.y - now.down.y) <= DRAG_THRESHOLD_PX) return;
+      this.startGesture(now.id, now.down.button, now.gesture, now.down.x, now.down.y);
       this.pointerMove(input);
-    } else if (a.kind === 'gesture') {
-      const dx = input.x - a.lastX;
-      const dy = input.y - a.lastY;
-      a.lastX = input.x;
-      a.lastY = input.y;
-      this.drive(a, dx, dy);
-    } else {
-      if (Math.hypot(input.x - a.down.x, input.y - a.down.y) > DRAG_THRESHOLD_PX) a.moved = true;
+    } else if (now.kind === 'gesture') {
+      const dx = input.x - now.lastX;
+      const dy = input.y - now.lastY;
+      now.lastX = input.x;
+      now.lastY = input.y;
+      this.drive(now, dx, dy);
+    } else if (now.kind === 'preview') {
+      if (Math.hypot(input.x - now.down.x, input.y - now.down.y) > DRAG_THRESHOLD_PX) {
+        now.moved = true;
+      }
+      this.deps.preview?.move(input);
+    } else if (now.kind === 'tool') {
+      if (Math.hypot(input.x - now.down.x, input.y - now.down.y) > DRAG_THRESHOLD_PX) {
+        now.moved = true;
+      }
       // The owner of the press gets its moves, whatever tool is active now (D36 n1).
-      this.sendMoveTo(input, a.tool);
+      this.sendMoveTo(input, now.tool);
     }
+    // 'dead': the rest of a cancelled press goes nowhere (D36 n2).
   }
 
   pointerUp(input: PointerInput): void {
     const a = this.active;
     if (!a || a.id !== input.pointerId || input.button !== this.buttonOf(a)) return;
+    if (a.kind === 'tool' && !this.deps.toolsEnabled()) this.dropOwnedPress();
+    const now = this.active as Active;
     this.active = null;
-    if (a.kind === 'pending') {
+    if (now.kind === 'pending') {
       // No drag happened: the whole press goes to the tool as a click. The tool never saw the
       // down while the press was pending, so it is replayed here (down, up, click in order); a
       // plain click on a left-bound gesture therefore still selects (K12).
-      const owner = this.sendDown(a.down);
+      const owner = this.sendDown(now.down);
       this.sendUp(input, owner);
       this.sendClick(input, owner);
-    } else if (a.kind === 'tool') {
-      this.sendUp(input, a.tool);
-      if (!a.moved) this.sendClick(input, a.tool);
+    } else if (now.kind === 'tool') {
+      this.sendUp(input, now.tool);
+      if (!now.moved) this.sendClick(input, now.tool);
+    } else if (now.kind === 'preview') {
+      const plain = !input.ctrlKey && !input.altKey && !input.shiftKey && !input.metaKey;
+      if (!now.moved && input.button === 0 && plain) this.deps.preview?.click(input);
     }
   }
 
@@ -305,6 +337,28 @@ export class PointerRouter {
     const a = this.active;
     this.active = null;
     if (a?.kind === 'tool') a.tool?.cancel?.();
+  }
+
+  /**
+   * Tools just turned off because a paste preview started (D36 n2). The owner of a running tool
+   * press gets exactly one `cancel()` and nothing else from that press (no moves, up or click);
+   * the press stays tracked until its release so that it cannot place the paste. Any other
+   * active tool is cancelled too, so a half-made draw box does not survive the preview. A
+   * camera gesture is not a tool press and keeps running.
+   */
+  toolsTurnedOff(): void {
+    const owner = this.dropOwnedPress();
+    const active = this.deps.tool();
+    if (active && active !== owner) active.cancel?.();
+  }
+
+  /** Cancels the owner of a running tool press and ends its part in the press. */
+  private dropOwnedPress(): Tool | undefined {
+    const a = this.active;
+    if (a?.kind !== 'tool') return undefined;
+    this.active = { kind: 'dead', id: a.id, button: a.down.button };
+    a.tool?.cancel?.();
+    return a.tool;
   }
 
   /** The wheel always zooms toward the cursor (R4.3). */
@@ -317,7 +371,8 @@ export class PointerRouter {
   }
 
   private buttonOf(a: Active): number {
-    return a.kind === 'gesture' ? a.button : a.down.button;
+    if (a.kind === 'gesture' || a.kind === 'dead') return a.button;
+    return a.down.button;
   }
 
   private startGesture(id: number, button: number, gesture: string, x: number, y: number): void {
@@ -353,8 +408,12 @@ export class PointerRouter {
     return tool;
   }
 
-  /** A move with no button down goes to the active tool. */
+  /** A move with no button down goes to the active tool, or to the paste preview. */
   private sendMove(input: PointerInput): void {
+    if (!this.deps.toolsEnabled()) {
+      this.deps.preview?.move(input);
+      return;
+    }
     this.sendMoveTo(input, this.tool());
   }
 
