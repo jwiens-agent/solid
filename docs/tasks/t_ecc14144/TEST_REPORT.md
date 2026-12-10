@@ -54,3 +54,17 @@ AC1-AC10 each have at least one test. The developer's own e2e did not cover the 
 - AC7 base-elevation undo: after Enter the cursor stays in the text field, so Ctrl+Z goes to the field, not the app, until Escape. My test presses Escape first. After round 1, a press on the canvas also commits and leaves the field, so clicking away works too.
 - Sandbox note: /tmp was full (512 MB tmpfs), which broke Xvfb for one Firefox run until I cleared the Playwright transform cache; unrelated to the code.
 - Owner guide claim (width/depth edits keep the south-west corner fixed) was flagged unchecked by the developer. I did not verify it with a test; it is not an acceptance criterion.
+
+## Tester verification, fix round 1 (head 9067c89)
+
+Re-ran independently from the worktree, `TMPDIR=$HOME/tmp`:
+
+| Check | Command | Result |
+|---|---|---|
+| Typecheck | `npm run typecheck` | clean |
+| Lint | `npm run lint` | clean |
+| Unit/component | `npx vitest run` | 103 files, 1712 tests passed |
+| e2e Chromium | `npm run e2e:chromium` | 151 passed |
+| e2e Firefox | `npm run e2e:firefox` | 151 passed |
+
+Round-1 items checked against the existing tests: M1 (component tests for unmount and one step on an outside press, plus the real-input e2e), M2 (vertices in order vs `__solid.surfaces()`), m1 (clamp unit test), m2 (AC1 Internal wall override, neighbour, undo/redo, reset), m3 (exact overlap text), m4 (six Surfaces rows). All pass; every acceptance criterion is covered. No new tester test files were needed this round. CI result is in the card summary.
