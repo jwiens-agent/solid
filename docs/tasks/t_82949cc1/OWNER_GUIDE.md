@@ -8,7 +8,7 @@ You can now drag a selected wall, floor or roof in or out with the mouse, and nu
 cd /Users/jwiens/hermes-workspace/repos/solid/.worktrees/t_82949cc1
 npm ci && npm run dev
 ```
-Draw a box (`r b` or the draw tool), switch to select.
+Draw a box (`b` or the draw tool), switch to select.
 
 ## Manual checks
 1. Click a wall, then drag it outward: an outline follows, snapped to the grid. Release: the room grows, one Ctrl+Z undoes it.
@@ -33,5 +33,11 @@ Draw a box (`r b` or the draw tool), switch to select.
 - The preview is a wireframe of the changed rooms; the wall itself is not re-coloured.
 - A drag moves one surface only (the pressed one) with its partners; other selected surfaces stay.
 - Arrow keys in the paste preview are still reserved for T15b.
-- Tested in Chromium and Firefox locally (122 e2e each) and by unit tests (1613). Not tested on the Mac or Safari.
+- Tested in Chromium locally and in Firefox in CI (the tester's sandbox could not start Firefox; the developer's round 1 run also passed Firefox under xvfb). Also covered by unit tests. Not tested on the Mac or Safari.
+
+## Added in fix round 1
+- When several selected surfaces share a partner set (walls that sit on one plane), a nudge or bare `surface.push` moves that plane once, in the direction of the first selected surface of the set. `partnerSet` in `src/model/ops.ts` is the one place that defines the set.
+- While you drag, the stored room that the preview changes is hidden, so pulling a wall in shows the smaller outline. It comes back on release or Esc.
+- Esc still cancels a surface drag if you switch to the draw box tool (`b`) in the middle of it.
+- Arrow-key nudging is documented here, not in the root README (that belongs to T19): arrow keys nudge one grid step, Shift+arrow ten; with a room selected the rooms move in plan, otherwise each selected surface is pushed (Up/Right out, Down/Left in). `surface.push { roomId, face, distance }` pushes one face; with no arguments it pushes the selected surfaces. Tests read `__solid.dragPreview()`.
 Kanban card: t_82949cc1

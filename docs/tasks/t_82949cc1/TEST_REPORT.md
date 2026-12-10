@@ -41,4 +41,7 @@ AC1 to AC10 are all covered (developer e2e/unit plus my cases above). No uncover
 - The developer's own TMPDIR scratch leftovers are not in the repo.
 
 ## CI
-See the card summary for the final CI result on the exact head.
+Exact-head `ci` for developer head 59a2431: https://github.com/jwiens-agent/solid/actions/runs/48487836049 (passed). The run for the final head of fix round 1 is linked in the card summary; it must complete successfully before this passes.
+
+## Browser versions
+Playwright 1.65.2. Chromium 159.0.8154.6 and Firefox 159.0 (the builds Playwright pins; Firefox 159.0 headed under xvfb). In fix round 1 the developer ran both e2e projects locally: 137 passed each. The tester's sandbox could not launch Firefox (see above), so Firefox there is covered by CI.

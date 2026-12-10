@@ -99,6 +99,7 @@ export class SceneSync {
     depthWrite: false,
   });
   private lastRooms: unknown = null;
+  private hidden = new Set<string>();
   private lastSelection: unknown = null;
   private readonly stops: (() => void)[] = [];
 
@@ -165,13 +166,18 @@ export class SceneSync {
       const mesh = new Mesh(quad(s), this.materials.get(s.type.effective));
       mesh.userData = { surfaceId: s.id, roomId: s.roomId, face: s.face };
       this.rooms.add(mesh);
-      this.rooms.add(new LineLoop(outline(s, 0), this.outlineMaterial));
+      const loop = new LineLoop(outline(s, 0), this.outlineMaterial);
+      loop.userData = { roomId: s.roomId };
+      this.rooms.add(loop);
       if (s.type.overridden) {
-        this.rooms.add(new LineLoop(outline(s, MARKER_LIFT), this.markerMaterial));
+        const marker = new LineLoop(outline(s, MARKER_LIFT), this.markerMaterial);
+        marker.userData = { roomId: s.roomId };
+        this.rooms.add(marker);
       }
     }
     this.rooms.add(this.highlight);
     this.lastSelection = null;
+    this.applyHidden();
     this.syncSelection();
     this.invalidate();
   }
@@ -225,10 +231,15 @@ export class SceneSync {
   /** The surface drag's preview: every room the drag changes, as a white box (not in the store). */
   private drawDragPreview(): void {
     const drag = getDragPreview();
-    if (!drag) return;
+    this.hidden = new Set();
+    if (!drag) {
+      this.applyHidden();
+      return;
+    }
     const before = new Map(getState().project.model.rooms.map((r) => [r.id, r]));
     for (const r of drag.model.rooms) {
       if (before.get(r.id) === r) continue;
+      this.hidden.add(r.id);
       const geo = new BoxGeometry(r.width, r.depth, r.height);
       const cx = r.x + r.width / 2;
       const cy = r.y + r.depth / 2;
@@ -239,6 +250,25 @@ export class SceneSync {
       fill.position.set(cx, cy, cz);
       this.preview.add(edges, fill);
     }
+    this.applyHidden();
+  }
+
+  /** Hides the stored meshes and outlines of rooms the drag preview stands in for. */
+  private applyHidden(): void {
+    for (const c of this.rooms.children) {
+      const id = c.userData?.roomId;
+      if (typeof id === 'string') c.visible = !this.hidden.has(id);
+    }
+  }
+
+  /** Room ids whose stored meshes are hidden by a drag preview now, for tests. */
+  hiddenRooms(): string[] {
+    const out = new Set<string>();
+    for (const c of this.rooms.children) {
+      const id = c.userData?.roomId;
+      if (typeof id === 'string' && !c.visible) out.add(id);
+    }
+    return [...out];
   }
 
   dispose(): void {

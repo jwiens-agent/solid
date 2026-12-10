@@ -472,6 +472,8 @@ describe('press ownership: moves (D36 n1)', () => {
     use(first);
     router.pointerUp(input());
     expect(second.click).toHaveBeenCalledTimes(1);
+    expect(first.pointerUp).toHaveBeenCalledTimes(1); // still only the first press's release
+    expect(first.click).not.toHaveBeenCalled();
   });
 
   it('moves with no button down go to the active tool', () => {

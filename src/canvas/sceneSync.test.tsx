@@ -21,6 +21,8 @@ import {
   setScreenPointProbe,
 } from './sceneSync';
 import { drawBoxTool, resetDraw, getDrawState } from './tools/drawBox';
+import { bindPickHost } from './picking';
+import { getDragPreview, selectTool } from './tools/select';
 
 registerAll();
 
@@ -189,6 +191,53 @@ describe('screenPoint', () => {
     setScreenPointProbe((id, face) => ({ x: id.length, y: face.length }));
     expect(screenPoint('A', 'top')).toEqual({ x: 1, y: 3 });
     setScreenPointProbe(null);
+  });
+});
+
+describe('surface drag preview hides the stored room (m1)', () => {
+  // Same oblique view as select.test: (40, 100) is the middle of A's east wall.
+  const DIR = { x: -0.2, y: 1, z: -0.5 };
+  const rayAt = (px: number, py: number) => {
+    const h = { x: px / 10, y: 1.5, z: 1.5 + (100 - py) / 10 };
+    return { origin: { x: h.x - 30 * DIR.x, y: h.y - 30 * DIR.y, z: h.z - 30 * DIR.z }, dir: DIR };
+  };
+  const ev = (x: number, y: number) => ({
+    x,
+    y,
+    ground: null,
+    button: 0,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+  });
+
+  afterEach(() => {
+    selectTool.cancel?.();
+    bindPickHost(null);
+  });
+
+  it('hides the changed room while dragging, and shows it after release or Esc', () => {
+    setModel((m) => addRoom(addRoom(m, box('A', 0)), box('B', 10)));
+    bindPickHost({ rayAt, groundAt: () => null });
+    expect(sync.hiddenRooms()).toEqual([]);
+    for (const end of ['esc', 'up'] as const) {
+      act(() => createContext().setSelection([{ kind: 'surface', roomId: 'A', face: 'east' }]));
+      act(() => {
+        selectTool.pointerDown?.(ev(40, 100));
+        selectTool.pointerMove?.(ev(41, 100));
+        selectTool.pointerMove?.(ev(64, 100));
+      });
+      expect(getDragPreview()).not.toBeNull();
+      expect(sync.hiddenRooms()).toEqual(['A']); // B is unchanged and stays visible
+      act(() => {
+        if (end === 'up') selectTool.pointerUp?.(ev(64, 100));
+        else
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      });
+      expect(getDragPreview()).toBeNull();
+      expect(sync.hiddenRooms()).toEqual([]);
+    }
   });
 });
 

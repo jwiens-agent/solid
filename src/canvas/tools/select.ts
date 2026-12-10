@@ -55,6 +55,11 @@ export function getDragPreview(): {
   return { roomId: drag.roomId, face: drag.face, distance: drag.distance, model: drag.preview };
 }
 
+/** True while a surface drag is past the click threshold: Esc then belongs to the drag. */
+export function isSelectDragActive(): boolean {
+  return drag?.active === true;
+}
+
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 /**

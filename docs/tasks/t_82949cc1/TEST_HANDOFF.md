@@ -9,10 +9,16 @@ npx playwright install chromium firefox   # if browsers are missing
 ```
 
 ## Full suites
-- `npm test` — expect 93 files, 1613 tests passing.
+- `npm test` — expect every file and test to pass (no failures, none skipped).
 - `npm run typecheck && npm run lint` — expect no output errors.
-- `npm run e2e:chromium` and `npm run e2e:firefox` — expect 122 passed each (8 of them in `e2e/edit-surface.spec.ts`).
+- `npm run e2e:chromium` and `npm run e2e:firefox` — expect all to pass.
   If port 4173 is taken, run with a copy of `playwright.config.ts` using another port.
+
+## Round 1 fix cases (architect's changes 1–3, 6)
+11. **M1** `src/features/nudge/commands.test.ts` "a partner set moves once per run": rooms A, P, Q with A.east, P.west and Q.west on one plane. (a) P.west + Q.west selected, `nudge.right`: the plane moves one step (A.width 3.5, P and Q x 3.5, width 4.5), no violations, one undo step. (b) Same selection, bare `surface.push`: same result. (c) A.east + P.west selected: one move in A.east's direction (A.width 4.5, P and Q x 4.5, width 3.5).
+12. **m1** `src/canvas/sceneSync.test.tsx` "surface drag preview hides the stored room": while dragging A's east wall `hiddenRooms()` is `['A']`; after Esc and after release it is `[]`.
+13. **m2** `src/canvas/tools/select.test.ts` "Esc after the tool switched to drawBox mid-drag": drag, `room.drawBox`, Esc: preview gone, release pushes nothing, no history step. Draw box's own Esc still cancels afterwards.
+14. **m5** `src/canvas/pointer.test.ts` "after the active tool changes": in the second press `first` gets no extra `pointerUp` and no `click`.
 
 ## Cases (all in `e2e/edit-surface.spec.ts` unless noted)
 1. **AC1** Select the south wall of a 4x3 room, drag it 2.4 grid steps outward. While the button is down `__solid.dragPreview()` is non-null with distance 2 steps and the room is unchanged. After release depth = 3 + 2 steps, `__solid.log()` has exactly one `surface.push`, Ctrl+Z restores depth 3 and y 0.
@@ -30,7 +36,7 @@ npx playwright install chromium firefox   # if browsers are missing
 - Dragging back to the start pushes nothing (no history step).
 - Negative `surface.push` distance below one grid step clamps; bad args give `bad-args`, unknown room `disabled`.
 - `surface.push` with no args and only rooms selected is disabled.
-- Two selected partner walls nudge once (no double move).
+- Two selected partner walls nudge once (no double move); this also holds for a partner set of three or more walls, in the direction of the first selected one.
 
 ## Note on test edits
 The nudge defaults bind ArrowUp/ArrowLeft globally, so test-only commands in `src/keyboard/dispatcher.test.ts`, `t8.tester.test.ts` and `ShortcutManager.test.tsx` now use F9/F8 instead (they only needed some key).

@@ -10,6 +10,7 @@ import { addRoom } from '../../model/ops';
 import type { FaceKey } from '../../model/types';
 import { bindPickHost, type PickRay } from '../picking';
 import { getDragPreview, projectOnNormalLine, selectTool } from './select';
+import { attachDrawBoxKeys } from './drawBox';
 import type { ToolPointerEvent } from './types';
 
 registerAll();
@@ -132,6 +133,32 @@ describe('dragging a selected surface (R5.6, AC1, AC5, AC6)', () => {
     selectTool.pointerUp?.(ev(64, 100));
     expect(widthOf('A')).toBe(4);
     expect(pushes()).toBe(false);
+  });
+
+  it('Esc after the tool switched to drawBox mid-drag still cancels the drag (m2, D36)', () => {
+    const stop = attachDrawBoxKeys(window); // registered first, as in the app
+    try {
+      select(surf('A', 'east'));
+      selectTool.pointerDown?.(ev(40, 100));
+      selectTool.pointerMove?.(ev(64, 100));
+      expect(getDragPreview()).not.toBeNull();
+      registry.run('room.drawBox', undefined, 'test');
+      expect(getState().tool).toBe('drawBox');
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(esc);
+      expect(esc.defaultPrevented).toBe(true);
+      expect(getDragPreview()).toBeNull();
+      selectTool.pointerUp?.(ev(64, 100));
+      expect(widthOf('A')).toBe(4);
+      expect(pushes()).toBe(false);
+      // Draw box's own Esc still works once no drag is active.
+      const esc2 = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      window.dispatchEvent(esc2);
+      expect(esc2.defaultPrevented).toBe(true);
+      expect(getState().tool).toBe('select');
+    } finally {
+      stop();
+    }
   });
 
   it('Esc with no drag is left alone, and cancel() ends a drag', () => {

@@ -13,6 +13,7 @@ import { FOOT, formatLength, parseLength } from '../../model/units';
 import { round6 } from '../../model/geometry';
 import type { Room } from '../../model/types';
 import { registerTool, type Tool, type ToolPointerEvent } from './types';
+import { isSelectDragActive } from './select';
 
 export type DrawPhase = 'idle' | 'down' | 'second' | 'height';
 
@@ -241,6 +242,8 @@ export function attachDrawBoxKeys(target: Window = window): () => void {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const s = getState();
     if (s.tool !== 'drawBox' || s.dialog !== null) return;
+    // A select drag that was started before the tool switched keeps Esc (D36): it cancels first.
+    if (isSelectDragActive()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     cancelDraw();

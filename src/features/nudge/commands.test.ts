@@ -6,6 +6,7 @@ import { registry } from '../../core/registry';
 import { createInitialState, type SelectionItem } from '../../core/state';
 import { getState, initStore } from '../../core/store';
 import { addRoom } from '../../model/ops';
+import { checkSurfaceInvariants } from '../../model/invariants';
 import type { FaceKey } from '../../model/types';
 
 registerAll();
@@ -126,6 +127,58 @@ describe('nudge commands (D11, R5.7, R5.9)', () => {
     run('nudge.right');
     expect(find('A').width).toBe(4.5);
     expect(find('C')).toMatchObject({ x: 4.5, width: 3.5 });
+  });
+});
+
+describe('a partner set moves once per run (D38, M1)', () => {
+  // A.east, P.west and Q.west share the plane x = 4: P and Q are on the east side of A.
+  const three = () => {
+    createContext().transact('t', (m) =>
+      addRoom(addRoom(m, { ...room('P', 4), depth: 1.5 }), { ...room('Q', 4, 1.5), depth: 1.5 }),
+    );
+    history.clear();
+  };
+  const steps = () => {
+    let n = 0;
+    while (history.canUndo()) {
+      registry.run('edit.undo', undefined, 'test');
+      n++;
+    }
+    return n;
+  };
+  const clean = () => expect(checkSurfaceInvariants(getState().project.model)).toEqual([]);
+
+  it('P.west and Q.west selected: nudge.right moves the plane one step', () => {
+    three();
+    createContext().setSelection([S('P', 'west'), S('Q', 'west')]);
+    run('nudge.right');
+    expect(find('A').width).toBe(3.5);
+    expect(find('P')).toMatchObject({ x: 3.5, width: 4.5 });
+    expect(find('Q')).toMatchObject({ x: 3.5, width: 4.5 });
+    clean();
+    expect(steps()).toBe(1);
+  });
+
+  it('the same selection with a bare surface.push moves one step', () => {
+    three();
+    createContext().setSelection([S('P', 'west'), S('Q', 'west')]);
+    run('surface.push');
+    expect(find('A').width).toBe(3.5);
+    expect(find('P')).toMatchObject({ x: 3.5, width: 4.5 });
+    expect(find('Q')).toMatchObject({ x: 3.5, width: 4.5 });
+    clean();
+    expect(steps()).toBe(1);
+  });
+
+  it("A.east and P.west selected: one move, in A.east's direction", () => {
+    three();
+    createContext().setSelection([S('A', 'east'), S('P', 'west')]);
+    run('nudge.right');
+    expect(find('A').width).toBe(4.5);
+    expect(find('P')).toMatchObject({ x: 4.5, width: 3.5 });
+    expect(find('Q')).toMatchObject({ x: 4.5, width: 3.5 });
+    clean();
+    expect(steps()).toBe(1);
   });
 });
 
