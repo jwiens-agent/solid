@@ -1,8 +1,8 @@
 import { expect, test, type FileChooser, type Page } from '@playwright/test';
 
 // T17: Save, Open and New with real key presses and the real file chooser and download.
-// The rooms are made through `file.open { text }` (the draw tool is T11); the saving and opening
-// under test use Ctrl+S, Ctrl+O, the download and the chooser.
+// Most tests make their rooms through `file.open { text }`; AC2 draws them with the mouse. The
+// saving and opening under test use Ctrl+S, Ctrl+O, the download and the chooser.
 
 interface Hook {
   run(id: string, args?: unknown): { ran: boolean; reason?: string };
@@ -99,15 +99,125 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => '__solid' in window);
 });
 
-test('AC2: three rooms (one stacked, one override): Save, reload, Open gives the same project, and no undo', async ({
+// The ground-to-pixel helpers below are copied from e2e/draw.spec.ts (a spec file cannot be imported).
+const STEP = 0.3048;
+interface DrawHook {
+  camera(): { animating: boolean };
+  viewport(): { cursor?: { x: number; y: number } | null } | null;
+  screenPoint(roomId: string, face: string): { x: number; y: number } | null;
+}
+const drawHook = <T>(page: Page, fn: (h: Hook & DrawHook) => T): Promise<T> =>
+  page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
+
+async function groundAt(page: Page, x: number, y: number) {
+  await page.mouse.move(x, y);
+  await expect.poll(() => drawHook(page, (h) => h.viewport()?.cursor ?? null)).not.toBeNull();
+  return (await drawHook(page, (h) => h.viewport()?.cursor ?? null))!;
+}
+
+/** A straight-down view, and a map from ground metres to page pixels (from three cursor probes). */
+async function topMapping(page: Page) {
+  await expect.poll(() => drawHook(page, (h) => h.viewport()?.cursor !== undefined)).toBe(true);
+  await runCommand(page, 'view.home');
+  await runCommand(page, 'view.top');
+  await expect.poll(() => drawHook(page, (h) => h.camera().animating)).toBe(false);
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('no canvas');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const R = Math.min(box.width, box.height) / 3;
+  const g0 = await groundAt(page, cx - R, cy - R);
+  const gx = await groundAt(page, cx + R, cy - R);
+  const gy = await groundAt(page, cx - R, cy + R);
+  const m = [
+    [(gx.x - g0.x) / (2 * R), (gy.x - g0.x) / (2 * R)],
+    [(gx.y - g0.y) / (2 * R), (gy.y - g0.y) / (2 * R)],
+  ] as const;
+  const det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  return {
+    pxPerStep: ((2 * R) / Math.abs(gx.x - g0.x + gx.y - g0.y)) * STEP,
+    at: (x: number, y: number) => {
+      const dx = x - g0.x;
+      const dy = y - g0.y;
+      return {
+        x: cx - R + (m[1][1] * dx - m[0][1] * dy) / det,
+        y: cy - R + (-m[1][0] * dx + m[0][0] * dy) / det,
+      };
+    },
+    g0: {
+      x: Math.round((g0.x + gx.x + gy.x) / 3 / STEP) * STEP,
+      y: Math.round((g0.y + gx.y + gy.y) / 3 / STEP) * STEP,
+    },
+  };
+}
+
+async function clickAt(page: Page, p: { x: number; y: number }) {
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+/** b, two clicks, the height typed into the prompt, Enter. */
+async function drawBox(
+  page: Page,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  height: string,
+) {
+  await page.keyboard.press('b');
+  await clickAt(page, a);
+  await clickAt(page, b);
+  await expect(page.getByTestId('height-input')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(height);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('height-prompt')).toHaveCount(0);
+}
+
+const undoButton = (page: Page) => page.locator('[data-command="edit.undo"]');
+
+test('AC2: three drawn rooms (one stacked, one override): Save, reload, Open gives the same project, and no undo', async ({
   page,
 }, testInfo) => {
-  const rooms = [
-    room('A', 0, 0, 0, { east: 'externalWall' }),
-    room('B', 4, 0, 0),
-    room('C', 0, 0, 3), // stacked on A
-  ];
-  expect(await runCommand(page, 'file.open', { text: fileText({ rooms }) })).toEqual({
+  // Three rooms drawn with the mouse: A, B against A's east wall, and C on A's roof.
+  const m = await topMapping(page);
+  const x0 = m.g0.x;
+  const y0 = m.g0.y;
+  await drawBox(page, m.at(x0 - 8 * STEP, y0 - 4 * STEP), m.at(x0 + 2 * STEP, y0 + 4 * STEP), '10');
+  const [A0] = (await project(page)).model.rooms as {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    depth: number;
+  }[];
+  const east = A0!.x + A0!.width;
+  await drawBox(page, m.at(east + 6 * STEP, A0!.y), m.at(east, A0!.y + A0!.depth), '10');
+  const topOfA = await page.evaluate(
+    (id) =>
+      (window as unknown as HookWindow & { __solid: DrawHook }).__solid.screenPoint(id, 'top'),
+    A0!.id,
+  );
+  expect(topOfA).not.toBeNull();
+  await drawBox(
+    page,
+    { x: topOfA!.x - 1.2 * m.pxPerStep, y: topOfA!.y - 1.2 * m.pxPerStep },
+    { x: topOfA!.x + 1.2 * m.pxPerStep, y: topOfA!.y + 1.2 * m.pxPerStep },
+    '8',
+  );
+  const drawn = (await project(page)).model.rooms as Record<string, unknown>[];
+  expect(drawn).toHaveLength(3);
+  expect(drawn[2]!.base as number).toBeCloseTo(
+    (drawn[0]!.base as number) + (drawn[0]!.height as number),
+    5,
+  ); // C stands on A's roof
+
+  // Setup, not a user action: there is no Inspector until T14, so the type override on A's east
+  // wall is put in through file.open { text } with the drawn rooms plus the override.
+  const withOverride = drawn.map((r, i) =>
+    i === 0 ? { ...r, typeOverrides: { east: 'externalWall' } } : r,
+  );
+  expect(await runCommand(page, 'file.open', { text: fileText({ rooms: withOverride }) })).toEqual({
     ran: true,
   });
   const saved = await project(page);
@@ -118,15 +228,23 @@ test('AC2: three rooms (one stacked, one override): Save, reload, Open gives the
   await page.waitForFunction(() => '__solid' in window);
   expect((await project(page)).model.rooms).toHaveLength(0);
 
+  // One more drawn room, so undo is available; Open must then clear it.
+  const m2 = await topMapping(page);
+  await drawBox(
+    page,
+    m2.at(m2.g0.x - 3 * STEP, m2.g0.y - 3 * STEP),
+    m2.at(m2.g0.x + 3 * STEP, m2.g0.y + 3 * STEP),
+    '10',
+  );
+  expect((await project(page)).model.rooms).toHaveLength(1);
+  await expect(undoButton(page)).toHaveAttribute('data-unavailable', 'false');
+
   await openThroughChooser(page, path);
   await expect.poll(async () => (await project(page)).model.rooms.length).toBe(3);
   expect(await project(page)).toEqual(saved);
 
   // Undo is unavailable: the toolbar says so and Ctrl+Z changes nothing.
-  await expect(page.locator('[data-command="edit.undo"]')).toHaveAttribute(
-    'data-unavailable',
-    /.*/,
-  );
+  await expect(undoButton(page)).toHaveAttribute('data-unavailable', 'true');
   await page.keyboard.press('Control+z');
   expect(await project(page)).toEqual(saved);
 });

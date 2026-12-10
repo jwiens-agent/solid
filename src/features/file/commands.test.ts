@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RunEvent } from '../../core/command';
 import { createContext, createNullUiPort, installUiPort, undo } from '../../core/context';
 import * as history from '../../core/history';
 import { registry } from '../../core/registry';
@@ -25,6 +26,20 @@ const SI_FILE = toProjectJson({
 });
 /** One undo step on the model (tests may use the context directly: rule B exempts them). */
 const edit = () => createContext().transact('Edit', (m) => setSiteSettings(m, { northAngle: 10 }));
+const selectRoomA = () => createContext().setSelection([{ kind: 'room', roomId: 'A' }]);
+const pastePreviewMode = () => ({
+  kind: 'pastePreview' as const,
+  session: {
+    strategy: 'adjacent',
+    payload: {
+      format: 'solid-clipboard' as const,
+      version: 1 as const,
+      rooms: [],
+      bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+    },
+    state: null,
+  },
+});
 
 beforeEach(() => {
   initStore(createInitialState());
@@ -44,6 +59,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('file.open { text } (AC2, AC5)', () => {
   it('uses the file settings, leaves prefs alone, clears history and selection', async () => {
     edit();
+    selectRoomA();
+    expect(getState().selection).toHaveLength(1);
     expect(history.canUndo()).toBe(true);
     const prefs = getState().prefs;
     expect(run('file.open', { text: SI_FILE }).ran).toBe(true);
@@ -85,6 +102,39 @@ describe('file.open without arguments: the picker', () => {
     expect(pickFile).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(getState().project.settings.units).toBe('SI'));
     expect(getState().project.model.rooms).toHaveLength(2);
+  });
+
+  it('loads the chosen file through a second file.open run event (a)', async () => {
+    const events: RunEvent[] = [];
+    const off = registry.onRun((e) => events.push(e));
+    pickFile.mockResolvedValue(new File([SI_FILE], 'x.solid.json'));
+    run('file.open');
+    await vi.waitFor(() => expect(getState().project.settings.units).toBe('SI'));
+    off();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ id: 'file.open', ran: true });
+    expect(events[1]).toMatchObject({
+      id: 'file.open',
+      args: { text: SI_FILE },
+      source: 'dialog',
+      ran: true,
+    });
+    expect(getState().project.model.rooms).toHaveLength(2);
+  });
+
+  it('does not load when the mode changed while the picker was open (b)', async () => {
+    const events: RunEvent[] = [];
+    const off = registry.onRun((e) => events.push(e));
+    let pick!: (f: File) => void;
+    pickFile.mockReturnValue(new Promise<File>((r) => (pick = r)));
+    run('file.open');
+    createContext().setMode(pastePreviewMode());
+    const before = getState().project;
+    pick(new File([SI_FILE], 'x.solid.json'));
+    await vi.waitFor(() => expect(events).toHaveLength(2));
+    off();
+    expect(events[1]).toMatchObject({ id: 'file.open', ran: false, reason: 'mode' });
+    expect(getState().project).toBe(before);
   });
 
   it('does nothing when the picker is cancelled', async () => {
@@ -149,6 +199,8 @@ describe('file.new (AC5, AC9)', () => {
     resetDirty();
     run('file.open', { text: SI_FILE });
     expect(getState().project.settings.units).toBe('SI');
+    selectRoomA();
+    expect(getState().selection).toHaveLength(1);
     expect(run('file.new').ran).toBe(true);
     expect(confirm).not.toHaveBeenCalled(); // nothing changed since the open
     const s = getState();
@@ -159,6 +211,19 @@ describe('file.new (AC5, AC9)', () => {
       site: { name: null, latitude: null, longitude: null, timeZone: null, elevation: null },
     });
     expect(s.selection).toEqual([]);
+  });
+
+  it('takes units, grid size and snap from prefs that differ from the built-ins (R6.3, D24)', () => {
+    initStore(initialStateFromPrefs({ units: 'SI', gridSize: 0.5, snap: false, gestures: {} }));
+    resetDirty();
+    const IP_FILE = toProjectJson({
+      model: fixtures.F1(),
+      settings: { units: 'IP', gridSize: 0.3048, snap: true },
+    });
+    run('file.open', { text: IP_FILE });
+    expect(getState().project.settings).toEqual({ units: 'IP', gridSize: 0.3048, snap: true });
+    expect(run('file.new').ran).toBe(true);
+    expect(getState().project.settings).toEqual({ units: 'SI', gridSize: 0.5, snap: false });
   });
 
   it('resets northAngle and the site', async () => {

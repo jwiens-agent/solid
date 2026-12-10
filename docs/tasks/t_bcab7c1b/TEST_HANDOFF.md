@@ -14,10 +14,10 @@ export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
 
 ```
 npx tsc -b && npx eslint . && npx prettier --check .
-npx vitest run                 # expect 79 files, 1453 tests, all pass
+npx vitest run                 # expect 85 files, 1512 tests, all pass
 npm run build
-npm run e2e:chromium    # expect 80 passed (8 of them in e2e/file.spec.ts)
-npm run e2e:firefox     # expect 80 passed (headed, xvfb on Linux)
+npm run e2e:chromium    # expect 95 passed (8 of them in e2e/file.spec.ts)
+npm run e2e:firefox     # expect 95 passed (headed, xvfb on Linux)
 ```
 
 If port 4173 is taken by another card's preview server, run Playwright with a copy of
@@ -26,9 +26,19 @@ Do not reuse a server built from another branch.
 
 ## Rooms in the e2e specs
 
-The draw tool is T11 and is not merged. The specs build rooms with `__solid.run('file.open', { text })`
-(a hand-written project file) and take the type override from the file. Save, Open, the download and the
-file chooser are real (Ctrl+S, Ctrl+O, Playwright `download` and `filechooser`).
+AC2 draws its three rooms with the real draw tool (`b`, two mouse clicks, the height typed into the prompt). The
+type override is set as setup through `file.open { text }` (no Inspector until T14). The other specs build rooms
+with `__solid.run('file.open', { text })`. Save, Open, the download and the file chooser are real (Ctrl+S, Ctrl+O,
+Playwright `download` and `filechooser`).
+
+## Round 1 (architect review) changes
+
+- `file.save` is now named "Save project" (was "Download project"); `e2e/preferences.spec.ts` Save locators are `exact: true`.
+- After the picker, `file.open` runs `registry.run('file.open', { text }, 'dialog')`: mode guard applies, second run event.
+- Branch merged with origin/main (T11 included).
+- New unit tests in `src/features/file/commands.test.ts`: New uses prefs SI / 0.5 / off after opening IP / 0.3048 / on; selection is
+  cleared by Open {text} and by New; picker load gives a second run event (ran true); a mode change to pastePreview while
+  the picker is open gives ran false, reason 'mode' and an unchanged project.
 
 ## Test cases
 
@@ -43,14 +53,14 @@ file chooser are real (Ctrl+S, Ctrl+O, Playwright `download` and `filechooser`).
 | 7 | New, Open | same file | Open uses the file's settings and leaves `prefs` identical (same object); history and selection cleared; bad file leaves project, history untouched and notifies the reason; New uses prefs settings, `northAngle` 0, empty site | 5, 9 |
 | 8 | Picker | same file | `file.open` with no arguments calls `ui.pickFile`, loads the file, does nothing on null, notifies on a bad or unreadable file | 3 |
 | 9 | UI port | `src/core/appUiPort.files.test.ts` | file input clicked, resolves with the chosen file; ignores `cancel`; newer chooser resolves the older with null; download link named after the file | n/a |
-| 10 | e2e AC2 | `e2e/file.spec.ts` | 3 rooms (one stacked, one override): Ctrl+S, reload, Ctrl+O + chooser: `project` deep-equals the saved one; Ctrl+Z changes nothing and the undo button is unavailable | 2 |
+| 10 | e2e AC2 | `e2e/file.spec.ts` | 3 mouse-drawn rooms (one stacked, override set by setup): Ctrl+S, reload, draw one room (undo button `data-unavailable="false"`), Ctrl+O + chooser: `project` deep-equals the saved one; undo button `data-unavailable="true"`; Ctrl+Z changes nothing | 2 |
 | 11 | e2e AC3 | same | invalid JSON, newer version and duplicate id each leave the project unchanged and show "Could not open the file: ..." in the status bar | 3 |
 | 12 | e2e AC4 | same | the `keydown` of Ctrl+S and Ctrl+O has `defaultPrevented` true, and the download and the chooser appear | 4 |
 | 13 | e2e AC5 | same | prefs IP / 0.3048 / snap on; open SI / 0.5 / snap off: project shows SI, 0.5, Snap off, prefs unchanged; Alt+N gives IP / 0.3048 / on, no question | 5 |
 | 14 | e2e AC9 | same | open northAngle 30 + Denver, Ctrl+S, reload, open the download: unchanged; Alt+N gives 0 and empty site | 9 |
 | 15 | e2e confirm | same | after `units.toggle`, Alt+N shows a confirm "Discard ..."; Cancel keeps the project, OK starts a new one | 6 |
 | 16 | e2e save clears | same | after `grid.toggleSnap` + Ctrl+S, Alt+N asks nothing | 6 |
-| 17 | e2e toolbar | same | New, Open and Download buttons exist; Save downloads `project.solid.json` and the status bar says "Saved project.solid.json" | n/a |
+| 17 | e2e toolbar | same | New, Open and Save buttons exist; Save downloads `project.solid.json` and the status bar says "Saved project.solid.json" | n/a |
 
 ## Edge cases to try by hand or add
 

@@ -51,7 +51,8 @@ async function pickAndOpen(ctx: CommandContext): Promise<void> {
     ctx.ui.notify('Could not open the file: it could not be read');
     return;
   }
-  openText(ctx, text);
+  // Back through the registry, so the load passes the mode guard (D23) and gets its own run event.
+  registry.run('file.open', { text }, 'dialog');
 }
 
 registry.register<{ discard?: boolean }>({
@@ -100,8 +101,7 @@ registry.register<{ text: string }>({
 
 registry.register({
   id: 'file.save',
-  // Not "Save project": Preferences and other dialogs have a "Save" button, and tests find it by that name.
-  name: 'Download project',
+  name: 'Save project',
   description: `Save the project: download it as ${SAVE_FILE_NAME}.`,
   category: 'File',
   defaultKeys: ['Ctrl+S'],
