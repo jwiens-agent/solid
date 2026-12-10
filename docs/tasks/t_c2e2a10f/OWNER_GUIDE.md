@@ -11,12 +11,12 @@ Small clean-ups from the T5 review (backlog card t_11635abb). There is no behavi
 
 ## Run it on the Mac
 ```sh
-cd /Users/jwiens/hermes-workspace/repos/solid/.worktrees/t_c2e2a10f
-npm test            # expect 96 files, 1626 tests passing
+cd /Users/jwiens/hermes-workspace/repos/solid
+npm test            # expect all tests passing
 npm run check:keymap   # expect "check:keymap OK"
 ```
 Checks:
-1. `npx vitest run packages/keymap/test/t5.round5.test.ts` passes (2 tests).
+1. `npx vitest run packages/keymap/test/t5.round5.test.ts` passes.
 2. Open `packages/keymap/README.md`, section "DOM adapter": two new bullets (moved host, iframes).
 3. Open `docs/tasks/t_af0452c7/OWNER_GUIDE.md`: the quick start starts at the checkout root.
 4. Open `docs/tasks/t_af0452c7/TEST_REPORT.md`, end: checklist reads Chromium = 3, exact-head CI = 4, detach on its own, with the CI run link.
@@ -27,4 +27,4 @@ Checks:
 3. `docs/tasks/t_af0452c7/OWNER_GUIDE.md` and `TEST_REPORT.md`: the fixes.
 
 ## Limits
-The CI run link (48402210216) is built from the run id on this repo; I did not open it. Closing card t_11635abb happens when T26 merges.
+Closing card t_11635abb happens when T26 merges.
