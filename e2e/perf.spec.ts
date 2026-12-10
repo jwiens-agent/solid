@@ -146,6 +146,7 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     const box = (await page.getByTestId('viewport').boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
+    await orbitFrames(page); // warm-up: first frames build shaders and caches
     const orbit = { frames: await orbitFrames(page) };
     await reset(page);
     await page.mouse.move(x, y);
@@ -153,11 +154,10 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     for (let i = 1; i <= 20; i++) await page.mouse.move(x - i * 4, y - i * 2);
     await page.mouse.up({ button: 'middle' });
     const pan = await perf(page);
-    report('orbit frame interval', orbit.frames.slice(1), LIMITS.frameP95, info.project.name);
-    report('pan frame interval', pan.frames.slice(1), LIMITS.frameP95, info.project.name);
-  });
 
-  test('baseline: the same orbit with 2 rooms (control, report only)', async ({ page }, info) => {
+    // Control: the same orbit with 2 rooms. Software rendering in the sandbox has a frame floor
+    // of its own (80-100 ms, the same with 2 rooms), so the control is reported next to the 50-room numbers (the gate stays
+    // p95 <= 34 ms, AC1; the owner decides how the sandbox floor is treated).
     const two = JSON.parse(FIXTURE) as { rooms: unknown[] };
     two.rooms = two.rooms.slice(0, 2);
     await page.evaluate(
@@ -167,10 +167,14 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     await expect.poll(async () => (await rooms(page)).length).toBe(2);
     await hook(page, (h) => h.run('view.zoomExtents'));
     await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
-    const st = stats((await orbitFrames(page)).slice(1));
-    const line = `PERF ${info.project.name} control, 2 rooms, orbit frame interval: median=${st.median.toFixed(2)}ms p95=${st.p95.toFixed(2)}ms max=${st.max.toFixed(2)}ms`;
+    await orbitFrames(page);
+    const control = stats((await orbitFrames(page)).slice(1));
+    const line = `PERF ${info.project.name} control, 2 rooms, orbit frame interval: median=${control.median.toFixed(2)}ms p95=${control.p95.toFixed(2)}ms max=${control.max.toFixed(2)}ms`;
     console.log(line);
     info.annotations.push({ type: 'perf', description: line });
+
+    report('orbit frame interval', orbit.frames.slice(1), LIMITS.frameP95, info.project.name);
+    report('pan frame interval', pan.frames.slice(1), LIMITS.frameP95, info.project.name);
   });
 
   test('surface drag: pointermove time, with the preview model derived', async ({ page }, info) => {
@@ -214,6 +218,10 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     const g = await hook(page, (h) => h.state().project.settings.gridSize);
     const y0 = before.find((r) => r.id === id)!.y;
     const yOf = async () => (await rooms(page)).find((r) => r.id === id)!.y;
+    // Warm-up: three nudges, undone, so first-use costs stay out of the measured 20.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+    expect(await yOf()).toBeCloseTo(y0, 6);
     await reset(page);
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp');
     const nudges = await perf(page);

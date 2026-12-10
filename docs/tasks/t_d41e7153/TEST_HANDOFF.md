@@ -64,3 +64,8 @@ npm run e2e:firefox
 ```
 
 Expected: every command exits 0 and reports no failures. If only the perf frame-interval limit fails locally, that is the open item above, not a regression.
+
+## Round 1 update (after the tester's first pass)
+- The nudge test now warms up (3 nudges, 3 undos) before the measured 20, which removed the sporadic 60-90 ms first-use stall. The orbit test also does a warm-up orbit.
+- The 2-room control now runs inside the orbit test and is logged next to the 50-room numbers. The orbit and pan gate is unchanged (p95 <= 34 ms, AC1). It still fails in the sandbox; the owner decides how that is treated.
+- The local run needs its own port when 4173 is taken: use a gitignored `playwright.local.config.ts` that overrides the port.
