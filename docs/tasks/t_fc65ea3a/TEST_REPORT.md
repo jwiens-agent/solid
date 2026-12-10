@@ -31,4 +31,4 @@ Uncovered criteria: none. Alt+Left was not stolen in either browser under the ha
 Handoff was accurate. Port 4173 was free for me, so no config copy was needed.
 
 ## CI
-CI_PLACEHOLDER
+Run 48574049931 on head 59fc2dd, job `ci`: FAILED. Only failure: `[firefox] e2e/smoke.spec.ts:6` (cleared WebGL canvas), pixel off by 43 > 2 on the first read (no polling), 143 other Firefox tests passed. T24 does not touch smoke.spec.ts; it passes locally in Firefox 159 and Chromium. Treated as a flake of that test. `gh run rerun` is refused for this token, so the next push (this report update) is the re-run. Final CI result is in the card summary.
