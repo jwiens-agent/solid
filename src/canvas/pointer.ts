@@ -127,6 +127,11 @@ export class PointerTracker {
     this.pos = null;
   }
 
+  /** The last in-canvas pointer position, CSS pixels from the canvas corner, or null. */
+  position(): { x: number; y: number } | null {
+    return this.pos ? { ...this.pos } : null;
+  }
+
   /** The snapped ground point under the last pointer position now, or null (off canvas, or a miss). */
   current(): GroundPoint | null {
     if (!this.pos || !this.resolve) return null;

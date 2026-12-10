@@ -87,6 +87,23 @@ describe('SceneSync (AC1, AC3 colours)', () => {
     expect(colorOf('A:top')).toBe(SURFACE_COLORS.ceiling);
   });
 
+  it('highlights selected surfaces and whole selected rooms, and follows the selection', () => {
+    setModel((m) => addRoom(addRoom(m, box('A', 0)), box('B', 4)));
+    expect(sync.highlighted()).toEqual([]);
+    act(() => createContext().setSelection([{ kind: 'surface', roomId: 'A', face: 'north' }]));
+    expect(sync.highlighted()).toEqual(['A:north']);
+    act(() => createContext().setSelection([{ kind: 'room', roomId: 'B' }]));
+    expect(sync.highlighted().sort()).toEqual(
+      ['bottom', 'top', 'north', 'south', 'east', 'west'].map((f) => `B:${f}`).sort(),
+    );
+    // Highlights do not count as face meshes, and survive a rebuild of the rooms.
+    expect(sync.faces()).toHaveLength(12);
+    setModel((m) => addRoom(m, box('C', 9)));
+    expect(sync.highlighted()).toHaveLength(6);
+    act(() => createContext().setSelection([]));
+    expect(sync.highlighted()).toEqual([]);
+  });
+
   it('has five distinct colours, one per type', () => {
     expect(new Set(Object.values(SURFACE_COLORS)).size).toBe(5);
   });

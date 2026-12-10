@@ -7,6 +7,7 @@ import { HeightPrompt } from '../ui/HeightPrompt';
 import { gestureTable } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
 import { directionForRegion } from './orbitCube';
+import { bindPickHost } from './picking';
 import {
   PointerRouter,
   pointerTracker,
@@ -64,6 +65,8 @@ export function Viewport() {
     const ground = createGroundResolver(groundSource);
     // Draw box: work-plane projection and rays, room meshes, Esc, and the test hook's screenPoint.
     bindDrawBoxHost(createDrawBoxHost(groundSource));
+    // Selection picking uses the same rays.
+    bindPickHost(createDrawBoxHost(groundSource));
     const sceneSync = new SceneSync(renderer.scene, () => renderer.invalidate());
     const stopDrawKeys = attachDrawBoxKeys();
     setScreenPointProbe((roomId, face) => {
@@ -195,6 +198,7 @@ export function Viewport() {
       unsubscribe();
       stopDrawKeys();
       bindDrawBoxHost(null);
+      bindPickHost(null);
       setScreenPointProbe(null);
       sceneSync.dispose();
       setViewportProbe(null);

@@ -16,6 +16,7 @@ import {
   type Scene,
   Vector3,
 } from 'three';
+import type { SelectionItem } from '../core/state';
 import { getState, subscribe } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
 import type { FaceKey, SurfaceType } from '../model/types';
@@ -41,6 +42,10 @@ export const SURFACE_LABELS: Readonly<Record<SurfaceType, string>> = {
 export const OUTLINE_COLOR = 0x10131a;
 export const OVERRIDE_COLOR = 0xff00ff;
 export const PREVIEW_COLOR = 0xffffff;
+export const SELECTION_COLOR = 0xffeb3b;
+
+/** Lift of the selection outline and fill off their face, metres. */
+const HIGHLIGHT_LIFT = 0.02;
 
 /** Lift of the override marker off its face, metres, so it is not hidden by the face. */
 const MARKER_LIFT = 0.01;
@@ -64,6 +69,13 @@ function outline(s: Surface, lift: number): BufferGeometry {
   return g;
 }
 
+/** The face lifted off its plane, for the translucent selection fill. */
+function liftedQuad(s: Surface): BufferGeometry {
+  const g = quad(s);
+  g.setAttribute('position', outline(s, HIGHLIGHT_LIFT).getAttribute('position'));
+  return g;
+}
+
 export class SceneSync {
   private readonly rooms = new Group();
   private readonly preview = new Group();
@@ -77,7 +89,16 @@ export class SceneSync {
     opacity: 0.18,
     depthWrite: false,
   });
+  private readonly highlight = new Group();
+  private readonly highlightLines = new LineBasicMaterial({ color: SELECTION_COLOR });
+  private readonly highlightFill = new MeshBasicMaterial({
+    color: SELECTION_COLOR,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+  });
   private lastRooms: unknown = null;
+  private lastSelection: unknown = null;
   private readonly stops: (() => void)[] = [];
 
   constructor(
@@ -107,6 +128,13 @@ export class SceneSync {
       }));
   }
 
+  /** Surface ids drawn highlighted now, for tests. */
+  highlighted(): string[] {
+    return this.highlight.children
+      .filter((c): c is Mesh => c instanceof Mesh)
+      .map((m) => String(m.userData.surfaceId));
+  }
+
   /** Override markers in the scene, for tests. */
   markerCount(): number {
     return this.rooms.children.filter(
@@ -123,8 +151,12 @@ export class SceneSync {
 
   private syncRooms(): void {
     const rooms = getState().project.model.rooms;
-    if (rooms === this.lastRooms) return;
+    if (rooms === this.lastRooms) {
+      this.syncSelection();
+      return;
+    }
     this.lastRooms = rooms;
+    this.clear(this.highlight);
     this.clear(this.rooms);
     const set = deriveSurfaces(getState().project.model);
     for (const s of set.all) {
@@ -135,6 +167,33 @@ export class SceneSync {
       if (s.type.overridden) {
         this.rooms.add(new LineLoop(outline(s, MARKER_LIFT), this.markerMaterial));
       }
+    }
+    this.rooms.add(this.highlight);
+    this.lastSelection = null;
+    this.syncSelection();
+    this.invalidate();
+  }
+
+  /** Highlights the selected surfaces, and every face of a selected room. */
+  private syncSelection(): void {
+    const selection = getState().selection;
+    if (selection === this.lastSelection) return;
+    this.lastSelection = selection;
+    this.clear(this.highlight);
+    const set = deriveSurfaces(getState().project.model);
+    const wanted = new Map<string, Surface>();
+    for (const item of selection as readonly SelectionItem[]) {
+      if (item.kind === 'room') {
+        for (const s of set.ofRoom(item.roomId)) wanted.set(s.id, s);
+      } else {
+        const s = set.get(`${item.roomId}:${item.face}`);
+        if (s) wanted.set(s.id, s);
+      }
+    }
+    for (const s of wanted.values()) {
+      const fill = new Mesh(liftedQuad(s), this.highlightFill);
+      fill.userData = { surfaceId: s.id };
+      this.highlight.add(fill, new LineLoop(outline(s, HIGHLIGHT_LIFT), this.highlightLines));
     }
     this.invalidate();
   }
@@ -162,12 +221,15 @@ export class SceneSync {
 
   dispose(): void {
     for (const stop of this.stops) stop();
+    this.clear(this.highlight);
     this.clear(this.rooms);
     this.clear(this.preview);
     this.scene.remove(this.rooms, this.preview);
     for (const m of this.materials.values()) m.dispose();
     this.outlineMaterial.dispose();
     this.markerMaterial.dispose();
+    this.highlightLines.dispose();
+    this.highlightFill.dispose();
     this.previewLines.dispose();
     this.previewFill.dispose();
   }
