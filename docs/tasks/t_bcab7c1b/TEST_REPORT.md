@@ -46,3 +46,25 @@ AC1-AC10 are each covered by the developer's tests (see TEST_HANDOFF) and re-ver
 - `npx playwright test --project=chromium --workers=4`: 83/83.
 - `--repeat-each=20 --workers=4` over e2e/file.spec.ts and e2e/file.tester.spec.ts: chromium 220/220, firefox 220/220.
 - All 10 acceptance criteria remain covered. CI result is recorded in the card summary.
+
+## Round 4 (architect fix round 1), head e6ac609
+
+No new test files: the developer's new tests cover items 1-5, and I checked them by mutation.
+
+| Case | Result |
+| --- | --- |
+| Item 1: New takes SI / 0.5 / off from prefs after opening IP / 0.3048 / on. Mutation: hard-coded settings in `file.new` | fails as it should (1 failed), restored |
+| Item 2: selection cleared by Open {text} and New (`setSelection` before) | present, pass |
+| Item 3a/3b: picker load gives a second `file.open` run event (ran true); pastePreview gives ran false, reason 'mode'. Mutation: `openText` in `pickAndOpen` | both fail as they should, restored |
+| Item 4: AC2 drawn with the mouse, undo available after reload and draw, unavailable after Ctrl+O, deep-equal | pass (chromium) |
+| Item 5: "Save project" name; preferences `Save` locators exact | pass |
+| Item 6: OWNER_GUIDE quotes "Discard the changes to the current project?", has the Save-clean limit, no T11 limit | present |
+
+Commands (TMPDIR under $HOME):
+```
+npx tsc -b; npx eslint .; npx prettier --check .   # clean
+npx vitest run                                     # 85 files, 1512 tests pass
+npm run build; npm run check:keymap                # ok
+npx playwright test --project=chromium (config copy on port 4195, deleted)  # 95 passed
+```
+Firefox e2e was not run locally; CI runs it. Uncovered criteria: none. Handoff: accurate.
