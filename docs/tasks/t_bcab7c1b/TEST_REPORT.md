@@ -38,3 +38,11 @@ AC1-AC10 are each covered by the developer's tests (see TEST_HANDOFF) and re-ver
 - Proof: with a `filechooser` listener registered before `page.goto`, the same probe passed 100/100.
 - Still flaky after the developer's fix: e2e/file.spec.ts AC4 (line ~167, bare `waitForEvent('filechooser')` with Ctrl+O) failed 1 in 10 runs (`--repeat-each=10`, 4 workers). Only openThroughChooser retries.
 - My own two bare waits (cancel and unsaved-open cases) failed the same way. I changed e2e/file.tester.spec.ts to queue choosers from a listener added in beforeEach: 120/120 pass at `--repeat-each=40`.
+
+## Round 3 re-test (developer head 8780437)
+
+- file.spec.ts no longer retries Ctrl+O; it uses a `page.on('filechooser')` queue registered before `page.goto`. Race was in Playwright, not the app (see Round 2).
+- tsc, eslint clean. vitest: 80 files, 1459 tests pass.
+- `npx playwright test --project=chromium --workers=4`: 83/83.
+- `--repeat-each=20 --workers=4` over e2e/file.spec.ts and e2e/file.tester.spec.ts: chromium 220/220, firefox 220/220.
+- All 10 acceptance criteria remain covered. CI result is recorded in the card summary.
