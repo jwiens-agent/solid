@@ -41,9 +41,9 @@ const cmd = (
     },
   });
 
-cmd('test.globalUp', { defaultKeys: ['ArrowUp'] });
+cmd('test.globalUp', { defaultKeys: ['F9'] });
 cmd('test.previewUp', {
-  defaultKeys: ['ArrowUp'],
+  defaultKeys: ['F9'],
   keyContext: 'pastePreview',
   modes: ['pastePreview'],
 });
@@ -102,7 +102,7 @@ afterEach(() => stop());
 
 describe('dispatch (AC1 groundwork)', () => {
   it('runs a matched shortcut with source keyboard and consumes the key', () => {
-    const e = press('ArrowUp');
+    const e = press('F9');
     expect(ran).toEqual(['test.globalUp']);
     expect(e.defaultPrevented).toBe(true);
     expect(getFeedback().last).toMatchObject({
@@ -121,7 +121,7 @@ describe('dispatch (AC1 groundwork)', () => {
   });
 
   it('lets unbound keys through', () => {
-    const e = press('ArrowLeft');
+    const e = press('F8');
     expect(e.defaultPrevented).toBe(false);
     expect(ran).toEqual([]);
   });
@@ -142,7 +142,7 @@ describe('disabled commands (AC5)', () => {
 
   it('a later successful command leaves the message as it is', () => {
     press('d', { alt: true });
-    press('ArrowUp');
+    press('F9');
     expect(getFeedback().message).toBe('Name test.disabled is not available now');
   });
 });
@@ -150,11 +150,11 @@ describe('disabled commands (AC5)', () => {
 describe('dialogs pause the keyboard (AC5, D16)', () => {
   it('runs nothing and consumes nothing while state.dialog is set', () => {
     initStore({ ...createInitialState(), dialog: 'prefs' });
-    const e = press('ArrowUp');
+    const e = press('F9');
     expect(ran).toEqual([]);
     expect(e.defaultPrevented).toBe(false);
     initStore(createInitialState());
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual(['test.globalUp']);
   });
 
@@ -217,7 +217,7 @@ describe('typing in a text field (AC3)', () => {
     document.body.append(input);
     input.focus();
     for (const k of ['q', 'w', 'u', 't']) expect(press(k, {}, input).defaultPrevented).toBe(false);
-    press('ArrowUp', {}, input);
+    press('F9', {}, input);
     expect(ran).toEqual([]);
     expect(getFeedback().combo).toBeNull();
     press('Escape', {}, input);
@@ -227,14 +227,14 @@ describe('typing in a text field (AC3)', () => {
 });
 
 describe('contexts and the mode guard (AC6, D22, D23)', () => {
-  it('in idle, ArrowUp runs the global command', () => {
-    press('ArrowUp');
+  it('in idle, F9 runs the global command', () => {
+    press('F9');
     expect(ran).toEqual(['test.globalUp']);
   });
 
-  it('with a preview showing, ArrowUp runs only the context command', () => {
+  it('with a preview showing, F9 runs only the context command', () => {
     initStore(previewState());
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual(['test.previewUp']);
   });
 
@@ -254,11 +254,11 @@ describe('contexts and the mode guard (AC6, D22, D23)', () => {
     expect(ran).toEqual(['test.anyMode']);
   });
 
-  it('back in idle, ArrowUp runs the global command again', () => {
+  it('back in idle, F9 runs the global command again', () => {
     initStore(previewState());
-    press('ArrowUp');
+    press('F9');
     initStore(createInitialState());
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual(['test.previewUp', 'test.globalUp']);
     expect(getState().mode.kind).toBe('idle');
   });
@@ -278,7 +278,7 @@ describe('a command with a context but no defaults (AC8, R3.9)', () => {
 describe('stopping', () => {
   it('a stopped dispatcher runs nothing', () => {
     stop();
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual([]);
     stop = startDispatcher({ bindings: store });
   });

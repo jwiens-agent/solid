@@ -60,8 +60,8 @@ beforeAll(() => {
       isEnabled: () => true,
       run: () => {},
     });
-  test('test.a', undefined, ['ArrowLeft']);
-  test('test.b', 'testPreview', ['ArrowLeft']);
+  test('test.a', undefined, ['F8']);
+  test('test.b', 'testPreview', ['F8']);
   test('test.c', 'testPreview');
   test('test.d', undefined);
 });
@@ -88,8 +88,8 @@ describe('contexts.ts (D35)', () => {
 describe('T16 AC7: contexts, shared shortcuts and conflicts', () => {
   it('shows each context and the shared marker, with no conflict and Save enabled', () => {
     render(<ShortcutManager />);
-    const a = chip('test.a', 'ArrowLeft');
-    const b = chip('test.b', 'ArrowLeft');
+    const a = chip('test.a', 'F8');
+    const b = chip('test.b', 'F8');
     expect(within(a).getByTestId('context-tag').textContent).toBe('Global');
     expect(within(b).getByTestId('context-tag').textContent).toBe('testPreview');
     expect(within(a).getByTestId('chip-shared').textContent).toContain('Test B · testPreview');
@@ -100,10 +100,10 @@ describe('T16 AC7: contexts, shared shortcuts and conflicts', () => {
     expect(save().disabled).toBe(false);
   });
 
-  it('capture-searching ArrowLeft lists test.a · Global and test.b · testPreview', () => {
+  it('capture-searching F8 lists test.a · Global and test.b · testPreview', () => {
     render(<ShortcutManager />);
     fireEvent.click(screen.getByRole('button', { name: 'Search by keys' }));
-    press('ArrowLeft');
+    press('F8');
     const results = screen.getAllByTestId('keys-result');
     const byCommand = Object.fromEntries(
       results.map((r) => [
@@ -116,45 +116,43 @@ describe('T16 AC7: contexts, shared shortcuts and conflicts', () => {
     expect(results.length).toBe(new Set(results.map((r) => r.getAttribute('data-command'))).size);
   });
 
-  it('ArrowLeft on test.c (no defaults) conflicts with test.b in testPreview, not with test.a', () => {
+  it('F8 on test.c (no defaults) conflicts with test.b in testPreview, not with test.a', () => {
     render(<ShortcutManager />);
-    addKey('test.c', 'ArrowLeft');
-    expect(within(chip('test.c', 'ArrowLeft')).getByTestId('chip-conflict').textContent).toContain(
+    addKey('test.c', 'F8');
+    expect(within(chip('test.c', 'F8')).getByTestId('chip-conflict').textContent).toContain(
       'Test B',
     );
-    expect(within(chip('test.b', 'ArrowLeft')).getByTestId('chip-conflict').textContent).toContain(
+    expect(within(chip('test.b', 'F8')).getByTestId('chip-conflict').textContent).toContain(
       'Test C',
     );
-    expect(within(chip('test.c', 'ArrowLeft')).getByTestId('context-tag').textContent).toBe(
-      'testPreview',
-    );
+    expect(within(chip('test.c', 'F8')).getByTestId('context-tag').textContent).toBe('testPreview');
     expect(screen.getByTestId('conflict-summary').getAttribute('data-count')).toBe('1');
     expect(screen.getByTestId('conflict-item').textContent).toContain('testPreview');
-    expect(within(chip('test.a', 'ArrowLeft')).queryByTestId('chip-conflict')).toBeNull();
-    expect(within(chip('test.a', 'ArrowLeft')).getByTestId('chip-shared')).toBeTruthy();
+    expect(within(chip('test.a', 'F8')).queryByTestId('chip-conflict')).toBeNull();
+    expect(within(chip('test.a', 'F8')).getByTestId('chip-shared')).toBeTruthy();
     expect(save().disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove ArrowLeft from Test C' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove F8 from Test C' }));
     expect(save().disabled).toBe(false);
     expect(screen.queryAllByTestId('chip-conflict')).toHaveLength(0);
   });
 
-  it('ArrowLeft on test.d conflicts with test.a in Global and disables Save', () => {
+  it('F8 on test.d conflicts with test.a in Global and disables Save', () => {
     render(<ShortcutManager />);
-    addKey('test.d', 'ArrowLeft');
-    expect(within(chip('test.d', 'ArrowLeft')).getByTestId('chip-conflict').textContent).toContain(
+    addKey('test.d', 'F8');
+    expect(within(chip('test.d', 'F8')).getByTestId('chip-conflict').textContent).toContain(
       'Conflict in Global with Test A',
     );
     expect(screen.getByTestId('conflict-item').textContent).toContain('Global');
     expect(save().disabled).toBe(true);
     // "remove the other binding" frees the keys again
     fireEvent.click(
-      within(chip('test.d', 'ArrowLeft')).getByRole('button', { name: 'Remove the other binding' }),
+      within(chip('test.d', 'F8')).getByRole('button', { name: 'Remove the other binding' }),
     );
     expect(row('test.a').querySelector('[data-testid="chip"]')).toBeNull();
     expect(save().disabled).toBe(false);
   });
 
-  it('Ctrl+Y on test.b is shared with edit.redo, and Save sends test.b: [ArrowLeft, Ctrl+y]', () => {
+  it('Ctrl+Y on test.b is shared with edit.redo, and Save sends test.b: [F8, Ctrl+y]', () => {
     render(<ShortcutManager />);
     addKey('test.b', 'y', { ctrl: true });
     expect(screen.queryAllByTestId('chip-conflict')).toHaveLength(0);
@@ -172,10 +170,10 @@ describe('T16 AC7: contexts, shared shortcuts and conflicts', () => {
     const apply = events.find((e) => e.id === 'keymap.apply')!;
     expect(apply.ran).toBe(true);
     expect((apply.args as { overrides: Record<string, string[]> }).overrides['test.b']).toEqual([
-      'ArrowLeft',
+      'F8',
       'Ctrl+y',
     ]);
-    expect(bindings.overrides()['test.b']).toEqual(['ArrowLeft', 'Ctrl+y']);
+    expect(bindings.overrides()['test.b']).toEqual(['F8', 'Ctrl+y']);
   });
 });
 

@@ -21,6 +21,7 @@ import { getState, subscribe } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
 import type { FaceKey, SurfaceType } from '../model/types';
 import { getDrawState, previewBox, subscribeDraw } from './tools/drawBox';
+import { getDragPreview, subscribeDrag } from './tools/select';
 
 /** Face colours per effective type. The Legend and the e2e pixel checks read these. */
 export const SURFACE_COLORS: Readonly<Record<SurfaceType, number>> = {
@@ -113,6 +114,7 @@ export class SceneSync {
     this.stops.push(
       subscribe(() => this.syncRooms()),
       subscribeDraw(() => this.syncPreview()),
+      subscribeDrag(() => this.syncPreview()),
     );
     this.syncRooms();
     this.syncPreview();
@@ -216,7 +218,27 @@ export class SceneSync {
         this.preview.add(fill);
       }
     }
+    this.drawDragPreview();
     this.invalidate();
+  }
+
+  /** The surface drag's preview: every room the drag changes, as a white box (not in the store). */
+  private drawDragPreview(): void {
+    const drag = getDragPreview();
+    if (!drag) return;
+    const before = new Map(getState().project.model.rooms.map((r) => [r.id, r]));
+    for (const r of drag.model.rooms) {
+      if (before.get(r.id) === r) continue;
+      const geo = new BoxGeometry(r.width, r.depth, r.height);
+      const cx = r.x + r.width / 2;
+      const cy = r.y + r.depth / 2;
+      const cz = r.base + r.height / 2;
+      const edges = new LineSegments(new EdgesGeometry(geo), this.previewLines);
+      edges.position.set(cx, cy, cz);
+      const fill = new Mesh(geo, this.previewFill);
+      fill.position.set(cx, cy, cz);
+      this.preview.add(edges, fill);
+    }
   }
 
   dispose(): void {

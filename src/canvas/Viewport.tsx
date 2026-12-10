@@ -7,7 +7,7 @@ import { HeightPrompt } from '../ui/HeightPrompt';
 import { gestureTable } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
 import { directionForRegion } from './orbitCube';
-import { bindPickHost } from './picking';
+import { bindPickHost, createPickHost } from './picking';
 import {
   PointerRouter,
   pointerTracker,
@@ -19,7 +19,7 @@ import {
 import { BACKGROUND_COLOR, SceneRenderer, setViewportProbe } from './renderer';
 import { Legend } from './Legend';
 import { SceneSync, projectSurfaceCentre, setScreenPointProbe } from './sceneSync';
-import { attachDrawBoxKeys, bindDrawBoxHost, createDrawBoxHost } from './tools/drawBox';
+import { attachDrawBoxKeys } from './tools/drawBox';
 import './tools/select';
 import { getTool } from './tools/types';
 
@@ -63,10 +63,8 @@ export function Viewport() {
       settings,
     };
     const ground = createGroundResolver(groundSource);
-    // Draw box: work-plane projection and rays, room meshes, Esc, and the test hook's screenPoint.
-    bindDrawBoxHost(createDrawBoxHost(groundSource));
-    // Selection picking uses the same rays.
-    bindPickHost(createDrawBoxHost(groundSource));
+    // One host: rays and work-plane projection for picking, the draw box and the surface drag.
+    bindPickHost(createPickHost(groundSource));
     const sceneSync = new SceneSync(renderer.scene, () => renderer.invalidate());
     const stopDrawKeys = attachDrawBoxKeys();
     setScreenPointProbe((roomId, face) => {
@@ -197,7 +195,6 @@ export function Viewport() {
       window.removeEventListener('blur', onCancel);
       unsubscribe();
       stopDrawKeys();
-      bindDrawBoxHost(null);
       bindPickHost(null);
       setScreenPointProbe(null);
       sceneSync.dispose();

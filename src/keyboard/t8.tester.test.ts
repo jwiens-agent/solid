@@ -25,9 +25,9 @@ const reg = (id: string, extra: Record<string, unknown>) =>
     ...extra,
   } as never);
 reg('tt.comboRun', { defaultKeys: ['w e'] });
-reg('tt.up', { defaultKeys: ['ArrowUp'] });
+reg('tt.up', { defaultKeys: ['F9'] });
 reg('tt.previewUp', {
-  defaultKeys: ['ArrowUp'],
+  defaultKeys: ['F9'],
   keyContext: 'pastePreview',
   modes: ['pastePreview'],
 });
@@ -82,7 +82,7 @@ describe('AC5 dialog pauses dispatcher', () => {
   });
   it('runs nothing and does not consume while dialog is open', () => {
     replaceState({ ...getState(), dialog: 'prefs' });
-    const e = press('ArrowUp');
+    const e = press('F9');
     expect(ran).toEqual([]);
     expect(e.defaultPrevented).toBe(false);
   });
@@ -94,7 +94,7 @@ describe('AC5 dialog pauses dispatcher', () => {
   });
   it('stopped dispatcher runs nothing', () => {
     stop();
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual([]);
     stop = startDispatcher({ bindings: store });
   });
@@ -102,11 +102,11 @@ describe('AC5 dialog pauses dispatcher', () => {
 
 describe('AC6 context precedence', () => {
   it('idle: global; preview: context command only', () => {
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual(['tt.up']);
     ran.length = 0;
     preview();
-    press('ArrowUp');
+    press('F9');
     expect(ran).toEqual(['tt.previewUp']);
   });
   it('preview: disallowed global consumed with mode message; allowed global runs', () => {

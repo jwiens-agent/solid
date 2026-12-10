@@ -7,7 +7,6 @@ import { getState, initStore } from '../../core/store';
 import { createRoom } from '../../model/room';
 import {
   attachDrawBoxKeys,
-  bindDrawBoxHost,
   cancelDraw,
   confirmHeight,
   defaultHeightText,
@@ -19,8 +18,8 @@ import {
   previewBox,
   resetDraw,
   setHeightText,
-  type DrawBoxHost,
 } from './drawBox';
+import { bindPickHost, type PickHost } from '../picking';
 import { getTool, type ToolPointerEvent } from './types';
 
 registerAll();
@@ -43,11 +42,11 @@ beforeEach(() => {
   initStore(createInitialState());
   history.clear();
   resetDraw();
-  bindDrawBoxHost(null);
+  bindPickHost(null);
 });
 afterEach(() => {
   resetDraw();
-  bindDrawBoxHost(null);
+  bindPickHost(null);
 });
 
 function activate() {
@@ -292,11 +291,11 @@ describe('work plane (A2)', () => {
       ...getState(),
       project: { ...getState().project, model: { ...getState().project.model, rooms: [lower] } },
     });
-    const host: DrawBoxHost = {
+    const host: PickHost = {
       rayAt: (x, y) => ray(x / 10, y / 10),
       groundAt: (x, y, z) => (z === 3 ? { x: Math.round(x / 10), y: Math.round(y / 10) } : null),
     };
-    bindDrawBoxHost(host);
+    bindPickHost(host);
     activate();
     drawBoxTool.pointerDown?.(at(20, 10));
     expect(getDrawState().base).toBe(3);
@@ -310,7 +309,7 @@ describe('work plane (A2)', () => {
   });
 
   it('a press off every roof draws on the ground', () => {
-    bindDrawBoxHost({ rayAt: () => ray(50, 50), groundAt: (x, y) => ({ x: x / 10, y: y / 10 }) });
+    bindPickHost({ rayAt: () => ray(50, 50), groundAt: (x, y) => ({ x: x / 10, y: y / 10 }) });
     activate();
     drawBoxTool.pointerDown?.(at(20, 10));
     expect(getDrawState().base).toBe(0);

@@ -3,6 +3,7 @@ import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera'
 import { screenPoint, type ScreenPoint } from '../canvas/sceneSync';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import { getDrawState, previewBox } from '../canvas/tools/drawBox';
+import { getDragPreview } from '../canvas/tools/select';
 import type { CommandSource, RunEvent, RunResult } from '../core/command';
 import { registry } from '../core/registry';
 import type { AppState } from '../core/state';
@@ -56,6 +57,8 @@ export interface SolidHook {
   screenPoint(roomId: string, face: FaceKey): ScreenPoint | null;
   /** The draw box gesture phase and whether the scene draws a preview now (T11, M1). */
   drawPreview(): { phase: string; preview: boolean };
+  /** The surface drag in progress and its snapped distance in metres, or null (T13). */
+  dragPreview(): { roomId: string; face: string; distance: number } | null;
 }
 
 declare global {
@@ -94,6 +97,10 @@ export function installTestHook(target: Window = window): SolidHook {
     drawPreview: () => {
       const d = getDrawState();
       return { phase: d.phase, preview: previewBox(d) !== null };
+    },
+    dragPreview: () => {
+      const d = getDragPreview();
+      return d ? { roomId: d.roomId, face: d.face, distance: d.distance } : null;
     },
     bindings: {
       apply: (o) => bindings.apply(o),

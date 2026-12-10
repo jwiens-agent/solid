@@ -9,7 +9,8 @@ import { deriveSurfaces } from '../model/surfaces';
 import { selectTool } from './tools/select';
 import { registry } from '../core/registry';
 import { getState } from '../core/store';
-import { bindPickHost, pickAt, pickSurface, type PickRay } from './picking';
+import { bindPickHost, pickAt, pickSurface, rayAt, type PickRay } from './picking';
+import { pickTopElevation } from './tools/drawBox';
 
 registerAll();
 
@@ -123,9 +124,9 @@ describe('pickAt', () => {
   it('is null without a viewport, and uses the bound ray', () => {
     load(room('A', 0, 0));
     expect(pickAt(1, 1)).toBeNull();
-    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]) });
+    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]), groundAt: () => null });
     expect(pickAt(1, 1)?.face).toBe('top');
-    bindPickHost({ rayAt: () => null });
+    bindPickHost({ rayAt: () => null, groundAt: () => null });
     expect(pickAt(1, 1)).toBeNull();
   });
 });
@@ -167,15 +168,15 @@ describe('select tool', () => {
   beforeEach(() => load(room('A', 0, 0)));
 
   it('click selects, shift-click toggles, empty space clears, shift on empty keeps', () => {
-    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]) });
+    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]), groundAt: () => null });
     selectTool.click?.(ev(false));
     expect(getState().selection).toEqual([{ kind: 'surface', roomId: 'A', face: 'top' }]);
-    bindPickHost({ rayAt: () => ray([-5, 1.5, 1.5], [1, 0, 0]) });
+    bindPickHost({ rayAt: () => ray([-5, 1.5, 1.5], [1, 0, 0]), groundAt: () => null });
     selectTool.click?.(ev(true));
     expect(getState().selection).toHaveLength(2);
     selectTool.click?.(ev(true));
     expect(getState().selection).toEqual([{ kind: 'surface', roomId: 'A', face: 'top' }]);
-    bindPickHost({ rayAt: () => ray([50, 50, 10], [0, 0, -1]) });
+    bindPickHost({ rayAt: () => ray([50, 50, 10], [0, 0, -1]), groundAt: () => null });
     selectTool.click?.(ev(true));
     expect(getState().selection).toHaveLength(1);
     selectTool.click?.(ev(false));
@@ -183,11 +184,50 @@ describe('select tool', () => {
   });
 
   it('ignores non-left clicks and adds no undo step', () => {
-    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]) });
+    bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]), groundAt: () => null });
     selectTool.click?.(ev(false, 2));
     expect(getState().selection).toEqual([]);
     selectTool.click?.(ev(false));
     expect(registry.run('edit.undo').ran).toBe(true); // undoes the addRoom, not the selection
     expect(getState().project.model.rooms).toHaveLength(0);
+  });
+});
+
+describe('one ray host (D40, AC10)', () => {
+  it('picking and draw box get the same ray for the same point from the one host', () => {
+    load(room('A', 0, 0));
+    let calls = 0;
+    bindPickHost({
+      rayAt: (x, y) => {
+        calls++;
+        return ray([x, y, 10], [0, 0, -1]);
+      },
+      groundAt: () => null,
+    });
+    expect(rayAt(2, 1.5)).toEqual(ray([2, 1.5, 10], [0, 0, -1]));
+    expect(pickAt(2, 1.5)).toMatchObject({ roomId: 'A', face: 'top' });
+    expect(pickTopElevation(getState().project.model.rooms, rayAt(2, 1.5)!)).toBe(3);
+    expect(calls).toBe(3); // rayAt (twice) and pickAt all asked the one host
+  });
+
+  it('a ray exactly through a roof edge gives the top face in both', () => {
+    load(room('A', 0, 0));
+    // Down the x = 4 edge, above the roof's east edge: top and east wall tie on distance.
+    const edge = ray([4, 1.5, 10], [0, 0, -1]);
+    expect(pickSurface(surfacesOf(), edge)).toMatchObject({ roomId: 'A', face: 'top' });
+    expect(pickTopElevation(getState().project.model.rooms, edge)).toBe(3);
+    // From the side and above, through the same edge line: the roof still wins over the wall.
+    const slant = ray([10, 1.5, 9], [-1, 0, -1]);
+    const hit = pickSurface(surfacesOf(), slant);
+    expect(hit?.face).toBe('top');
+    expect(pickTopElevation(getState().project.model.rooms, slant)).toBe(3);
+  });
+
+  it('a tie between a top face and a wall goes to the top whatever the model order', () => {
+    load(room('A', 0, 0));
+    const s = surfacesOf();
+    const reversed = [...s].reverse();
+    const edge = ray([4, 1.5, 10], [0, 0, -1]);
+    expect(pickSurface(reversed, edge)?.face).toBe('top');
   });
 });

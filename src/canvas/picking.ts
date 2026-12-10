@@ -1,10 +1,13 @@
 // Picking (PLAN §3.6, R5.5): a ray through a viewport position becomes the nearest visible
 // (roomId, face). Like the draw box's first-corner pick, the nearest hit along the ray decides,
 // so a taller room hides the faces behind it. Picking only reads state.
+import { PerspectiveCamera, Vector3 } from 'three';
+import type { GroundPoint } from '../core/command';
 import { getState } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
 import type { FaceKey, Vec3 } from '../model/types';
-import { pointerTracker } from './pointer';
+import { snapPoint } from './grid';
+import { groundPointAt, pointerTracker, viewportNdc, type GroundSource } from './pointer';
 
 export interface PickRay {
   origin: Vec3;
@@ -18,15 +21,60 @@ export interface PickHit {
   t: number;
 }
 
-/** What picking needs from the viewport: a ray for a position. Unit tests run without one. */
+/**
+ * What picking, the draw box and the surface drag need from the viewport (D40): the one ray for
+ * a position, and the snapped point under it on a horizontal plane. Unit tests run without one.
+ */
 export interface PickHost {
   rayAt(x: number, y: number): PickRay | null;
+  /** The snapped point under a viewport position on the horizontal plane at elevation z. */
+  groundAt(x: number, y: number, z: number): GroundPoint | null;
 }
 
 let host: PickHost | null = null;
 
 export function bindPickHost(next: PickHost | null): void {
   host = next;
+}
+
+/** True while a host is bound (a viewport is mounted). */
+export function hasPickHost(): boolean {
+  return host !== null;
+}
+
+/** The ray through a viewport position from the one bound host, or null without one. */
+export function rayAt(x: number, y: number): PickRay | null {
+  return host?.rayAt(x, y) ?? null;
+}
+
+/** The snapped point under a viewport position on the plane at elevation z, or null. */
+export function groundAt(x: number, y: number, z: number): GroundPoint | null {
+  return host?.groundAt(x, y, z) ?? null;
+}
+
+const scratchNear = new Vector3();
+
+/** The host for a viewport's camera, built from the same source as the ground resolver. */
+export function createPickHost(src: GroundSource): PickHost {
+  const ndc = (x: number, y: number) => viewportNdc(x, y, src.size());
+  return {
+    groundAt(x, y, z) {
+      src.sync();
+      const p = ndc(x, y);
+      const hit = groundPointAt(src.camera as PerspectiveCamera, p.x, p.y, z);
+      return hit ? snapPoint(hit, src.settings()) : null;
+    },
+    rayAt(x, y) {
+      src.sync();
+      const p = ndc(x, y);
+      scratchNear.set(p.x, p.y, 0.5).unproject(src.camera);
+      const o = src.camera.position;
+      return {
+        origin: { x: o.x, y: o.y, z: o.z },
+        dir: { x: scratchNear.x - o.x, y: scratchNear.y - o.y, z: scratchNear.z - o.z },
+      };
+    },
+  };
 }
 
 /** Hits closer than this along the ray are the same distance (a wall two rooms share). */
@@ -59,8 +107,9 @@ function hitQuad(s: Surface, ray: PickRay): number | null {
 }
 
 /**
- * The nearest face a ray hits. On a tie (two rooms share a wall) the face that looks toward
- * the ray's origin wins, then the earlier one in model order.
+ * The one nearest-hit helper (D40), shared by picking and the draw box's first press. Edges are
+ * inclusive. On an exact tie a face that looks toward the ray's origin wins, then a top face
+ * over a wall (a ray along a roof edge gives the roof), then the earlier one in model order.
  */
 export function pickSurface(surfaces: readonly Surface[], ray: PickRay): PickHit | null {
   let best: { s: Surface; t: number; front: boolean } | null = null;
@@ -68,16 +117,18 @@ export function pickSurface(surfaces: readonly Surface[], ray: PickRay): PickHit
     const t = hitQuad(s, ray);
     if (t === null) continue;
     const front = dot(s.normal, ray.dir) < 0;
-    if (!best || t < best.t - TIE || (Math.abs(t - best.t) <= TIE && front && !best.front)) {
-      best = { s, t, front };
+    let wins = !best || t < best.t - TIE;
+    if (best && !wins && Math.abs(t - best.t) <= TIE) {
+      wins = front !== best.front ? front : s.face === 'top' && best.s.face !== 'top';
     }
+    if (wins) best = { s, t, front };
   }
   return best ? { roomId: best.s.roomId, face: best.s.face, t: best.t } : null;
 }
 
 /** Picks under a viewport position against the current model. Null without a viewport. */
 export function pickAt(x: number, y: number): PickHit | null {
-  const ray = host?.rayAt(x, y);
+  const ray = rayAt(x, y);
   if (!ray) return null;
   return pickSurface(deriveSurfaces(getState().project.model).all, ray);
 }
