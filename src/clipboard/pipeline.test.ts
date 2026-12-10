@@ -93,6 +93,7 @@ describe('paste pipeline (AC2)', () => {
   it('refuses an empty clipboard, an unknown strategy and bad options', () => {
     expect(() => beginPaste(createContext(), 'nope')).toThrow('Unknown paste strategy');
     expect(() => beginPaste(createContext(), 'test.shift', {})).toThrow('dx must be a number');
+    expect(() => beginPaste(createContext(), 'inPlace', { x: 1 })).toThrow('takes no options');
     initStore({ ...getState(), clipboard: null });
     expect(() => beginPaste(createContext(), 'inPlace')).toThrow('clipboard is empty');
     expect(() => registerStrategy(shift)).toThrow('already registered');

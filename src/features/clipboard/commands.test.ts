@@ -99,9 +99,11 @@ describe('copy, cut, paste, delete', () => {
     expect(getState().clipboard?.rooms.map((r) => r.id)).toEqual(['A']);
     run('edit.paste');
     expect(rooms()).toHaveLength(3);
+    const copyId = rooms()[2]!.id;
+    expect(copyId).not.toBe('A');
     sel(room('A'), wall('B'));
     run('edit.delete');
-    expect(rooms().map((r) => r.id)).toEqual(['B', rooms()[1]!.id]);
+    expect(rooms().map((r) => r.id)).toEqual(['B', copyId]);
     expect(getState().selection).toEqual([wall('B')]);
     undo();
     expect(rooms().map((r) => r.id)).toContain('A');

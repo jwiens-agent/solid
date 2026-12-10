@@ -4,6 +4,9 @@ import { registry } from '../core/registry';
 import { getState, subscribe } from '../core/store';
 import { deriveSurfaces } from '../model/surfaces';
 import { HeightPrompt } from '../ui/HeightPrompt';
+import { PastePreviewPanel } from '../ui/PastePreviewPanel';
+import { getStrategy } from '../clipboard/pipeline';
+import { GhostLayer, pointerMoved } from './ghost';
 import { cameraGestureFor } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
 import { directionForRegion } from './orbitCube';
@@ -91,7 +94,30 @@ export function Viewport() {
       tool: () => getTool(getState().tool),
       toolsEnabled: () => getState().mode.kind === 'idle',
       ground,
+      // A paste preview: pointer moves steer the ghost (never the store) and a plain left click
+      // places it when the strategy says so (T15b).
+      preview: {
+        move: () => pointerMoved(),
+        click: () => {
+          const mode = getState().mode;
+          if (mode.kind !== 'pastePreview') return;
+          if (!getStrategy(mode.session.strategy)?.confirmOnClick) return;
+          registry.run('paste.confirm', undefined, 'mouse');
+        },
+      },
     });
+
+    // Tools turn off when a preview starts (mode leaves idle): a tool-owned press is cancelled
+    // at once and the active tool drops any half-made gesture (D36 n2, T15b).
+    let wasIdle = getState().mode.kind === 'idle';
+    const watchMode = () => {
+      const idle = getState().mode.kind === 'idle';
+      if (wasIdle && !idle) router.toolsTurnedOff();
+      wasIdle = idle;
+    };
+    const stopWatchingMode = subscribe(watchMode);
+
+    const ghostLayer = new GhostLayer(renderer.scene, () => renderer.invalidate());
 
     const syncSettings = () => renderer.setGridSize(settings().gridSize);
     syncSettings();
@@ -194,6 +220,8 @@ export function Viewport() {
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('blur', onCancel);
       unsubscribe();
+      stopWatchingMode();
+      ghostLayer.dispose();
       stopDrawKeys();
       bindPickHost(null);
       setScreenPointProbe(null);
@@ -210,6 +238,7 @@ export function Viewport() {
     <>
       <canvas ref={canvasRef} data-testid="viewport" style={{ touchAction: 'none' }} />
       <Legend />
+      <PastePreviewPanel />
       <HeightPrompt />
     </>
   );
