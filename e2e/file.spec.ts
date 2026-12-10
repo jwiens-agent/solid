@@ -217,7 +217,9 @@ test('AC2: three drawn rooms (one stacked, one override): Save, reload, Open giv
   const withOverride = drawn.map((r, i) =>
     i === 0 ? { ...r, typeOverrides: { east: 'externalWall' } } : r,
   );
-  expect(await runCommand(page, 'file.open', { text: fileText({ rooms: withOverride }) })).toEqual({
+  expect(
+    await runCommand(page, 'file.open', { text: fileText({ rooms: withOverride }), discard: true }),
+  ).toEqual({
     ran: true,
   });
   const saved = await project(page);
@@ -239,8 +241,15 @@ test('AC2: three drawn rooms (one stacked, one override): Save, reload, Open giv
   expect((await project(page)).model.rooms).toHaveLength(1);
   await expect(undoButton(page)).toHaveAttribute('data-unavailable', 'false');
 
+  // The project now has an unsaved room, so Open asks once, after the file is chosen.
+  const asked: string[] = [];
+  page.once('dialog', (d) => {
+    asked.push(d.message());
+    void d.accept();
+  });
   await openThroughChooser(page, path);
   await expect.poll(async () => (await project(page)).model.rooms.length).toBe(3);
+  expect(asked).toEqual(['Discard the changes to the current project?']);
   expect(await project(page)).toEqual(saved);
 
   // Undo is unavailable: the toolbar says so and Ctrl+Z changes nothing.

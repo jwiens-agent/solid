@@ -61,7 +61,82 @@ test('cancelling the file chooser changes nothing and shows no error', async ({ 
   await expect(page.getByTestId('status-message')).not.toContainText('Could not open');
 });
 
-test('Open with unsaved changes opens without asking; extra keys ignored; -30 becomes 330', async ({
+const QUESTION = 'Discard the changes to the current project?';
+const undoUnavailable = (p: Page) =>
+  p.locator('[data-command="edit.undo"]').getAttribute('data-unavailable');
+const chosen = (over: Record<string, unknown> = {}) => ({
+  name: 'x.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(file(over)),
+});
+
+test('T25 AC3: Open with unsaved changes asks once; Accept opens; extra keys ignored; -30 becomes 330', async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  page.on('dialog', (d) => {
+    seen.push(d.message());
+    void d.accept();
+  });
+  await hook(page, 'run', 'units.toggle');
+  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await chooser.setFiles(chosen({ northAngle: -30, surfaces: [1], partners: [2] }));
+  await expect.poll(async () => (await project(page)).model.rooms.length).toBe(1);
+  expect((await project(page)).model.northAngle).toBe(330);
+  expect(seen).toEqual([QUESTION]);
+  await expect(page.getByTestId('status-message')).toContainText('Opened project');
+});
+
+test('T25 AC3: dismissing the question keeps the project and the history, and says nothing', async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  page.on('dialog', (d) => {
+    seen.push(d.message());
+    void d.dismiss();
+  });
+  await hook(page, 'run', 'units.toggle');
+  const before = await project(page);
+  const undoBefore = await undoUnavailable(page);
+  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await chooser.setFiles(chosen({ northAngle: -30 }));
+  await expect.poll(() => seen.length).toBe(1);
+  await page.waitForTimeout(300);
+  expect(seen).toEqual([QUESTION]);
+  expect(await project(page)).toEqual(before);
+  expect(await undoUnavailable(page)).toBe(undoBefore);
+  await expect(page.getByTestId('status-message')).not.toContainText('Opened project');
+  // Still unsaved: a second try asks again.
+  const [chooser2] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await chooser2.setFiles(chosen());
+  await expect.poll(() => seen.length).toBe(2);
+});
+
+test('T25 AC4: Open on a saved or new project shows no dialog', async ({ page }) => {
+  let dialogs = 0;
+  page.on('dialog', (d) => {
+    dialogs++;
+    void d.dismiss();
+  });
+  // A new project: nothing changed.
+  const [c1] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await c1.setFiles(chosen());
+  await expect.poll(async () => (await project(page)).model.rooms.length).toBe(1);
+  // Just opened, so saved.
+  const [c2] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await c2.setFiles(chosen({ northAngle: 90 }));
+  await expect.poll(async () => (await project(page)).model.northAngle).toBe(90);
+  // Changed and then saved.
+  await hook(page, 'run', 'units.toggle');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  await dl.path();
+  const [c3] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await c3.setFiles(chosen({ northAngle: 45 }));
+  await expect.poll(async () => (await project(page)).model.northAngle).toBe(45);
+  expect(dialogs).toBe(0);
+});
+
+test('T25: a bad file or a cancelled chooser asks nothing, even with unsaved changes', async ({
   page,
 }) => {
   let dialogs = 0;
@@ -70,14 +145,16 @@ test('Open with unsaved changes opens without asking; extra keys ignored; -30 be
     void d.dismiss();
   });
   await hook(page, 'run', 'units.toggle');
-  const [chooser] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
-  await chooser.setFiles({
-    name: 'x.json',
+  const [c1] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await c1.setFiles({
+    name: 'bad.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(file({ northAngle: -30, surfaces: [1], partners: [2] })),
+    buffer: Buffer.from('nope'),
   });
-  await expect.poll(async () => (await project(page)).model.rooms.length).toBe(1);
-  expect((await project(page)).model.northAngle).toBe(330);
+  await expect(page.getByTestId('status-message')).toContainText('Could not open the file');
+  const [c2] = await Promise.all([nextChooser(page), page.keyboard.press('Control+o')]);
+  await c2.setFiles([]);
+  await page.waitForTimeout(300);
   expect(dialogs).toBe(0);
 });
 

@@ -63,7 +63,8 @@ describe('file.open { text } (AC2, AC5)', () => {
     expect(getState().selection).toHaveLength(1);
     expect(history.canUndo()).toBe(true);
     const prefs = getState().prefs;
-    expect(run('file.open', { text: SI_FILE }).ran).toBe(true);
+    expect(run('file.open', { text: SI_FILE, discard: true }).ran).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
     const s = getState();
     expect(s.project.settings).toEqual({ units: 'SI', gridSize: 0.5, snap: false });
     expect(s.prefs).toBe(prefs);
@@ -92,6 +93,109 @@ describe('file.open { text } (AC2, AC5)', () => {
   it('rejects arguments without text', () => {
     expect(run('file.open', { text: 5 })).toMatchObject({ ran: false, reason: 'bad-args' });
     expect(run('file.open', {})).toMatchObject({ ran: false, reason: 'bad-args' });
+    expect(run('file.open', { text: SI_FILE, discard: 'yes' })).toMatchObject({
+      ran: false,
+      reason: 'bad-args',
+    });
+  });
+});
+
+describe('file.open over unsaved changes (T25 AC1)', () => {
+  const dirtyProject = () => {
+    edit();
+    selectRoomA();
+    expect(isDirty()).toBe(true);
+  };
+
+  it('declined: nothing changes, no message, and the run event says ran', () => {
+    dirtyProject();
+    const before = getState();
+    const events: RunEvent[] = [];
+    const off = registry.onRun((e) => events.push(e));
+    confirm.mockReturnValue(false);
+    expect(run('file.open', { text: SI_FILE }).ran).toBe(true);
+    off();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith('Discard the changes to the current project?');
+    expect(events[0]).toMatchObject({ id: 'file.open', ran: true });
+    expect(getState().project).toBe(before.project);
+    expect(getState().selection).toBe(before.selection);
+    expect(history.canUndo()).toBe(true);
+    expect(isDirty()).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('accepted: loads the file, empties the history and marks it saved', () => {
+    dirtyProject();
+    confirm.mockReturnValue(true);
+    run('file.open', { text: SI_FILE });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(getState().project.model.rooms.map((r) => r.id)).toEqual(['A', 'B']);
+    expect(getState().selection).toEqual([]);
+    expect(history.canUndo()).toBe(false);
+    expect(isDirty()).toBe(false);
+    expect(notify).toHaveBeenLastCalledWith('Opened project');
+  });
+
+  it('discard: true never asks', () => {
+    dirtyProject();
+    run('file.open', { text: SI_FILE, discard: true });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(getState().project.model.rooms).toHaveLength(2);
+  });
+
+  it('a saved project never asks', () => {
+    run('file.open', { text: SI_FILE });
+    run('file.open', { text: SI_FILE });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenLastCalledWith('Opened project');
+  });
+
+  it('a bad file shows its error and never asks', () => {
+    dirtyProject();
+    run('file.open', { text: 'nope' });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenLastCalledWith('Could not open the file: The file is not valid JSON');
+  });
+
+  it('the chooser path asks only after the file is chosen and read', async () => {
+    dirtyProject();
+    confirm.mockReturnValue(true);
+    let pick!: (f: File) => void;
+    pickFile.mockReturnValue(new Promise<File>((r) => (pick = r)));
+    run('file.open');
+    await Promise.resolve();
+    expect(confirm).not.toHaveBeenCalled();
+    pick(new File([SI_FILE], 'x.solid.json'));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(getState().project.model.rooms).toHaveLength(2);
+  });
+
+  it('the chooser path: declining after the choice keeps the project', async () => {
+    dirtyProject();
+    confirm.mockReturnValue(false);
+    const before = getState().project;
+    pickFile.mockResolvedValue(new File([SI_FILE], 'x.solid.json'));
+    run('file.open');
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(getState().project).toBe(before);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('a cancelled chooser or an unreadable file asks nothing', async () => {
+    dirtyProject();
+    pickFile.mockResolvedValue(null);
+    run('file.open');
+    await Promise.resolve();
+    await Promise.resolve();
+    const file = new File(['x'], 'a.json');
+    vi.spyOn(file, 'text').mockRejectedValue(new Error('io'));
+    pickFile.mockResolvedValue(file);
+    run('file.open');
+    await vi.waitFor(() =>
+      expect(notify).toHaveBeenLastCalledWith('Could not open the file: it could not be read'),
+    );
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 
