@@ -10,7 +10,7 @@
 
 ## Fix round 1 (architect review of PR #35)
 
-- **Two more copies fixed.** `groundAt` in e2e/file.tester.spec.ts and `cursorAt` in e2e/preferences.spec.ts still read the cursor a second time after the poll. Both now return the value the poll accepted. `cursorAt` accepts only a non-null cursor that differs from the last one, and never throws on null.
+- **Two more copies fixed.** `groundAt` in e2e/file.tester.spec.ts and `cursorAt` in e2e/preferences.spec.ts still read the cursor a second time after the poll. Both now return the value the poll accepted. On a null read, `cursorAt` moves the pointer again and returns `lastCursor`, which can never pass the `.not.toBe(lastCursor)` matcher, so the poll retries; it accepts only a non-null cursor that differs from the last one, and `lastCursor` never becomes "null".
 - **10 s timeout** on every cursor poll (draw, draw-ground, file, file.tester, preferences).
 - **Self-heal.** The cursor is null when the tracker was cleared (pointerleave or an out-of-canvas event) or when the ray misses the ground. On a null read each poll now calls `page.mouse.move(x, y)` again before the next attempt, so a cleared tracker no longer turns into a timeout. Tolerances and assertions are unchanged.
 - **Comments** now say why the cursor can be null (the old "a second read can race a frame" wording was wrong).

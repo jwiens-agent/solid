@@ -102,7 +102,7 @@ async function cursorAt(page: Page, dx: number, dy: number) {
         const c = (await viewport(page))?.cursor ?? null;
         if (!c) {
           await page.mouse.move(x, y);
-          return '';
+          return lastCursor; // equals lastCursor, so the matcher fails and the poll retries
         }
         const key = JSON.stringify(c);
         if (key !== lastCursor) accepted = c;
@@ -111,6 +111,7 @@ async function cursorAt(page: Page, dx: number, dy: number) {
       { timeout: 10_000 },
     )
     .not.toBe(lastCursor);
+  // accepted is set only from a non-null cursor, so lastCursor is never "null".
   lastCursor = JSON.stringify(accepted);
   return accepted!;
 }
