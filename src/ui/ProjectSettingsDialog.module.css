@@ -1,0 +1,37 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field > input {
+  margin-left: auto;
+  min-width: 180px;
+}
+
+.field > input[aria-invalid='true'] {
+  border-color: #e06c75;
+}
+
+.note {
+  margin: 0;
+  color: #9aa4b2;
+}
+
+.error {
+  margin: 0;
+  color: #e06c75;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
