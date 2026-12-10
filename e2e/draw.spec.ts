@@ -336,13 +336,21 @@ test.describe('draw box (T11)', () => {
     for (const c of checks) {
       expect(type(`${c.room.id}:${c.face}`), c.name).toBe(c.expected);
       await view(page, c.viewId);
-      const p = await page.evaluate(
-        ([id, face]) => (window as unknown as HookWindow).__solid.screenPoint(id!, face!),
-        [c.room.id, c.face],
-      );
-      expect(p, c.name).not.toBeNull();
-      const px = await pixelAt(page, p!);
-      expect(near(px, COLORS[c.expected]!), `${c.name}: got ${px.join(',')}`).toBe(true);
+      // Re-read the face point and the pixel together until a frame with the final camera is shown.
+      await expect
+        .poll(
+          async () => {
+            const p = await page.evaluate(
+              ([id, face]) => (window as unknown as HookWindow).__solid.screenPoint(id!, face!),
+              [c.room.id, c.face],
+            );
+            if (!p) return 'no point';
+            const px = await pixelAt(page, p);
+            return near(px, COLORS[c.expected]!) ? 'ok' : `got ${px.join(',')}`;
+          },
+          { message: c.name, timeout: 10_000, intervals: [100, 200, 400] },
+        )
+        .toBe('ok');
     }
   });
 
