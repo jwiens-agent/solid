@@ -338,3 +338,103 @@ describe('preview', () => {
     expect(previewBox(getDrawState())?.height).toBe(3.048);
   });
 });
+
+describe('the ground modifier (D39, T24 AC2)', () => {
+  const lower = createRoom({
+    id: 'A',
+    name: 'A',
+    x: 0,
+    y: 0,
+    width: 4,
+    depth: 3,
+    base: 0,
+    height: 3,
+  });
+  const tall = createRoom({
+    id: 'T',
+    name: 'T',
+    x: 5,
+    y: 0,
+    width: 2,
+    depth: 3,
+    base: 0,
+    height: 10,
+  });
+  const down = { origin: { x: 2, y: 1, z: 20 }, dir: { x: 0, y: 0, z: -1 } };
+  const edge = { origin: { x: 4, y: 3, z: 20 }, dir: { x: 0, y: 0, z: -1 } };
+  const behindWall = { origin: { x: 8, y: 1, z: 7 }, dir: { x: -1, y: 0, z: -1 } };
+
+  it('without the modifier: roof, roof edge, and a wall in front give 3, 3 and the ground', () => {
+    expect(pickTopElevation([lower], down)).toBe(3);
+    expect(pickTopElevation([lower], edge)).toBe(3);
+    expect(pickTopElevation([lower, tall], behindWall)).toBeNull();
+  });
+
+  it('with the modifier all three give the ground', () => {
+    expect(pickTopElevation([lower], down, true)).toBeNull();
+    expect(pickTopElevation([lower], edge, true)).toBeNull();
+    expect(pickTopElevation([lower, tall], behindWall, true)).toBeNull();
+  });
+
+  function setup(gestures: Record<string, string[]> = {}) {
+    const s = getState();
+    initStore({
+      ...s,
+      prefs: { ...s.prefs, gestures },
+      project: { ...s.project, model: { ...s.project.model, rooms: [lower] } },
+    });
+    bindPickHost({
+      rayAt: (x, y) => ({ origin: { x: x / 10, y: y / 10, z: 20 }, dir: { x: 0, y: 0, z: -1 } }),
+      groundAt: (x, y) => ({ x: Math.round(x / 10), y: Math.round(y / 10) }),
+    });
+    activate();
+  }
+  const withKeys = (e: ToolPointerEvent, keys: Partial<ToolPointerEvent>) => ({ ...e, ...keys });
+
+  it('Alt on the first press starts on the ground even over a roof', () => {
+    setup();
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { altKey: true }));
+    expect(getDrawState().base).toBe(0);
+    expect(getDrawState().a).toEqual({ x: 2, y: 1 });
+  });
+
+  it('a plain first press over the roof still stacks', () => {
+    setup();
+    drawBoxTool.pointerDown?.(at(20, 10));
+    expect(getDrawState().base).toBe(3);
+  });
+
+  it('a modifier that is not bound does nothing; Shift stacks', () => {
+    setup();
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { shiftKey: true }));
+    expect(getDrawState().base).toBe(3);
+  });
+
+  it('follows the rebinding: Ctrl+Shift grounds, Alt stacks', () => {
+    setup({ drawOnGround: ['Ctrl+Shift+Left'] });
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { altKey: true }));
+    expect(getDrawState().base).toBe(3);
+    resetDraw();
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { ctrlKey: true, shiftKey: true }));
+    expect(getDrawState().base).toBe(0);
+  });
+
+  it('with no chord bound, every press follows the roof rule', () => {
+    setup({ drawOnGround: [] });
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { altKey: true }));
+    expect(getDrawState().base).toBe(3);
+  });
+
+  it('changing the modifier after the first press changes nothing', () => {
+    setup();
+    drawBoxTool.pointerDown?.(withKeys(at(20, 10), { altKey: true }));
+    drawBoxTool.pointerUp?.(withKeys(at(20, 10), { altKey: true }));
+    drawBoxTool.pointerMove?.(at(60, 40));
+    drawBoxTool.pointerDown?.(at(60, 40));
+    expect(getDrawState().phase).toBe('height');
+    expect(getDrawState().base).toBe(0);
+    setHeightText('3');
+    expect(confirmHeight()).toBe(true);
+    expect(getState().project.model.rooms[1]).toMatchObject({ base: 0, x: 2, y: 1 });
+  });
+});

@@ -100,7 +100,7 @@ describe('T21 AC3 gestures', () => {
   it('refuses a conflict, then accepts Middle once pan moved; settings untouched', () => {
     expect(run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] }).ran).toBe(false);
     const project = getState().project;
-    expect(run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] }).ran).toBe(true);
+    expect(run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] }).ran).toBe(true);
     expect(run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] }).ran).toBe(true);
     expect(run('prefs.setGestures', { gesture: 'zoom', chords: ['Ctrl+Shift+Left'] }).ran).toBe(
       true,

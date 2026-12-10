@@ -51,7 +51,7 @@ describe('T21 round 1 (tester)', () => {
     expect(parsePrefs(serializePrefs(getState().prefs)).prefs.gestures).toEqual({ orbit: [] });
   });
   it('R2: reset of pan is refused when it would conflict; nothing changes', () => {
-    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] });
+    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] });
     run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] });
     const s = getState();
     const w = writes.length;
@@ -62,7 +62,7 @@ describe('T21 round 1 (tester)', () => {
     expect(writes.length).toBe(w);
   });
   it('R2b: run() on a conflict notifies and does not call setPrefs', () => {
-    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] });
+    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] });
     run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] });
     const setPrefs = vi.fn();
     registry
@@ -72,10 +72,10 @@ describe('T21 round 1 (tester)', () => {
     expect(notify).toHaveBeenCalledTimes(1);
   });
   it('R2c: non-conflicting single reset still works; reset all works', () => {
-    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] });
+    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] });
     expect(run('prefs.resetGestures', { gesture: 'pan' }).ran).toBe(true);
     expect(getState().prefs.gestures).toEqual({});
-    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] });
+    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] });
     run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] });
     expect(run('prefs.resetGestures', {}).ran).toBe(true);
   });
@@ -103,10 +103,10 @@ describe('T21 round 1 (tester)', () => {
   });
   it('R3c: setProjectSettings(patch) alone leaves gestures; with extra merges in one replace', () => {
     const ctx = createContext();
-    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] });
+    run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] });
     pubs = 0;
     ctx.setProjectSettings({ snap: false });
-    expect(getState().prefs.gestures).toEqual({ pan: ['Alt+Left'] });
+    expect(getState().prefs.gestures).toEqual({ pan: ['Alt+Shift+Left'] });
     expect(pubs).toBe(1);
     ctx.setProjectSettings({ units: 'SI' }, { gestures: { orbit: ['Alt+Right'] } });
     expect(getState().prefs.gestures).toEqual({ orbit: ['Alt+Right'] });

@@ -44,6 +44,27 @@
   font-weight: 600;
 }
 
+/* A long name gets its own line, so the chips and capture area keep their width. */
+.gestureWide {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.gestureNameWide {
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.gestureWide .capture {
+  grid-column: 1;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

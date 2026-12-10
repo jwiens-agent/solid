@@ -4,7 +4,7 @@ import { registry } from '../core/registry';
 import { getState, subscribe } from '../core/store';
 import { deriveSurfaces } from '../model/surfaces';
 import { HeightPrompt } from '../ui/HeightPrompt';
-import { gestureTable } from '../prefs/gestures';
+import { cameraGestureFor } from '../prefs/gestures';
 import { cameraController, orbitPivot } from './camera';
 import { directionForRegion } from './orbitCube';
 import { bindPickHost, createPickHost } from './picking';
@@ -79,7 +79,7 @@ export function Viewport() {
       controller: cameraController,
       gestureFor: (input) => {
         const chord = gestureChordFromEvent(input);
-        return chord ? gestureTable(getState().prefs).gestureFor(chord) : null;
+        return chord ? cameraGestureFor(getState().prefs, chord) : null;
       },
       pivot: () => orbitPivot(getState()),
       zoomAnchor: (x, y) => {

@@ -64,7 +64,7 @@ describe('prefs.setGestures with the default list restores the default', () => {
 
 describe('prefs.resetGestures { gesture } never creates a conflict', () => {
   function conflictSetup() {
-    expect(run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Left'] }).ran).toBe(true);
+    expect(run('prefs.setGestures', { gesture: 'pan', chords: ['Alt+Shift+Left'] }).ran).toBe(true);
     expect(run('prefs.setGestures', { gesture: 'orbit', chords: ['Middle'] }).ran).toBe(true);
   }
 
@@ -118,7 +118,14 @@ describe('prefs.resetGestures { gesture } never creates a conflict', () => {
 
   it('every accepted sequence of set and reset round-trips through the saved record', () => {
     const gestures = ['pan', 'orbit', 'zoom'];
-    const pool = [['Middle'], ['Shift+Middle'], ['Ctrl+Middle'], ['Alt+Right'], ['Alt+Left'], []];
+    const pool = [
+      ['Middle'],
+      ['Shift+Middle'],
+      ['Ctrl+Middle'],
+      ['Alt+Right'],
+      ['Alt+Shift+Left'],
+      [],
+    ];
     let seed = 7;
     const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
     for (let i = 0; i < 300; i++) {
