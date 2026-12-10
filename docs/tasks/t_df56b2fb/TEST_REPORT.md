@@ -49,3 +49,9 @@ two known flakes. See the final CI link and verdict in the card.
 ## Handoff notes
 - The handoff is accurate and was followable. The "Firefox needs --workers=1" caveat is real in my sandbox too.
 - The handoff lists the known flakes (`smoke.spec.ts:6`, `draw.spec.ts:464`) but not `preferences.spec.ts:117`.
+
+## CI on the tester head (verdict)
+Run https://github.com/jwiens-agent/solid/actions/runs/48661292803 on head 6685d87: job `ci` completed, success
+(7m16s). Firefox e2e 166 passed, Chrome e2e 166 passed, including both tester cases. The earlier failure
+(`preferences.spec.ts:117`, run 48659439793 on 33f9529) did not recur; treated as a flake outside this task.
+The final head is this report's commit; its `ci` result is recorded in the card summary.
