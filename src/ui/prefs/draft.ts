@@ -75,7 +75,7 @@ export function chordFromPress(
     shiftKey: boolean;
     metaKey: boolean;
   },
-  gesture?: GestureId,
+  gesture: GestureId,
 ): { ok: true; chord: GestureChord } | { ok: false; message: string } {
   const chord = gestureChordFromEvent(e);
   if (chord === null) return { ok: false, message: 'That mouse button cannot be used.' };

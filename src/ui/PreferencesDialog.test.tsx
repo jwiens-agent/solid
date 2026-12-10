@@ -7,6 +7,7 @@ import { createInitialState } from '../core/state';
 import { getState, initStore } from '../core/store';
 import '../features/keymap/commands';
 import '../features/prefs/commands';
+import { DRAW_ON_GROUND_MESSAGE } from '../prefs/gestures';
 import { DialogHost } from './DialogHost';
 import { PreferencesDialog } from './PreferencesDialog';
 
@@ -72,6 +73,19 @@ describe('PreferencesDialog', () => {
     expect(screen.getAllByTestId('chip-zoom')).toHaveLength(1);
   });
 
+  it('a plain left press on Draw box on the ground shows its own refusal and adds no chip', () => {
+    pointerDown(screen.getByTestId('capture-drawOnGround'), { button: 0 });
+    expect(screen.getByTestId('refusal-drawOnGround').textContent).toBe(DRAW_ON_GROUND_MESSAGE);
+    expect(screen.getAllByTestId('chip-drawOnGround')).toHaveLength(1);
+  });
+
+  it('Alt+Left on Pan conflicts with Draw box on the ground and disables Save', () => {
+    pointerDown(screen.getByTestId('capture-pan'), { button: 0, altKey: true });
+    expect(screen.getByTestId('conflict-pan')).toBeTruthy();
+    expect(screen.getByTestId('conflict-drawOnGround')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('Shift+middle for Pan conflicts with Orbit on both rows; removing a chip enables Save', () => {
     pointerDown(screen.getByTestId('capture-pan'), { button: 1, shiftKey: true });
     expect(screen.getByTestId('conflict-pan')).toBeTruthy();
@@ -112,6 +126,13 @@ describe('PreferencesDialog plan texts', () => {
   it('says the mouse wheel always zooms, inside the gestures section', () => {
     const note = screen.getByText('The mouse wheel always zooms');
     expect(note.closest('fieldset')?.querySelector('legend')?.textContent).toBe('Mouse gestures');
+  });
+
+  it('only Draw box on the ground shows a hint, with the plan text (§3.9)', () => {
+    expect(screen.getByTestId('hint-drawOnGround').textContent).toBe(
+      'Hold while you start a box to draw on the ground, even over a roof.',
+    );
+    expect(screen.getAllByTestId(/^hint-/)).toHaveLength(1);
   });
 
   it('a row with no chips says it has no mouse binding, instead of "Unbound" (§3.9)', () => {

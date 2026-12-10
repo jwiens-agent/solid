@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../core/state';
+import { DRAW_ON_GROUND_MESSAGE, type GestureId } from '../../prefs/gestures';
 import {
   addChord,
   applyArgs,
   canSave,
   chordFromPress,
   conflictedGestures,
+  conflicts,
   draftFromState,
   gridError,
   removeChord,
@@ -16,14 +18,18 @@ import {
 const press = (
   button: number,
   mods: Partial<Record<'ctrl' | 'alt' | 'shift' | 'meta', boolean>> = {},
+  gesture: GestureId = 'pan',
 ) =>
-  chordFromPress({
-    button,
-    ctrlKey: !!mods.ctrl,
-    altKey: !!mods.alt,
-    shiftKey: !!mods.shift,
-    metaKey: !!mods.meta,
-  });
+  chordFromPress(
+    {
+      button,
+      ctrlKey: !!mods.ctrl,
+      altKey: !!mods.alt,
+      shiftKey: !!mods.shift,
+      metaKey: !!mods.meta,
+    },
+    gesture,
+  );
 
 describe('draft', () => {
   const fresh = () => draftFromState(createInitialState());
@@ -98,6 +104,31 @@ describe('draft', () => {
     expect(canSave(d)).toBe(false);
     d = removeChord(d, 'orbit', 'Shift+Middle');
     expect(conflictedGestures(d).size).toBe(0);
+    expect(canSave(d)).toBe(true);
+  });
+
+  it('Draw box on the ground refuses anything but left plus a modifier, with the exact message', () => {
+    for (const r of [
+      press(1, { alt: true }, 'drawOnGround'),
+      press(2, { alt: true }, 'drawOnGround'),
+      press(0, {}, 'drawOnGround'),
+    ]) {
+      expect(r).toEqual({ ok: false, message: DRAW_ON_GROUND_MESSAGE });
+    }
+    expect(press(0, { ctrl: true, shift: true }, 'drawOnGround')).toMatchObject({
+      ok: true,
+      chord: { button: 'left', ctrl: true, shift: true },
+    });
+  });
+
+  it('Alt+Left on Pan conflicts with Draw box on the ground and disables Save until removed', () => {
+    const r = press(0, { alt: true });
+    if (!r.ok) throw new Error('unexpected');
+    let d = addChord(fresh(), 'pan', r.chord);
+    expect(conflicts(d).get('Alt+Left')?.slice().sort()).toEqual(['drawOnGround', 'pan']);
+    expect([...conflictedGestures(d)].sort()).toEqual(['drawOnGround', 'pan']);
+    expect(canSave(d)).toBe(false);
+    d = removeChord(d, 'pan', 'Alt+Left');
     expect(canSave(d)).toBe(true);
   });
 

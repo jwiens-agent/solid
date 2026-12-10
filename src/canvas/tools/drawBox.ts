@@ -1,16 +1,16 @@
 // The draw box tool (PLAN §3.6, R5.1). Two corners on the work plane, then a height. The work
 // plane is the ground, or the top face under the first press, so drawing on a roof stacks a room
-// (A2). Holding the `drawOnGround` modifier on the first press starts on the ground instead (D39). The tool keeps its gesture in a small observable of its own, not in the store; only the
+// (A2). Holding the `drawOnGround` modifier on the first press starts on the ground instead
+// (D39). The tool keeps its gesture in a small observable of its own, not in the store; only the
 // confirm writes, through `room.drawBox`. Esc abandons the gesture and adds no undo step.
 import type { GroundPoint } from '../../core/command';
 import { registry } from '../../core/registry';
 import { getState, subscribe } from '../../core/store';
+import { gestureChordFromEvent } from '@solid/keymap';
+import { deriveSurfaces } from '../../model/surfaces';
+import { isDrawOnGroundPress } from '../../prefs/gestures';
 import { DRAG_THRESHOLD_PX } from '../pointer';
 import { groundAt, hasPickHost, pickSurface, rayAt, type PickRay } from '../picking';
-import { gestureChordFromEvent } from '@solid/keymap';
-import { isDrawOnGroundPress } from '../../prefs/gestures';
-import { deriveSurfaces } from '../../model/surfaces';
-
 import { FOOT, formatLength, parseLength } from '../../model/units';
 import { round6 } from '../../model/geometry';
 import type { Room } from '../../model/types';

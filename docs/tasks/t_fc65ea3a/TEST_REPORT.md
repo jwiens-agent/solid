@@ -18,7 +18,7 @@ Chromium 159.0.8154.6, Firefox 159.0 (Playwright 1.65.2; Firefox headed under xv
 ## Cases (handoff table)
 | # | AC | Result |
 |---|----|--------|
-| 1-6 | AC1 | PASS: developer's unit tests (gestures, commands, draft); my independent `src/prefs/t24.tester.test.ts` repeats defaults, refusals (Alt+Middle, Alt+Right, plain Left, with the exact message), acceptance of Ctrl+Shift+Left, `cameraGestureFor` null for drawOnGround, and a serialize/parse rebinding round trip |
+| 1-6 | AC1 | PASS: `gestures` and `commands` unit tests, plus (round 1) the draft tests in `src/ui/prefs/draft.test.ts` (`chordFromPress(…, 'drawOnGround')` refusals with the exact message, Ctrl+Shift+Left accepted, Alt+Left on Pan names both ids and blocks Save) and the dialog tests in `src/ui/PreferencesDialog.test.tsx` (plain left refusal with no chip, `conflict-pan`/`conflict-drawOnGround` with Save disabled, exact `hint-drawOnGround` text); my independent `src/prefs/t24.tester.test.ts` repeats defaults, refusals (Alt+Middle, Alt+Right, plain Left, with the exact message), acceptance of Ctrl+Shift+Left, `cameraGestureFor` null for drawOnGround, and a serialize/parse rebinding round trip |
 | 7-9 | AC2 | PASS: `src/canvas/tools/drawBox.test.ts` |
 | 10 | AC3 | PASS in both browsers: `e2e/draw-ground.spec.ts` |
 | 11 | AC4 | PASS in both browsers (camera unchanged) |
@@ -31,4 +31,4 @@ Uncovered criteria: none. Alt+Left was not stolen in either browser under the ha
 Handoff was accurate. Port 4173 was free for me, so no config copy was needed.
 
 ## CI
-Run 48574049931 on head 59fc2dd, job `ci`: FAILED. Only failure: `[firefox] e2e/smoke.spec.ts:6` (cleared WebGL canvas), pixel off by 43 > 2 on the first read (no polling), 143 other Firefox tests passed. T24 does not touch smoke.spec.ts; it passes locally in Firefox 159 and Chromium. Treated as a flake of that test. `gh run rerun` is refused for this token, so the next push (this report update) is the re-run. Final CI result is in the card summary.
+Run 48574049931 on head 59fc2dd, job `ci`: FAILED. Only failure: `[firefox] e2e/smoke.spec.ts:6` (cleared WebGL canvas), pixel off by 43 > 2 on the first read (no polling), 143 other Firefox tests passed. T24 does not touch smoke.spec.ts; it passes locally in Firefox 159 and Chromium. That run was a smoke pixel flake. Treated as a flake of that test; the exact-head `ci` result is recorded on the PR (a report cannot link its own head's run). `gh run rerun` is refused for this token, so the next push (this report update) is the re-run. Final CI result is in the card summary.
