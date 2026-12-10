@@ -5,6 +5,7 @@ import { createAppUiPort } from './core/appUiPort';
 import { installUiPort } from './core/context';
 import { registerAll } from './core/registerAll';
 import { getState, initStore, subscribe } from './core/store';
+import { pointerTracker } from './canvas/pointer';
 import { bindings } from './keyboard/bindings';
 import { startDispatcher } from './keyboard/dispatcher';
 import { setFeedback } from './keyboard/feedback';
@@ -29,7 +30,11 @@ const notify = (message: string) => {
   notices.push(message);
   setFeedback({ message });
 };
-installUiPort(createAppUiPort({ notify }));
+// The cursor's snapped ground point comes from the viewport (paste at cursor reads it).
+installUiPort({
+  ...createAppUiPort({ notify }),
+  pointerGroundPoint: () => pointerTracker.current(),
+});
 
 // Start from the stored preferences (R6.3, D24): the new project takes its settings from them.
 const { prefs, problems } = loadPrefs();

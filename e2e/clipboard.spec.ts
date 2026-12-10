@@ -226,9 +226,17 @@ test.describe('clipboard (T15a)', () => {
       }),
     );
     const project = await rooms(page);
+    const NAMES: Record<string, string> = {
+      'Control+c': 'Copy',
+      'Control+x': 'Cut',
+      Delete: 'Delete',
+    };
     for (const key of ['Control+c', 'Control+x', 'Delete']) {
+      // Each message names its command, so the previous one cannot satisfy the next (m4).
       await page.keyboard.press(key);
-      await expect(page.getByTestId('status-message')).toContainText('not available');
+      await expect(page.getByTestId('status-message')).toContainText(
+        `${NAMES[key]!} is not available`,
+      );
     }
     const log = await hook(page, (h) => h.log().filter((e) => e.source === 'keyboard'));
     const edits = log.filter((e) => ['edit.copy', 'edit.cut', 'edit.delete'].includes(e.id));
@@ -276,8 +284,8 @@ test.describe('clipboard (T15a)', () => {
     await selectRooms(page, 'B');
     await page.keyboard.press('Delete');
     const after = await eastOf('A', 'east');
-    expect(JSON.stringify(after)).toContain('outdoors');
-    expect(JSON.stringify(after)).not.toContain('"B"');
+    expect(after?.boundary).toBe('outdoors');
+    expect(after?.partners).toEqual([]);
     expect(await violations()).toEqual([]);
 
     await page.keyboard.press('Control+z');
@@ -302,11 +310,13 @@ test.describe('clipboard (T15a)', () => {
     await hook(page, (h) => h.run('view.zoomExtents'));
     await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
     const mixed = async () => {
-      await page.evaluate(() => {
-        const h = (window as unknown as HookWindow).__solid;
-        h.run('selection.selectSurface', { roomId: 'A', face: 'south', toggle: false });
-        h.run('selection.selectRoom');
-      });
+      // Real input: click A's wall, `s r` selects the room, Shift-click B's wall adds it (m2).
+      const a = await pointOf(page, 'A', 'south');
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.keyboard.press('s');
+      await page.keyboard.press('r');
       const p = await pointOf(page, 'B', 'south');
       await page.mouse.move(p.x, p.y);
       await page.keyboard.down('Shift');

@@ -31,3 +31,8 @@ AC1-AC9 each covered (handoff table plus tester cases). No uncovered criteria. D
 
 ## Handoff notes
 Nothing wrong or unclear. Counts and file locations match.
+
+## Exact-head CI and browsers (added in T15b follow-up)
+T15a's merged head f598a88: `ci` run 48490174585 completed successfully
+(https://github.com/jwiens-agent/solid/actions/runs/48490174585). Browsers in that run: Firefox 159.0
+(Playwright firefox v1572) and Chrome 158.0.8127.88.

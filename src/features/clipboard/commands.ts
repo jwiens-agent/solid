@@ -4,12 +4,16 @@
 import { parsePayload, makePayload, serializePayload } from '../../clipboard/format';
 import { beginPaste, getStrategy, registerStrategy } from '../../clipboard/pipeline';
 import { inPlace } from '../../clipboard/strategies/inPlace';
+import { atCursor } from '../../clipboard/strategies/atCursor';
+import { adjacent } from '../../clipboard/strategies/adjacent';
 import type { CommandContext } from '../../core/command';
 import { registry } from '../../core/registry';
 import type { SelectionItem } from '../../core/state';
 import { deleteRooms } from '../../model/ops';
 
-if (!getStrategy(inPlace.id)) registerStrategy(inPlace);
+for (const s of [inPlace, atCursor, adjacent]) {
+  if (!getStrategy(s.id)) registerStrategy(s as never);
+}
 
 /** Ids of the selected rooms that exist (D38: surfaces are ignored). */
 function selectedRoomIds(ctx: CommandContext): string[] {
@@ -40,7 +44,11 @@ function copySelected(ctx: CommandContext): boolean {
 function removeSelected(ctx: CommandContext, label: string): void {
   const ids = selectedRoomIds(ctx);
   const gone = new Set(ids);
-  const keep: SelectionItem[] = ctx.state.selection.filter((i) => !gone.has(i.roomId));
+  // D38: keep only items whose room is among the rooms that remain.
+  const remaining = new Set(
+    ctx.state.project.model.rooms.map((r) => r.id).filter((id) => !gone.has(id)),
+  );
+  const keep: SelectionItem[] = ctx.state.selection.filter((i) => remaining.has(i.roomId));
   ctx.transact(label, (m) => deleteRooms(m, ids), { selectionAfter: keep });
 }
 
@@ -80,6 +88,40 @@ registry.register({
   isEnabled: (ctx) => ctx.state.clipboard !== null,
   run: (ctx) => beginPaste(ctx, 'inPlace'),
   toolbar: { group: 'edit', order: 50 },
+});
+
+// Paste at cursor and paste adjacent (T15b). Without args they start a preview; with args
+// ({ at } or { side }) they place at once. Bad args are refused as 'bad-args'.
+registry.register<unknown>({
+  id: 'edit.pasteAtCursor',
+  name: 'Paste at cursor',
+  description:
+    'Paste the clipboard rooms with a ghost that follows the cursor. A click or Enter places it; Esc cancels. Given { at: { x, y } } in metres it places at once.',
+  category: 'Edit',
+  defaultKeys: ['Ctrl+Shift+V'],
+  parseArgs: (raw) => {
+    if (raw !== undefined) getStrategy('atCursor')?.parseOptions?.(raw);
+    return raw;
+  },
+  isEnabled: (ctx) => ctx.state.clipboard !== null,
+  run: (ctx, args) => beginPaste(ctx, 'atCursor', args),
+  toolbar: { group: 'edit', order: 52 },
+});
+
+registry.register<unknown>({
+  id: 'edit.pasteAdjacent',
+  name: 'Paste adjacent',
+  description:
+    'Paste the clipboard rooms beside the originals, with a ghost you move to another side. Enter or a click places it; Esc cancels. Given { side } it places at once.',
+  category: 'Edit',
+  defaultKeys: ['p a'],
+  parseArgs: (raw) => {
+    if (raw !== undefined) getStrategy('adjacent')?.parseOptions?.(raw);
+    return raw;
+  },
+  isEnabled: (ctx) => ctx.state.clipboard !== null,
+  run: (ctx, args) => beginPaste(ctx, 'adjacent', args),
+  toolbar: { group: 'edit', order: 54 },
 });
 
 registry.register({

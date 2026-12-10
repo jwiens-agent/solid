@@ -59,6 +59,9 @@ export function beginPaste(ctx: CommandContext, strategyId: string, rawOpts?: un
   if (!payload) throw new Error('The clipboard is empty');
   const strategy = strategies.get(strategyId);
   if (!strategy) throw new Error(`Unknown paste strategy: ${strategyId}`);
+  if (rawOpts !== undefined && !strategy.parseOptions) {
+    throw new Error(`Paste strategy ${strategyId} takes no options`);
+  }
   const opts = rawOpts === undefined ? undefined : strategy.parseOptions?.(rawOpts);
   const result = strategy.start(placementInput(ctx, payload), opts);
   if ('placement' in result) {
