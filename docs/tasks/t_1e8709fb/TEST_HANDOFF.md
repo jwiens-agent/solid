@@ -32,7 +32,7 @@ Two 4×3×3 m rooms are drawn through `room.drawBox`, then zoomed to extents. Fa
 8. **T16 check 11.** Open the shortcut manager (`k` `m`), remove Escape from "Clear selection", Save: Esc no longer clears. Reopen, Reset that command, Save: Esc clears again.
 
 ## Unit tests
-- `src/canvas/picking.test.ts`: ray/face hits for all six faces, misses, nearest wins, shared wall tie, a camera-ray consistency check, the select tool's click / Shift-click / empty clicks / non-left button, and **AC5**: 300 surfaces (50 rooms), 2000 raycasts, logged as `pick: … ms per raycast` (about 0.02 ms here), asserted under 2 ms. Run `npx vitest run src/canvas/picking.test.ts --reporter=verbose` to see the log line.
+- `src/canvas/picking.test.ts`: ray/face hits for all six faces, misses, nearest wins, shared wall tie, a camera-ray consistency check, the select tool's click / Shift-click / empty clicks / non-left button, and **AC5**: 300 surfaces (50 rooms), 2000 raycasts, logged as `pick: … ms per raycast` (about 0.017 ms here), asserted under 2 ms. Run `npx vitest run src/canvas/picking.test.ts --reporter=verbose` to see the log line.
 - `src/features/selection/commands.test.ts`: the four commands, bad arguments (`bad-args`), unknown room (`disabled`), no-arg form with no cursor (`disabled`), default keys (`s r`, `Escape`, `Ctrl+A`), not an undo step.
 - `src/canvas/sceneSync.test.tsx`: highlight of surface and of whole room, survives a model rebuild, clears.
 - `src/ui/shortcuts/ShortcutManager.test.tsx`: its stand-in `test.e` (Esc) command was removed because a real command now owns the default Esc, and its test uses `selection.clear`.
