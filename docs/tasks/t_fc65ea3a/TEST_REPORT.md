@@ -1,0 +1,34 @@
+# T24 test report (tester)
+
+Branch `feat/t24-draw-on-ground`, developer head 4b5e20a, PR #33. Run from the repo root.
+
+## Browsers
+Chromium 159.0.8154.6, Firefox 159.0 (Playwright 1.65.2; Firefox headed under xvfb).
+
+## Commands and results
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm run lint` | clean (eslint, prettier) |
+| `npm test` | 100 files, 1696 tests passed (before my file) |
+| `npx vitest run src/prefs/t24.tester.test.ts` | 6 passed |
+| `npm run e2e:chromium` | 144 passed |
+| `npm run e2e:firefox` | 1st run: 143 passed, 1 failed (`clipboard.spec.ts` AC3, "Target page, context or browser has been closed" at page reload; I was running vitest/tsc at the same time). Test is untouched by T24. Alone it passed 3 of 3; full rerun: 144 passed. Treated as a load flake. |
+
+## Cases (handoff table)
+| # | AC | Result |
+|---|----|--------|
+| 1-6 | AC1 | PASS: developer's unit tests (gestures, commands, draft); my independent `src/prefs/t24.tester.test.ts` repeats defaults, refusals (Alt+Middle, Alt+Right, plain Left, with the exact message), acceptance of Ctrl+Shift+Left, `cameraGestureFor` null for drawOnGround, and a serialize/parse rebinding round trip |
+| 7-9 | AC2 | PASS: `src/canvas/tools/drawBox.test.ts` |
+| 10 | AC3 | PASS in both browsers: `e2e/draw-ground.spec.ts` |
+| 11 | AC4 | PASS in both browsers (camera unchanged) |
+| 12 | AC5 | PASS in both browsers (capture, save, reload) |
+| 13 | AC6 | PASS in both browsers (Ctrl+Z reaches the app) |
+
+Uncovered criteria: none. Alt+Left was not stolen in either browser under the harness; macOS itself (Option+click) was not tested.
+
+## Handoff notes
+Handoff was accurate. Port 4173 was free for me, so no config copy was needed.
+
+## CI
+CI_PLACEHOLDER
