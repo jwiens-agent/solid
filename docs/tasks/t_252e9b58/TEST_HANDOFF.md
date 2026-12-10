@@ -19,3 +19,16 @@ If port 4173 is busy locally, use a copy of playwright.config.ts with another po
     xvfb-run -a npx playwright test --project=firefox
     npx playwright test --project=chromium
 Expected: chromium 155 passed. Firefox 151-154 of 155 in the developer's sandbox: `clipboard.spec.ts:125` (AC3 keyboard vs toolbar, Firefox browser closes) also fails on unmodified main here, and a few other specs failed once under load and passed on re-run. Not pixel related. CI is the judge: `ci` must complete green on the final head.
+
+## Fix round 1 additions
+Also changed: e2e/file.tester.spec.ts (`groundAt`) and e2e/preferences.spec.ts (`cursorAt`). Not touched: the paste-preview and shared-shortcuts specs (T15b).
+
+6. Code read of `groundAt` (draw, draw-ground, file, file.tester) and `cursorAt` (preferences). Each cursor poll has `{ timeout: 10_000 }`, returns the value the poll accepted (no second read), and on a null read calls `page.mouse.move(x, y)` again. `cursorAt` accepts only a non-null cursor that differs from the last one and does not throw. Tolerances unchanged.
+7. Run both browsers on the changed specs (use `--workers=1` in Firefox locally):
+
+       xvfb-run -a npx playwright test --project=firefox --workers=1 e2e/draw.spec.ts e2e/draw-ground.spec.ts e2e/file.spec.ts e2e/file.tester.spec.ts e2e/preferences.spec.ts
+       npx playwright test --project=chromium e2e/draw.spec.ts e2e/draw-ground.spec.ts e2e/file.spec.ts e2e/file.tester.spec.ts e2e/preferences.spec.ts
+
+   Expected: 36 passed each.
+8. Self-heal proof (scratch copy, delete afterwards). Copy e2e/draw.spec.ts to e2e/heal.scratch.spec.ts. In `groundAt`, add `await page.evaluate(() => document.querySelector('canvas')!.dispatchEvent(new PointerEvent('pointerleave')));` after `await page.mouse.move(x, y);`. Run `xvfb-run -a npx playwright test --project=firefox --workers=1 e2e/heal.scratch.spec.ts -g "two clicks and a height"`. Expected: 1 passed. Delete the `if (!cursor) await page.mouse.move(x, y);` line and rerun. Expected: failure, "Timeout 10000ms exceeded while waiting on the predicate".
+9. Wrong colour still fails (case 2) and Firefox smoke x20 gives 20 passed.

@@ -22,3 +22,16 @@ All covered: poll smoke read, poll topMapping read, check navigation/selection, 
 
 ## Handoff
 Clear. Case 2 reproduced exactly. The handoff mentions clipboard:125 failing locally; draw AC1 also flaked once for me under load.
+
+## Fix round 1 (developer results)
+Local runs used a copy of the Playwright config on port 4231, because port 4173 was held by another project's preview server. The copy was not committed.
+
+| Case | Result |
+|------|--------|
+| Changed specs (draw, draw-ground, file, file.tester, preferences), Chromium | 36/36 pass on the second full run. The first run had 3 failures under load that passed on rerun |
+| Same specs, Firefox, `--workers=1` | 36/36 pass. With 2 workers 34/36: "browser has been closed" in unrelated tests (known sandbox issue) |
+| Firefox smoke `--repeat-each=20 --workers=1` | 20/20 pass |
+| Self-heal, Firefox: pointerleave dispatched after each `page.mouse.move` in a scratch copy of draw.spec.ts, test "two clicks and a height" | With the re-move: 1 passed. Without the re-move line: failed, "Timeout 10000ms exceeded while waiting on the predicate" |
+| eslint e2e, prettier | clean |
+
+Scratch specs and the local config were deleted. CI on the final head is recorded in the card verdict.

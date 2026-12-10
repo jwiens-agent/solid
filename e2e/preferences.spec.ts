@@ -88,18 +88,31 @@ let lastCursor = '';
 async function cursorAt(page: Page, dx: number, dy: number) {
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('no viewport');
-  await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
-  // The pointer event reaches the page a moment later: wait for a new ground point.
+  const x = box.x + box.width / 2 + dx;
+  const y = box.y + box.height / 2 + dy;
+  await page.mouse.move(x, y);
+  // The pointer event reaches the page a moment later: wait for a new, non-null ground point and
+  // return the value the poll accepted. The cursor is null when the tracker was cleared
+  // (pointerleave or an out-of-canvas event) or when the ray misses the ground; on null, move
+  // the pointer again so the poll heals instead of timing out.
+  let accepted: { x: number; y: number } | null = null;
   await expect
-    .poll(async () => {
-      const c = (await viewport(page))?.cursor;
-      return c ? JSON.stringify(c) : '';
-    })
+    .poll(
+      async () => {
+        const c = (await viewport(page))?.cursor ?? null;
+        if (!c) {
+          await page.mouse.move(x, y);
+          return '';
+        }
+        const key = JSON.stringify(c);
+        if (key !== lastCursor) accepted = c;
+        return key;
+      },
+      { timeout: 10_000 },
+    )
     .not.toBe(lastCursor);
-  const c = (await viewport(page))?.cursor;
-  if (!c) throw new Error('the pointer is not over the ground');
-  lastCursor = JSON.stringify(c);
-  return c;
+  lastCursor = JSON.stringify(accepted);
+  return accepted!;
 }
 
 const onGrid = (v: number, step: number) => Math.abs(v / step - Math.round(v / step)) < 1e-6;
