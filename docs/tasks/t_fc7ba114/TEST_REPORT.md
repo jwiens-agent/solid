@@ -47,3 +47,10 @@ Outside the Files list: README.md (one sentence), docs/tasks; both acceptable.
 
 ## CI
 See the verdict comment on the card for the run link.
+
+## Round 1 re-test (tester, t_5120b379)
+
+- Head under test: d3ad0d6. AC6 e2e now drags once, polls only `viewDir`, then asserts `drawPreview()` equals `{phase:'idle',preview:false}`, `height-prompt` count 0, room count and log checks.
+- Mutant: `this.sendDown(now.down);` inserted before `startGesture` in `pointerMove` (src/canvas/pointer.ts line 290), Chromium, `npx playwright test e2e/prefs.spec.ts --project=chromium -g AC6`: AC6 test FAILED at the drawPreview assertion (`phase` "down", expected "idle"); other 4 matching tests passed. Reverted (`git checkout`), tree clean.
+- Unmutated: `npx playwright test e2e/prefs.spec.ts --project=chromium` 10 passed; `npm test` 108 files / 1794 tests passed; tsc and eslint no output.
+- Firefox not run locally; CI covers the `ci` job.
