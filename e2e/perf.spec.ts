@@ -178,7 +178,9 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     report('pan frame interval', pan.frames.slice(1), LIMITS.frameP95, info.project.name);
   });
 
-  test('surface drag: pointermove time, with the preview model derived', async ({ page }, info) => {
+  test('surface drag: pointermove time (plain-box preview; no model is derived on a move)', async ({
+    page,
+  }, info) => {
     const south = await pointOf(page, 'r1-2-0', 'south');
     const north = await pointOf(page, 'r1-2-0', 'north');
     await page.mouse.move(south.x, south.y);

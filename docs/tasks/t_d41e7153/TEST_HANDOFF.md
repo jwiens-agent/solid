@@ -13,14 +13,14 @@ node scripts/make-fixture-50.mjs --check      # fixture on disk equals the gener
 
 - `scripts/make-fixture-50.mjs` writes `e2e/fixtures/rooms-50.solid.json`: 5 x 5 rooms on 2 storeys, each 4 x 3 x 3 m. Shared walls: 2 x 40 = 80 pairs; floor/ceiling pairs: 25. So 2 x (80 + 25) = 210 surfaces have a partner.
 - `__solid.perf({reset?})` in `src/testing/hook.ts` returns `{events: [{kind, ms}], frames: [ms...]}`. `events` are the synchronous main-thread times of each pointermove/pointerdown/pointerup/keydown (kind is the command id that ran, `drag`, `ghost`, or the event type). `frames` are requestAnimationFrame intervals; the collector starts on the first `perf()` call.
-- `e2e/perf.spec.ts`: five tests plus a 2-room control (below).
-- Hot-spot fix, `src/canvas/sceneSync.ts` (the only change outside the Files list): `syncRooms` used to throw away and rebuild every mesh (about 650 objects for 50 rooms) on every model change. It now keeps one coloured mesh plus one outline `LineSegments` (plus one marker object when a face has an override) per room, and rebuilds only rooms whose faces changed.
+- `e2e/perf.spec.ts`: the tests below plus a 2-room control (below).
+- Hot-spot fix, `src/canvas/sceneSync.ts`: `syncRooms` used to throw away and rebuild every mesh (about 650 objects for 50 rooms) on every model change. It now keeps one coloured mesh plus one outline `LineSegments` (plus one marker object when a face has an override) per room, and rebuilds only rooms whose faces changed.
 
 ## Test cases
 
 1. **Fixture / partner count (AC3).** Test `the fixture has 50 rooms and the generated partner count`. Expect 50 rooms, `surfaces().violations` empty, 210 partnered surfaces.
 2. **Orbit and pan frame interval (report only, owner decision "B", 2026-12-10).** Shift+middle drag of 40 moves, then middle drag of 20 moves. The test logs median/p95/max and NEVER fails on them (no sandbox gate; the owner judges orbit smoothness on the Mac in T19, AC4). Expect the test to pass and print `PERF <browser> orbit frame interval ... limit=none (report only)`. Record the numbers, do not reject on them.
-3. **Surface drag (AC1).** Select the south wall of room `r1-2-0`, drag it 50 moves. The preview (`dragPreview()`) is non-null, per-event `drag` time p95 <= 8 ms, exactly one `surface.push` runs, undo restores the rooms and violations stay empty.
+3. **Surface drag (AC1).** What a drag move measures: the preview draws plain boxes and derives no model on a move (`pushFace` derives the stored model, a memo hit), so p95 covers the pointermove handler and preview update only. Select the south wall of room `r1-2-0`, drag it 50 moves. The preview (`dragPreview()`) is non-null, per-event `drag` time p95 <= 8 ms, exactly one `surface.push` runs, undo restores the rooms and violations stay empty.
 4. **20 nudges (AC1, AC3).** Select `r1-4-4`, press ArrowUp 20 times. `nudge.up` p95 <= 8 ms. Room y moved by 20 grid steps, `violations` empty, the south wall is now `externalWall` with no partner. One Ctrl+Z undoes exactly one nudge; 20 undos restore the rooms exactly and the partner count is 210 again.
 5. **Paste ghost of 10 rooms (AC1).** Select 10 rooms, copy, `edit.pasteAtCursor`, 50 pointer moves. `ghost` p95 <= 8 ms. Esc leaves paste mode, still 50 rooms.
 6. **Control (report only).** Same orbit on a 2-room slice; prints its numbers, never fails. Use it to tell sandbox noise from the app.
@@ -65,9 +65,16 @@ npx playwright test --project=chromium     # whole e2e, includes perf.spec.ts
 npm run e2e:firefox
 ```
 
-Expected: every command exits 0 and reports no failures. If only the perf frame-interval limit fails locally, that is the open item above, not a regression.
+Expected: every command exits 0 and reports no failures.
 
 ## Round 1 update (after the tester's first pass)
 - The nudge test now warms up (3 nudges, 3 undos) before the measured 20, which removed the sporadic 60-90 ms first-use stall. The orbit test also does a warm-up orbit.
 - The 2-room control now runs inside the orbit test and is logged next to the 50-room numbers. The owner then decided (option b) to drop the orbit/pan gate: it is now report only.
 - The local run needs its own port when 4173 is taken: use a gitignored `playwright.local.config.ts` that overrides the port.
+
+## Round 1 fix checks
+
+- `src/testing/perf.test.ts`: events before any `perf()` call record nothing and make no `solid:` measures; `perf({reset:true})` clears them. Remove the `if (!started) return;` lines in `src/testing/hook.ts`: both tests must fail.
+- `src/canvas/sceneSync.reuse.test.tsx`: an override equal to the auto type rebuilds the room and shows the marker, gone after clear, back after undo. Remove `|${s.type.overridden ? 1 : 0}` from `faceKey` in `src/canvas/sceneSync.ts`: it must fail.
+- Run `npx vitest run` (expect: no failures). The earlier tester-added `src/t18.tester.test.ts` was dropped, as `perf.test.ts` covers the fixture.
+- Re-run `perf.spec` in both browsers; one rerun is allowed for an isolated host stall (report all runs).

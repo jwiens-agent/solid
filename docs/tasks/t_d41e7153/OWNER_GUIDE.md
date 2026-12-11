@@ -13,7 +13,7 @@ npm ci
 npm run build && npm run preview
 ```
 
-Open http://localhost:4173, use File > Open and choose `e2e/fixtures/rooms-50.solid.json` (25 rooms on each of 2 floors).
+Open http://localhost:4173, use the toolbar "Open project" button (or Ctrl+O) and choose `e2e/fixtures/rooms-50.solid.json` (25 rooms on each of 2 floors).
 
 ## Manual checks (AC4, no visible lag in Firefox and Chrome)
 
@@ -40,11 +40,12 @@ Look for the lines starting `PERF`. In CI the spec only prints numbers.
 2. `scripts/make-fixture-50.mjs`: generates the 50-room project.
 3. `src/testing/hook.ts`: the new `__solid.perf()`.
 4. `e2e/perf.spec.ts`: the measuring spec.
-5. `src/canvas/sceneSync.ts`: the speed fix (outside the Files list in the plan, needed because the nudge cost was here).
+5. `src/canvas/sceneSync.ts`: the speed fix (needed because the nudge cost was here).
 6. `src/canvas/sceneSync.reuse.test.tsx`, `src/testing/perf.test.ts`: unit tests.
 
 ## Known limits
 
+- A drag move measures only the plain-box preview update; no model is derived on a move.
 - Per your decision "B", orbit and pan have no sandbox gate. The test still prints their median and p95 (50 rooms and a 2-room control) but never fails on them. In my sandbox the 50-room orbit p95 was 70-120 ms in both browsers and the 2-room control 18-67 ms. Software rendering makes this hard to read, so orbit smoothness is judged only on your Mac (steps 1-2 above). When you try it with 50 rooms, orbit, pan and zoom for a while, nudge a room, drag a wall and paste-preview 10 rooms, in Firefox and Chrome.
 - The sandbox was shared and Chromium crashed now and then; I used retries.
-- Not tested: Chrome (real) and the Mac.
+- Real Chrome (the `chrome` project) ran report-only in CI; the Mac was not tested.

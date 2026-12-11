@@ -27,6 +27,42 @@ describe('__solid.perf()', () => {
     expect(hook.perf().events).toEqual([]);
   });
 
+  // A window of its own, so hooks that earlier tests put on `window` add no measures here.
+  function freshWindow(): Window {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const w = frame.contentWindow!;
+    w.requestAnimationFrame = () => 0;
+    return w;
+  }
+
+  it('records nothing, and makes no measures, before the first perf() call', () => {
+    performance.clearMeasures();
+    const w = freshWindow();
+    const hook = installTestHook(w);
+    w.dispatchEvent(new Event('pointermove'));
+    w.dispatchEvent(new Event('keydown'));
+    expect(
+      performance.getEntriesByType('measure').filter((m) => m.name.startsWith('solid:')),
+    ).toEqual([]);
+    expect(hook.perf().events).toEqual([]);
+  });
+
+  it('perf({reset:true}) clears the solid: measures as well as the events', () => {
+    performance.clearMeasures();
+    const w = freshWindow();
+    const hook = installTestHook(w);
+    hook.perf();
+    w.dispatchEvent(new Event('pointerdown'));
+    const solid = () =>
+      performance.getEntriesByType('measure').filter((m) => m.name.startsWith('solid:'));
+    expect(solid()).toHaveLength(1);
+    expect(hook.perf().events).toHaveLength(1);
+    hook.perf({ reset: true });
+    expect(solid()).toEqual([]);
+    expect(hook.perf().events).toEqual([]);
+  });
+
   it('hands out copies, so a caller cannot change what is recorded', () => {
     const hook = installTestHook(window);
     hook.perf({ reset: true });

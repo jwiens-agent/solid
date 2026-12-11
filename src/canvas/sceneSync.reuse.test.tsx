@@ -7,7 +7,7 @@ import { registerAll } from '../core/registerAll';
 import { registry } from '../core/registry';
 import { createInitialState } from '../core/state';
 import { initStore } from '../core/store';
-import { addRoom, moveRooms } from '../model/ops';
+import { addRoom, clearTypeOverride, moveRooms, setTypeOverride } from '../model/ops';
 import { SceneSync } from './sceneSync';
 
 registerAll();
@@ -84,6 +84,24 @@ describe('SceneSync draws one mesh per room and reuses rooms a change leaves alo
     });
     expect(colorOf('A:east')).toBe(colour);
     expect(sync.faces()).toHaveLength(6);
+  });
+
+  it('rebuilds a room when an override equals the auto type, and drops the marker when cleared', () => {
+    setModel((m) => addRoom(m, box('A', 0)));
+    const lone = meshes(scene).get('A')!;
+    const auto = sync.faces().find((f) => f.surfaceId === 'A:north')!;
+    expect(sync.markerCount()).toBe(0);
+    // 'externalWall' is what a lone room's north face already is: geometry and colour stay the same.
+    setModel((m) => setTypeOverride(m, 'A', 'north', 'externalWall'));
+    expect(meshes(scene).get('A')).not.toBe(lone);
+    expect(sync.markerCount()).toBe(1);
+    expect(sync.faces().find((f) => f.surfaceId === 'A:north')!.color).toBe(auto.color);
+    setModel((m) => clearTypeOverride(m, 'A', 'north'));
+    expect(sync.markerCount()).toBe(0);
+    act(() => {
+      registry.run('edit.undo');
+    });
+    expect(sync.markerCount()).toBe(1);
   });
 
   it('draws the same faces as a full rebuild would', () => {

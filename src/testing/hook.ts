@@ -98,6 +98,8 @@ function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
   let ran: string | null = null;
   let last: number | null = null;
   let started = false;
+  // Nothing is recorded until the first perf() call, so a normal session never grows these.
+  const measured = new Set<string>();
   registry.onRun((e) => {
     if (e.ran) ran = e.id;
   });
@@ -111,17 +113,20 @@ function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
     target.addEventListener(
       type,
       () => {
+        if (!started) return;
         t0 = performance.now();
         ran = null;
       },
       true,
     );
     target.addEventListener(type, () => {
+      if (!started) return;
       const t1 = performance.now();
       const kind = ran ?? (getDragPreview() ? 'drag' : ghostInfo() ? 'ghost' : type);
       events.push({ kind, ms: t1 - t0 });
       try {
         performance.measure(`solid:${kind}`, { start: t0, end: t1 });
+        measured.add(`solid:${kind}`);
       } catch {
         // measure is best effort; the array above is what the checks read
       }
@@ -136,6 +141,8 @@ function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
       events = [];
       frames = [];
       last = null;
+      for (const name of measured) performance.clearMeasures(name);
+      measured.clear();
     }
     return { events: [...events], frames: [...frames] };
   };
