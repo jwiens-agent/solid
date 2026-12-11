@@ -12,6 +12,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  type Object3D,
   type PerspectiveCamera,
   type Scene,
   Vector3,
@@ -77,7 +78,44 @@ function liftedQuad(s: Surface): BufferGeometry {
   return g;
 }
 
+/** The four edges of a face lifted along its normal, as line segment endpoints. */
+function loopSegments(s: Surface, lift: number, out: number[]): void {
+  const n = s.vertices.length;
+  for (let i = 0; i < n; i++) {
+    for (const v of [s.vertices[i]!, s.vertices[(i + 1) % n]!]) {
+      out.push(v.x + s.normal.x * lift, v.y + s.normal.y * lift, v.z + s.normal.z * lift);
+    }
+  }
+}
+
+function segments(pos: number[]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+/** What a room's meshes depend on: each face's corners, effective type and override flag. */
+function faceKey(s: Surface): string {
+  let k = `${s.id}|${s.type.effective}|${s.type.overridden ? 1 : 0}`;
+  for (const v of s.vertices) k += `|${v.x},${v.y},${v.z}`;
+  return k;
+}
+
+/**
+ * One room's drawing: a coloured mesh of its faces, one line object for the outlines and one for
+ * the override markers (if any). Fifty rooms are then about 100 draw calls, not 650, which is
+ * what a frame costs under software GL (T18).
+ */
+interface RoomEntry {
+  key: string;
+  objects: Object3D[];
+  faces: { surfaceId: string; color: number }[];
+  markers: number;
+}
+
 export class SceneSync {
+  private roomCache = new Map<string, RoomEntry>();
+  private readonly roomMaterial = new MeshBasicMaterial({ vertexColors: true });
   private readonly rooms = new Group();
   private readonly preview = new Group();
   private readonly materials = new Map<SurfaceType, MeshBasicMaterial>();
@@ -121,14 +159,9 @@ export class SceneSync {
     this.syncPreview();
   }
 
-  /** Face meshes in the scene and the type colour of each, for tests. */
+  /** Faces drawn and the type colour of each, for tests. */
   faces(): { surfaceId: string; color: number }[] {
-    return this.rooms.children
-      .filter((c): c is Mesh => c instanceof Mesh)
-      .map((m) => ({
-        surfaceId: String(m.userData.surfaceId),
-        color: (m.material as MeshBasicMaterial).color.getHex(),
-      }));
+    return [...this.roomCache.values()].flatMap((e) => e.faces);
   }
 
   /** Surface ids drawn highlighted now, for tests. */
@@ -140,9 +173,7 @@ export class SceneSync {
 
   /** Override markers in the scene, for tests. */
   markerCount(): number {
-    return this.rooms.children.filter(
-      (c) => c instanceof LineLoop && c.material === this.markerMaterial,
-    ).length;
+    return [...this.roomCache.values()].reduce((n, e) => n + e.markers, 0);
   }
 
   private clear(group: Group): void {
@@ -150,6 +181,42 @@ export class SceneSync {
       group.remove(child);
       (child as Mesh).geometry?.dispose();
     }
+  }
+
+  private disposeEntry(entry: RoomEntry): void {
+    for (const o of entry.objects) (o as Mesh).geometry?.dispose();
+  }
+
+  /** The room's faces as one coloured mesh, its outlines as one line object, its markers as one. */
+  private buildRoom(roomId: string, key: string, surfaces: Surface[]): RoomEntry {
+    const pos: number[] = [];
+    const col: number[] = [];
+    const index: number[] = [];
+    const lines: number[] = [];
+    const marks: number[] = [];
+    const faces: RoomEntry['faces'] = [];
+    for (const s of surfaces) {
+      const color = this.materials.get(s.type.effective)!.color;
+      const base = pos.length / 3;
+      for (const v of s.vertices) {
+        pos.push(v.x, v.y, v.z);
+        col.push(color.r, color.g, color.b);
+      }
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      loopSegments(s, 0, lines);
+      if (s.type.overridden) loopSegments(s, MARKER_LIFT, marks);
+      faces.push({ surfaceId: s.id, color: color.getHex() });
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+    geo.setIndex(index);
+    const mesh = new Mesh(geo, this.roomMaterial);
+    mesh.userData = { roomId, surfaceIds: faces.map((f) => f.surfaceId) };
+    const objects: Object3D[] = [mesh, new LineSegments(segments(lines), this.outlineMaterial)];
+    if (marks.length > 0) objects.push(new LineSegments(segments(marks), this.markerMaterial));
+    for (const o of objects) o.userData.roomId = roomId;
+    return { key, objects, faces, markers: surfaces.filter((s) => s.type.overridden).length };
   }
 
   private syncRooms(): void {
@@ -160,21 +227,27 @@ export class SceneSync {
     }
     this.lastRooms = rooms;
     this.clear(this.highlight);
-    this.clear(this.rooms);
+    // Rebuild only the rooms that changed: disposing and creating a geometry costs GL calls,
+    // and a nudge changes one room and its neighbours out of fifty (T18).
     const set = deriveSurfaces(getState().project.model);
+    const byRoom = new Map<string, Surface[]>();
     for (const s of set.all) {
-      const mesh = new Mesh(quad(s), this.materials.get(s.type.effective));
-      mesh.userData = { surfaceId: s.id, roomId: s.roomId, face: s.face };
-      this.rooms.add(mesh);
-      const loop = new LineLoop(outline(s, 0), this.outlineMaterial);
-      loop.userData = { roomId: s.roomId };
-      this.rooms.add(loop);
-      if (s.type.overridden) {
-        const marker = new LineLoop(outline(s, MARKER_LIFT), this.markerMaterial);
-        marker.userData = { roomId: s.roomId };
-        this.rooms.add(marker);
-      }
+      const list = byRoom.get(s.roomId);
+      if (list) list.push(s);
+      else byRoom.set(s.roomId, [s]);
     }
+    const previous = this.roomCache;
+    this.roomCache = new Map();
+    this.rooms.clear();
+    for (const [roomId, surfaces] of byRoom) {
+      const key = surfaces.map(faceKey).join('/');
+      let entry = previous.get(roomId);
+      if (entry && entry.key === key) previous.delete(roomId);
+      else entry = this.buildRoom(roomId, key, surfaces);
+      this.roomCache.set(roomId, entry);
+      this.rooms.add(...entry.objects);
+    }
+    for (const entry of previous.values()) this.disposeEntry(entry);
     this.rooms.add(this.highlight);
     this.lastSelection = null;
     this.applyHidden();
@@ -278,6 +351,8 @@ export class SceneSync {
     this.clear(this.preview);
     this.scene.remove(this.rooms, this.preview);
     for (const m of this.materials.values()) m.dispose();
+    this.roomMaterial.dispose();
+    this.roomCache.clear();
     this.outlineMaterial.dispose();
     this.markerMaterial.dispose();
     this.highlightLines.dispose();
