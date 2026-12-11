@@ -32,4 +32,4 @@ All ACs 1-7 are covered; none uncovered.
 Accurate and followable. The surface-list and width-field e2e cases pass even without the blur (browser drops focus itself), as the developer said; only the toolbar-button case proves the rule.
 
 ## CI
-See the final entry below.
+Run https://github.com/jwiens-agent/solid/actions/runs/48706606832 on head 3e08179 (developer 62bb903 plus this report): job `ci` completed, success (6m0s), including Firefox e2e, so the local clipboard AC3 Firefox failure was a sandbox crash. The commit adding this line was checked by its own CI run (see card summary).
