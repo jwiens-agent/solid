@@ -40,6 +40,26 @@ describe('loadPrefs', () => {
     expect(r.problems).toEqual([]);
   });
 
+  it('AC5: loading a pre-T24 record writes nothing and never reads the keymap store', () => {
+    const text = JSON.stringify({
+      format: 'solid-prefs',
+      version: 1,
+      gestures: { orbit: ['Alt+Left'] },
+    });
+    const reads: string[] = [];
+    const store = memoryStore({ [PREFS_KEY]: text });
+    const spy: KeyValueStore = {
+      getItem: (k) => (reads.push(k), store.getItem(k)),
+      setItem: store.setItem,
+    };
+    const r = loadPrefs(spy);
+    expect(r.prefs.gestures).toEqual({ orbit: ['Alt+Left'], drawOnGround: [] });
+    expect(r.problems).toHaveLength(1);
+    expect(store.writes).toEqual([]);
+    expect(store.data.get(PREFS_KEY)).toBe(text);
+    expect(reads).toEqual([PREFS_KEY]); // AC7: solid.keymap.v1 is not read
+  });
+
   it('bad JSON gives defaults and one problem', () => {
     const r = loadPrefs(memoryStore({ [PREFS_KEY]: '{{{' }));
     expect(r.prefs).toEqual(defaultPrefs());

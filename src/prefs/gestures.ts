@@ -156,3 +156,23 @@ export function finishOverrides(
   if (conflict) return { ok: false, message: conflict };
   return { ok: true, overrides: buildGestureTable(clean).overrides() };
 }
+
+/**
+ * Preferences stored before T24 (Q19, D46): the overrides conflict with the *default*
+ * `drawOnGround` chord and nothing else. Returns the chord and the gesture that holds it, or
+ * null when the record has its own `drawOnGround` entry, when there is no such conflict, or when
+ * other conflicts remain (then T21's rule applies).
+ */
+export function defaultDrawOnGroundConflict(
+  kept: Record<string, string[]>,
+): { chord: string; gesture: string } | null {
+  if (Object.prototype.hasOwnProperty.call(kept, 'drawOnGround')) return null;
+  if (!gestureConflictMessage(kept)) return null;
+  if (!finishOverrides({ ...kept, drawOnGround: [] }).ok) return null;
+  const hit = findGestureConflicts(buildGestureTable(kept).all()).find((c) =>
+    c.gestures.includes('drawOnGround'),
+  );
+  const other = hit?.gestures.find((g) => g !== 'drawOnGround');
+  if (!hit || !other) return null;
+  return { chord: formatGestureChord(hit.chord), gesture: other };
+}

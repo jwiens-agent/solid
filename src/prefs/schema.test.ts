@@ -154,3 +154,69 @@ describe('parsePrefs / serializePrefs (T21 AC1)', () => {
     expect(JSON.parse(text).gestures).toEqual({ orbit: ['Alt+Right'] });
   });
 });
+
+describe('gestures stored before T24 (T27, Q19, D46)', () => {
+  const message = (chord: string, gesture: string) =>
+    `Preferences: "${chord}" is bound to ${gesture}, so "Draw box on the ground" has no chord now. Pick one in Preferences.`;
+  const fallback = (r: ReturnType<typeof parsePrefs>) => {
+    expect(r.prefs.gestures).toEqual({});
+    expect(r.problems).toHaveLength(1);
+    expect(r.problems[0]).toContain('using the default gestures');
+  };
+
+  it.each(['orbit', 'pan', 'zoom'])(
+    'AC1: %s on Alt+Left is kept and drawOnGround loads unbound, with one message',
+    (g) => {
+      const r = parsePrefs(stored({ gestures: { [g]: ['Alt+Left'] } }));
+      expect(r.prefs.gestures).toEqual({ [g]: ['Alt+Left'], drawOnGround: [] });
+      expect(r.problems).toEqual([message('Alt+Left', g)]);
+    },
+  );
+
+  it('AC1: every other override is kept too', () => {
+    const r = parsePrefs(stored({ gestures: { orbit: ['Alt+Left'], pan: ['Alt+Right'] } }));
+    expect(r.prefs.gestures).toEqual({ orbit: ['Alt+Left'], pan: ['Alt+Right'], drawOnGround: [] });
+    expect(r.problems).toEqual([message('Alt+Left', 'orbit')]);
+  });
+
+  it('AC2: two camera gestures on one chord keep the T21 rule', () => {
+    fallback(parsePrefs(stored({ gestures: { orbit: ['Alt+Right'], pan: ['Alt+Right'] } })));
+  });
+
+  it('AC2: a stored drawOnGround that conflicts keeps the T21 rule', () => {
+    fallback(
+      parsePrefs(
+        stored({
+          gestures: { drawOnGround: ['Shift+Left'], pan: ['Shift+Left'], zoom: ['Alt+Right'] },
+        }),
+      ),
+    );
+  });
+
+  it('AC2: a camera conflict in a record that also hits the drawOnGround default keeps the T21 rule', () => {
+    fallback(
+      parsePrefs(
+        stored({ gestures: { orbit: ['Alt+Left'], pan: ['Alt+Right'], zoom: ['Alt+Right'] } }),
+      ),
+    );
+  });
+
+  it('AC3: no conflict loads as before; an explicit empty drawOnGround is silent', () => {
+    expect(parsePrefs(stored({ gestures: { orbit: ['Alt+Right'] } }))).toEqual({
+      prefs: { ...defaultPrefs(), gestures: { orbit: ['Alt+Right'] } },
+      problems: [],
+    });
+    const explicit = parsePrefs(stored({ gestures: { orbit: ['Alt+Left'], drawOnGround: [] } }));
+    expect(explicit.prefs.gestures).toEqual({ orbit: ['Alt+Left'], drawOnGround: [] });
+    expect(explicit.problems).toEqual([]);
+  });
+
+  it('AC4: serialize writes drawOnGround [] and the next load is the same and silent', () => {
+    const first = parsePrefs(stored({ gestures: { orbit: ['Alt+Left'] } }));
+    const text = serializePrefs(first.prefs);
+    expect(JSON.parse(text).gestures).toEqual({ orbit: ['Alt+Left'], drawOnGround: [] });
+    const again = parsePrefs(text);
+    expect(again.prefs).toEqual(first.prefs);
+    expect(again.problems).toEqual([]);
+  });
+});

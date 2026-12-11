@@ -137,3 +137,120 @@ test('a localStorage that throws does not stop the app (AC6)', async ({ page }) 
   await page.evaluate(() => (window as unknown as HookWindow).__solid.run('grid.toggleSnap'));
   expect(await notices(page)).toHaveLength(2);
 });
+
+// T27 (Q19, D46): preferences stored before T24 keep their gesture overrides.
+test.describe('gestures stored before T24 (T27)', () => {
+  const MESSAGE =
+    'Preferences: "Alt+Left" is bound to orbit, so "Draw box on the ground" has no chord now. Pick one in Preferences.';
+  type V3 = { x: number; y: number; z: number };
+  interface CamHook {
+    camera(): { position: V3; target: V3; animating: boolean };
+    log(): { id: string; source: string; ran: boolean }[];
+    state(): { project: { model: { rooms: unknown[] } } };
+    drawPreview(): { phase: string; preview: boolean };
+  }
+  const hook = <T>(page: Page, fn: (h: CamHook) => T): Promise<T> =>
+    page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
+  const viewDir = (page: Page) =>
+    hook(page, (h) => {
+      const c = h.camera();
+      return [c.target.x - c.position.x, c.target.y - c.position.y, c.target.z - c.position.z];
+    });
+
+  test('the overrides are kept, the message shows once, and Alt+left orbits (AC6)', async ({
+    page,
+  }) => {
+    // Seed once: a reload must see what the app saved, not the seed again.
+    await page.addInitScript(
+      ([k, v]) => {
+        if (window.localStorage.getItem(k as string) === null) {
+          window.localStorage.setItem(k as string, v as string);
+        }
+      },
+      [
+        PREFS_KEY,
+        JSON.stringify({ format: 'solid-prefs', version: 1, gestures: { orbit: ['Alt+Left'] } }),
+      ],
+    );
+    await page.goto('/');
+    await expect(page.getByTestId('viewport')).toBeVisible();
+    await expect(page.getByTestId('status-message')).toHaveText(MESSAGE);
+    expect(await notices(page)).toEqual([MESSAGE]);
+    // Loading wrote nothing.
+    expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null').gestures).toEqual({
+      orbit: ['Alt+Left'],
+    });
+
+    // The dialog shows both rows.
+    await page.keyboard.press('o');
+    await page.keyboard.press('p');
+    await expect(page.getByTestId('preferences-dialog')).toBeVisible();
+    await expect(page.getByTestId('chip-orbit')).toHaveText(['Alt+Left×']);
+    await expect(page.getByTestId('nobinding-drawOnGround')).toBeVisible();
+    await expect(page.getByTestId('chip-drawOnGround')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('preferences-dialog')).toHaveCount(0);
+
+    // An Alt+left drag orbits (draw box is armed, so a box would show if the chord drew).
+    await page.keyboard.press('b');
+    const before = await viewDir(page);
+    const rooms = (await hook(page, (h) => h.state().project.model.rooms)).length;
+    const box = (await page.getByTestId('viewport').boundingBox())!;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    // One drag, outside the poll (D48: poll reads, not input).
+    await page.mouse.move(cx, cy);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(cx + 60, cy + 20, { steps: 6 });
+    await page.mouse.move(cx + 120, cy + 40, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect
+      .poll(
+        async () => (await viewDir(page)).some((v, i) => Math.abs(v - (before[i] ?? 0)) > 1e-3),
+        {
+          timeout: 10_000,
+        },
+      )
+      .toBe(true);
+    // No box was started: no half-drawn preview and no height prompt.
+    expect(await hook(page, (h) => h.drawPreview())).toEqual({ phase: 'idle', preview: false });
+    await expect(page.getByTestId('height-prompt')).toHaveCount(0);
+    expect((await hook(page, (h) => h.state().project.model.rooms)).length).toBe(rooms);
+    expect(
+      await hook(
+        page,
+        (h) => h.log().filter((e) => e.id === 'room.drawBox' && e.source === 'mouse').length,
+      ),
+    ).toBe(0);
+
+    // A later change saves the record; the message does not come back and orbit stays.
+    await page.evaluate(() =>
+      (window as unknown as HookWindow).__solid.run('grid.setSize', { size: 0.5 }),
+    );
+    await page.reload();
+    await expect(page.getByTestId('viewport')).toBeVisible();
+    expect(await notices(page)).toEqual([]);
+    expect(
+      (await page.evaluate(() => (window as unknown as HookWindow).__solid.state())).prefs.gestures,
+    ).toEqual({ orbit: ['Alt+Left'], drawOnGround: [] });
+    expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null').gridSize).toBe(0.5);
+  });
+
+  test('the keyboard store is not read or written by the load (AC7)', async ({ page }) => {
+    await page.addInitScript(
+      ([p, k]) => {
+        window.localStorage.setItem(
+          p as string,
+          JSON.stringify({ format: 'solid-prefs', version: 1, gestures: { pan: ['Alt+Left'] } }),
+        );
+        window.localStorage.setItem(k as string, 'KEYMAP-VALUE');
+      },
+      [PREFS_KEY, KEYMAP_KEY],
+    );
+    await page.goto('/');
+    await expect(page.getByTestId('viewport')).toBeVisible();
+    expect(await stored(page, KEYMAP_KEY)).toBe('KEYMAP-VALUE');
+  });
+});

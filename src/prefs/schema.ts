@@ -1,7 +1,12 @@
 // The `solid-prefs` v1 format (PLAN §3.11): defaults, parsePrefs and serializePrefs.
 // Nothing here throws: any problem gives defaults and a message.
 import { defaultPrefs, type UserPrefs } from '../core/state';
-import { checkGestureChords, finishOverrides, isGestureId } from './gestures';
+import {
+  checkGestureChords,
+  defaultDrawOnGroundConflict,
+  finishOverrides,
+  isGestureId,
+} from './gestures';
 
 export const PREFS_FORMAT = 'solid-prefs';
 export const PREFS_VERSION = 1;
@@ -54,6 +59,16 @@ function parseGestures(value: unknown, problems: string[]): Record<string, strin
   }
   const finished = finishOverrides(kept);
   if (!finished.ok) {
+    // Stored before T24: a camera gesture on the default drawOnGround chord (Q19, D46). Keep the
+    // user's overrides and leave drawOnGround unbound. Nothing is written back on load.
+    const hit = defaultDrawOnGroundConflict(kept);
+    const rescued = hit ? finishOverrides({ ...kept, drawOnGround: [] }) : null;
+    if (hit && rescued?.ok) {
+      problems.push(
+        `Preferences: "${hit.chord}" is bound to ${hit.gesture}, so "Draw box on the ground" has no chord now. Pick one in Preferences.`,
+      );
+      return rescued.overrides;
+    }
     problems.push(`Preferences: ${finished.message}; using the default gestures.`);
     return {};
   }
