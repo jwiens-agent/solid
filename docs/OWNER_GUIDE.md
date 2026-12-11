@@ -14,7 +14,7 @@ Words used here:
 - **Toolbar** (top): buttons for the commands in section 14. Hover a button to see its shortcut. A greyed button cannot run now.
 - **Viewport** (centre): the 3D scene with the grid. The **orbit cube** is in its top-right corner. A legend lists the five surface types and their colours.
 - **Inspector** (side): shows the selected room or surface.
-- **Status bar** (bottom): units, grid size, snap, the last message, and the pending combo.
+- **Status bar** (bottom): the last command and its result, the latest message, the units, and Snap on or off. (The pending combo is shown in the Combo panel, not here.)
 - **Combo panel**: appears while you type a combo. It lists what the keys so far can still become.
 
 ## 2. Draw a room
@@ -95,13 +95,13 @@ Moving, resizing, deleting and undoing rooms keep all of this correct.
 With the default mouse bindings:
 
 - **Pan**: drag with the middle button.
-- **Orbit**: drag with `Shift` + middle button. Orbit turns about the selected room, or the model centre if nothing is selected.
+- **Orbit**: drag with `Shift` + middle button. Orbit turns about the centre of the selection's box, or the model centre if nothing is selected. A selected wall counts as its own box, so the pivot is not always the selected room.
 - **Zoom**: the wheel, or drag with `Ctrl` + middle button. Zoom goes toward the cursor.
 - Plain left and plain right clicks are reserved for tools and the context menu. They never move the camera.
 - Clicking the **orbit cube** turns the view: a face looks straight at that side, an edge gives a 45 degree view, a corner an isometric view. The cube turns with the main camera. Changes animate for 200 ms (at once if the system asks for reduced motion).
 - View keys: `v t` top, `v u` bottom, `v f` front, `v k` back, `v l` left, `v r` right, `v h` home, `f` frames the selection (or the model if nothing is selected).
 
-On a Mac, Ctrl+left click is turned into a right click by the system, so it cannot be a zoom gesture.
+On a Mac, Ctrl+left click is turned into a right click by the system, so it cannot be a zoom gesture; for the same reason do not bind a gesture to `Ctrl+Left` on a Mac (K10).
 
 ## 9. Copy, cut and paste
 
@@ -127,7 +127,7 @@ On a Mac, Ctrl+left click is turned into a right click by the system, so it cann
 
 A plain left click also places the copy. A preview is one undo step when placed, and none when cancelled.
 
-During a preview, pan, orbit and zoom still work, and so does finishing a dialog (D49). Other commands are refused with "Finish or cancel the paste first". Starting a paste while you drag a surface cancels the drag.
+During a preview, pan, orbit and zoom still work, the view keys (`v t`, `f` and so on) still work, and so does finishing a dialog (D49). Other commands are refused with "Finish or cancel the paste first". Starting a paste while you drag a surface cancels the drag.
 
 ## 10. Save, open and new
 
@@ -178,7 +178,7 @@ Open it with `k m`. It lists every command with its shortcuts. Edit a draft, the
 - **Contexts.** Every shortcut chip shows a context tag: **Global** for most commands, **Paste preview** for the paste-side keys. A shortcut runs only in its own context.
 - **Shared shortcuts.** The same keys may be used by commands in different contexts. For example `ArrowLeft` is "Nudge left" (Global) and "Paste side left (west)" (Paste preview). The manager marks these as shared. This is not a conflict.
 - **Conflict.** The same keys on two commands in the **same** context is a conflict. Both rows show it, and Save is off until you fix it.
-- **Reset** restores one command's defaults. **Reset all** restores everything. A removed Esc shortcut comes back only through Reset.
+- **Reset** restores one command's defaults. **Reset all** restores everything. A removed Esc shortcut comes back only through Reset, Reset all or importing a file.
 - **Export** saves your shortcuts to `solid-keymap.json`. **Import** loads one, replacing the draft; nothing is saved until Save.
 - A browser-reserved key (such as `Ctrl+W`) is flagged.
 - Mouse gestures are not in the manager. It points to Preferences.
@@ -254,9 +254,9 @@ These commands have no default key. They are used by buttons and tests, or you c
 
 ## 16. Save your own shortcuts, then check them
 
-1. `k m`, find "Undo", add `Ctrl+Shift+U`, Save. The new key works and `Ctrl+Z` no longer does.
+1. `k m`, find "Undo". Remove the `Ctrl+Z` chip, add `Ctrl+Shift+U`, Save. (Adding a shortcut only appends, so `Ctrl+Z` keeps working unless you remove it.) Now `Ctrl+Shift+U` undoes and `Ctrl+Z` does not.
 2. Reload the page. It still works.
-3. `k m`, Export. Reset all. Import the file. Save. It works again.
+3. `k m`, Export. Reset all. Import the file. Save. `Ctrl+Shift+U` works again and `Ctrl+Z` stays unbound.
 
 ## 17. Known limits
 
