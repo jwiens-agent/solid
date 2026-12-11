@@ -4,8 +4,8 @@
 Two new ways to paste. **Paste at cursor** (`Ctrl+Shift+V`) shows a translucent ghost of the copied
 rooms that follows the mouse, snapped to the grid. **Paste adjacent** (`p a`) shows the ghost beside
 the originals and lets you pick the side. While a preview is showing, nothing is in the model yet:
-Enter (or a plain click) places it as one undo step, Esc throws it away. View commands and dialog completion (pan,
-orbit, zoom) work during a preview; anything else says "Finish or cancel the paste first".
+Enter (or a plain click) places it as one undo step, Esc throws it away. View commands (pan, orbit, zoom) and
+dialog completion work during a preview; anything else says "Finish or cancel the paste first".
 Shortcuts can now share keys across contexts (arrow keys are both nudge and "move the ghost"); the
 shortcut manager shows this as a note, not a conflict. If a preview starts while a mouse button is
 down (for example mid-drag), that drag is cancelled so the release can't place anything.
