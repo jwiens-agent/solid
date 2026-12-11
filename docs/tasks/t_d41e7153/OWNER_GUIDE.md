@@ -45,6 +45,6 @@ Look for the lines starting `PERF`. In CI the spec only prints numbers.
 
 ## Known limits
 
-- Frame interval p95 of 34 ms is not reached in my sandbox in either browser (about 50-70 ms), including with a 2-room control (33-50 ms). I could not tell the app's cost from the sandbox's software rendering. The tester re-measures; the Mac check decides.
+- Per your decision "B", orbit and pan have no sandbox gate. The test still prints their median and p95 (50 rooms and a 2-room control) but never fails on them. In my sandbox the 50-room orbit p95 was 70-120 ms in both browsers and the 2-room control 18-67 ms. Software rendering makes this hard to read, so orbit smoothness is judged only on your Mac (steps 1-2 above). When you try it with 50 rooms, orbit, pan and zoom for a while, nudge a room, drag a wall and paste-preview 10 rooms, in Firefox and Chrome.
 - The sandbox was shared and Chromium crashed now and then; I used retries.
 - Not tested: Chrome (real) and the Mac.

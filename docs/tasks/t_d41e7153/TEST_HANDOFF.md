@@ -19,7 +19,7 @@ node scripts/make-fixture-50.mjs --check      # fixture on disk equals the gener
 ## Test cases
 
 1. **Fixture / partner count (AC3).** Test `the fixture has 50 rooms and the generated partner count`. Expect 50 rooms, `surfaces().violations` empty, 210 partnered surfaces.
-2. **Orbit and pan frame interval (AC1).** Shift+middle drag of 40 moves, then middle drag of 20 moves. Expect p95 of frame interval <= 34 ms (enforced when `CI` is unset).
+2. **Orbit and pan frame interval (report only, owner decision "B", 2026-12-10).** Shift+middle drag of 40 moves, then middle drag of 20 moves. The test logs median/p95/max and NEVER fails on them (no sandbox gate; the owner judges orbit smoothness on the Mac in T19, AC4). Expect the test to pass and print `PERF <browser> orbit frame interval ... limit=none (report only)`. Record the numbers, do not reject on them.
 3. **Surface drag (AC1).** Select the south wall of room `r1-2-0`, drag it 50 moves. The preview (`dragPreview()`) is non-null, per-event `drag` time p95 <= 8 ms, exactly one `surface.push` runs, undo restores the rooms and violations stay empty.
 4. **20 nudges (AC1, AC3).** Select `r1-4-4`, press ArrowUp 20 times. `nudge.up` p95 <= 8 ms. Room y moved by 20 grid steps, `violations` empty, the south wall is now `externalWall` with no partner. One Ctrl+Z undoes exactly one nudge; 20 undos restore the rooms exactly and the partner count is 210 again.
 5. **Paste ghost of 10 rooms (AC1).** Select 10 rooms, copy, `edit.pasteAtCursor`, 50 pointer moves. `ghost` p95 <= 8 ms. Esc leaves paste mode, still 50 rooms.
@@ -42,12 +42,14 @@ Lines starting `PERF` hold median, p95, max. Run each a few times: sandbox runs 
 | drag pointermove | 0.2 / 0.4-0.8 ms | 0-1 / 1 ms | 8 ms |
 | nudge | 1.2-1.4 / 2.6-3.3 ms | 2 / 3-8 ms | 8 ms |
 | ghost pointermove | 0.5-0.6 / 1.5-2.3 ms | 1 / 2 ms | 8 ms |
-| orbit frame interval | 16.7 / 50-67 ms | 17 / 68-74 ms | 34 ms |
+| orbit frame interval | 16.7 / 50-67 ms | 17 / 68-74 ms | none, report only |
 | control, 2 rooms, orbit frame interval | 16.7 / 33-50 ms | 17 / 43-51 ms | n/a |
 
 Before the fix, 20 nudges in Chromium gave p95 80 ms (median 7-8 ms); now 2.6-3.3 ms.
 
-**AC1 frame interval is NOT met in this sandbox**, in either browser, and it is not met with 2 rooms either. The sandbox is shared with other tasks (free memory about 100 MB, Chromium crashed sporadically with "Target crashed"; the spec was run with `--retries` for that). A CPU profile of the orbit showed JS under 40 ms of 2.1 s; the rest is software rasterization (`(program)`). Disabling antialiasing gave p95 about 66 ms, merging all rooms into 3 draw calls changed nothing, removing outlines changed nothing. The tester should re-measure on a quieter machine; if p95 stays above 34 ms in both the 2-room control and the 50-room run, the limit is a sandbox floor and not a 50-room cost.
+Latest run after the owner decision (own port via `playwright.local.config.ts`, 2 runs each): Chromium orbit median 16.7-66.7 / p95 83-100 ms, pan p95 83-100 ms, 2-room control p95 67 ms; drag p95 0.7-1.2, nudge p95 2.7-3.2, ghost p95 1.8-2.3 ms. Firefox orbit median 17-68 / p95 71-124 ms, pan p95 68-1017 ms, control p95 18-51 ms; drag p95 1, nudge p95 3-5, ghost p95 2-3 ms, with isolated single stalls of 55-67 ms (max) in drag, nudge and ghost in one run each (median normal; host contention). If a gate fails only on such an isolated stall, re-run and report all runs.
+
+The orbit/pan frame interval has no sandbox gate (owner decision). Earlier finding: the frame interval was above 34 ms, also with 2 rooms. The sandbox is shared with other tasks (free memory about 100 MB, Chromium crashed sporadically with "Target crashed"; the spec was run with `--retries` for that). A CPU profile of the orbit showed JS under 40 ms of 2.1 s; the rest is software rasterization (`(program)`). Disabling antialiasing gave p95 about 66 ms, merging all rooms into 3 draw calls changed nothing, removing outlines changed nothing. The tester should re-measure on a quieter machine; if p95 stays above 34 ms in both the 2-room control and the 50-room run, the limit is a sandbox floor and not a 50-room cost.
 
 ## Edge cases and failure paths
 
@@ -67,5 +69,5 @@ Expected: every command exits 0 and reports no failures. If only the perf frame-
 
 ## Round 1 update (after the tester's first pass)
 - The nudge test now warms up (3 nudges, 3 undos) before the measured 20, which removed the sporadic 60-90 ms first-use stall. The orbit test also does a warm-up orbit.
-- The 2-room control now runs inside the orbit test and is logged next to the 50-room numbers. The orbit and pan gate is unchanged (p95 <= 34 ms, AC1). It still fails in the sandbox; the owner decides how that is treated.
+- The 2-room control now runs inside the orbit test and is logged next to the 50-room numbers. The owner then decided (option b) to drop the orbit/pan gate: it is now report only.
 - The local run needs its own port when 4173 is taken: use a gitignored `playwright.local.config.ts` that overrides the port.

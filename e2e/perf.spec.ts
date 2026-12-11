@@ -15,7 +15,9 @@ const WALL_PAIRS = 2 * (5 * 4 + 5 * 4);
 const FLOOR_PAIRS = 25;
 const PAIR_SURFACES = 2 * (WALL_PAIRS + FLOOR_PAIRS);
 
-const LIMITS = { eventP95: 8, frameP95: 34 };
+// Orbit/pan frame intervals have no sandbox gate (owner decision, T18 AC1 option b): software
+// rendering sets a frame floor of its own. They are measured and logged; the Mac walk (T19, AC4) judges them.
+const LIMITS = { eventP95: 8, frameP95: null as number | null };
 const reportOnly = !!process.env.CI;
 
 interface Surf {
@@ -61,18 +63,18 @@ function stats(xs: number[]): { n: number; median: number; p95: number; max: num
 }
 
 /** Logs the numbers (always) and checks the limit unless this is a CI run. */
-function report(label: string, xs: number[], limit: number, project: string): void {
+function report(label: string, xs: number[], limit: number | null, project: string): void {
   const st = stats(xs);
   const top = [...xs]
     .sort((a, b) => b - a)
     .slice(0, 3)
     .map((v) => v.toFixed(1))
     .join('/');
-  const line = `PERF ${project} ${label}: n=${st.n} median=${st.median.toFixed(2)}ms p95=${st.p95.toFixed(2)}ms max=${st.max.toFixed(2)}ms top3=${top} limit=${limit}ms${reportOnly ? ' (report only)' : ''}`;
+  const line = `PERF ${project} ${label}: n=${st.n} median=${st.median.toFixed(2)}ms p95=${st.p95.toFixed(2)}ms max=${st.max.toFixed(2)}ms top3=${top} limit=${limit === null ? 'none' : `${limit}ms`}${reportOnly || limit === null ? ' (report only)' : ''}`;
   console.log(line);
   test.info().annotations.push({ type: 'perf', description: line });
   expect(st.n, `${label}: no samples`).toBeGreaterThan(0);
-  if (!reportOnly) expect(st.p95, line).toBeLessThanOrEqual(limit);
+  if (!reportOnly && limit !== null) expect(st.p95, line).toBeLessThanOrEqual(limit);
 }
 
 async function load(page: Page): Promise<void> {
@@ -156,8 +158,7 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     const pan = await perf(page);
 
     // Control: the same orbit with 2 rooms. Software rendering in the sandbox has a frame floor
-    // of its own (80-100 ms, the same with 2 rooms), so the control is reported next to the 50-room numbers (the gate stays
-    // p95 <= 34 ms, AC1; the owner decides how the sandbox floor is treated).
+    // of its own (80-100 ms, the same with 2 rooms), so the control is reported next to the 50-room numbers (report only).
     const two = JSON.parse(FIXTURE) as { rooms: unknown[] };
     two.rooms = two.rooms.slice(0, 2);
     await page.evaluate(
