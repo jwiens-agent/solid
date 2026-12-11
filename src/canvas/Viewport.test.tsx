@@ -250,6 +250,24 @@ describe('Viewport pointer wiring', () => {
     });
   });
 
+  it('a press blurs a focused element outside the viewport, and keeps one inside it (D47)', () => {
+    const outside = document.createElement('input');
+    document.body.appendChild(outside);
+    const { getByTestId } = render(<Viewport />);
+    const canvas = getByTestId('viewport');
+    outside.focus();
+    expect(document.activeElement).toBe(outside);
+    fire(canvas, 'pointerdown', 100, 400);
+    expect(document.activeElement).toBe(document.body);
+    // A control inside the viewport's container (the height prompt) keeps its focus.
+    const inside = document.createElement('input');
+    canvas.parentElement!.appendChild(inside);
+    inside.focus();
+    fire(canvas, 'pointerdown', 100, 400);
+    expect(document.activeElement).toBe(inside);
+    outside.remove();
+  });
+
   it('a release at a different spot with no move in between tracks the release point (T9)', () => {
     const { getByTestId } = render(<Viewport />);
     const canvas = getByTestId('viewport');

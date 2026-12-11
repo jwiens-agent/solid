@@ -215,6 +215,26 @@ describe('Esc (AC4)', () => {
     expect(e2.defaultPrevented).toBe(false);
   });
 
+  it('leaves Esc alone during a paste preview (the preview owns it)', () => {
+    activate();
+    drawBoxTool.pointerDown?.(at(0, 0));
+    drawBoxTool.pointerUp?.(at(0, 0));
+    const before = getDrawState().phase;
+    expect(before).not.toBe('idle');
+    // Only the mode matters to the handler, so a stub session is enough.
+    initStore({
+      ...getState(),
+      mode: { kind: 'pastePreview', session: {} as never },
+    });
+    const stop = attachDrawBoxKeys(window);
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.body.dispatchEvent(e);
+    stop();
+    expect(e.defaultPrevented).toBe(false);
+    expect(getDrawState().phase).toBe(before);
+    expect(getState().tool).toBe('drawBox');
+  });
+
   it('cancelDraw and the tool cancel (lost pointer) both reset', () => {
     activate();
     drawBoxTool.pointerDown?.(at(0, 0));

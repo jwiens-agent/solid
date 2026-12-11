@@ -141,6 +141,17 @@ export function Viewport() {
       else pointerTracker.clear();
     };
     const onDown = (e: PointerEvent) => {
+      // D47: the press's default action (which would move the focus) is cancelled below, so a
+      // focused control outside the viewport (an Inspector field, a list, a toolbar button) would
+      // keep the keys. Blur it first. The height prompt is inside the container and keeps focus.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        !canvas.parentElement?.contains(active)
+      ) {
+        active.blur();
+      }
       const r = rect();
       track(e, r);
       // The orbit cube sits over the canvas: a press on one of its regions is a view click, never

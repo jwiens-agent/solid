@@ -41,11 +41,24 @@ interface Hook {
     violations: string[];
   };
   screenPoint(roomId: string, face: string): { x: number; y: number } | null;
-  camera(): { animating: boolean };
+  camera(): {
+    animating: boolean;
+    position: { x: number; y: number; z: number };
+    target: { x: number; y: number; z: number };
+  };
   viewport(): { frames: number } | null;
 }
 type HookWindow = Window & { __solid: Hook };
 type Pt = { x: number; y: number };
+
+/** Unit view direction (target - position) from the camera hook. */
+const viewDir = (page: Page): Promise<number[]> =>
+  hook(page, (h) => {
+    const c = h.camera();
+    const d = [c.target.x - c.position.x, c.target.y - c.position.y, c.target.z - c.position.z];
+    const n = Math.hypot(d[0]!, d[1]!, d[2]!);
+    return d.map((v) => v / n);
+  });
 
 const hook = <T>(page: Page, fn: (h: Hook) => T): Promise<T> =>
   page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
@@ -320,6 +333,8 @@ test.describe('paste previews (T15b)', () => {
     await page.mouse.up({ button: 'middle' });
     const cam1 = await hook(page, (h) => JSON.stringify(h.camera()));
     expect(cam1).not.toBe(cam0);
+    // A pan moves the camera but keeps the view direction.
+    const dir1 = await viewDir(page);
     await page.keyboard.down('Shift');
     await page.mouse.move(box.x + 300, box.y + 300);
     await page.mouse.down({ button: 'middle' });
@@ -327,6 +342,13 @@ test.describe('paste previews (T15b)', () => {
     await page.mouse.up({ button: 'middle' });
     await page.keyboard.up('Shift');
     expect(await hook(page, (h) => JSON.stringify(h.camera()))).not.toBe(cam1);
+    // R1: an orbit changes the view direction (a pan would not).
+    await expect
+      .poll(async () => {
+        const d = await viewDir(page);
+        return Math.hypot(d[0]! - dir1[0]!, d[1]! - dir1[1]!, d[2]! - dir1[2]!);
+      })
+      .toBeGreaterThan(0.01);
     expect(await mode(page)).toBe('pastePreview');
     expect(await ghost(page)).not.toBeNull();
     await page.keyboard.press('v');

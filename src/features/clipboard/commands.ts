@@ -2,7 +2,12 @@
 // ROOMS; selected surfaces are ignored (D38), and with only surfaces selected they are
 // not available (Q6). Nothing here awaits (the clipboard is app state), so there is no D37 split.
 import { parsePayload, makePayload, serializePayload } from '../../clipboard/format';
-import { beginPaste, getStrategy, registerStrategy } from '../../clipboard/pipeline';
+import {
+  beginPaste,
+  getStrategy,
+  registerStrategy,
+  type PlacementStrategy,
+} from '../../clipboard/pipeline';
 import { inPlace } from '../../clipboard/strategies/inPlace';
 import { atCursor } from '../../clipboard/strategies/atCursor';
 import { adjacent } from '../../clipboard/strategies/adjacent';
@@ -11,8 +16,11 @@ import { registry } from '../../core/registry';
 import type { SelectionItem } from '../../core/state';
 import { deleteRooms } from '../../model/ops';
 
-for (const s of [inPlace, atCursor, adjacent]) {
-  if (!getStrategy(s.id)) registerStrategy(s as never);
+// Each strategy has its own state and option types; the registry stores them as `unknown`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const builtIn: PlacementStrategy<any, any>[] = [inPlace, atCursor, adjacent];
+for (const s of builtIn) {
+  if (!getStrategy(s.id)) registerStrategy(s);
 }
 
 /** Ids of the selected rooms that exist (D38: surfaces are ignored). */
