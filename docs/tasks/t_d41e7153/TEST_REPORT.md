@@ -34,3 +34,11 @@ Orbit item resolved by decision B. Nudge gate remains sensitive to single host s
 
 ## CI
 The `ci` job passed at 38c8f8d (run 48701974674). The exact-head run for the final head is linked on the PR.
+
+## Round 1 fix verification (tester, head eb48466)
+- Full vitest: 109 files / 1782 tests pass; `tsc --noEmit` clean.
+- M1 mutation: removing the `if (!started) return;` guards in `src/testing/hook.ts` makes `perf.test.ts > records nothing, and makes no measures, before the first perf() call` FAIL. Restored; passes. PASS.
+- m2 mutation: removing `|${s.type.overridden ? 1 : 0}` from the faceKey (`sceneSync.ts` line 99) makes 1 test in `sceneSync.reuse.test.tsx` FAIL (4 others pass). Restored; passes. PASS.
+- perf.spec chromium: 5/5 passed (nudge median 1.3ms p95 4.0ms).
+- perf.spec firefox, 6 local runs: passed 2 of 6; the nudge gate failed in 4 (p95 51-66ms, max 65-77ms: two stalls in 20 moves, median 2ms). The pre-round-1 hook.ts (38c8f8d) failed 2 of 4 the same way, so this is a local host stall on the p95 gate, not caused by the round 1 change. CI is the gate. With n=20, two stalls fail a p95 gate, so it is fragile on slow hosts.
+- All source files were restored after the mutations (`git status` clean).
