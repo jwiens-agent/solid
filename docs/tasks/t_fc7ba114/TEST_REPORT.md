@@ -18,7 +18,7 @@ Branch `feat/t27-prefs-keep-overrides`, PR #38. Developer head 663de66.
 | no conflict; explicit `drawOnGround: []`; empty gestures: no problem | 3 | pass |
 | serialize writes `drawOnGround: []`, reparse same and silent | 4 | pass |
 | `loadPrefs`: zero `setItem`, only `solid.prefs.v1` read | 5, 7 | pass |
-| e2e (developer's `e2e/prefs.spec.ts`, both browsers): message, dialog chips, Alt+left drag orbits and no box, reload silent, keymap untouched | 6, 7 | pass |
+| e2e (developer's `e2e/prefs.spec.ts`, both browsers): message, dialog chips, Alt+left drag (one drag, then poll the view direction only) orbits; no box: room count unchanged, no `room.drawBox` mouse log, `drawPreview()` = `{ phase: 'idle', preview: false }`, no `height-prompt`; reload silent, keymap untouched | 6, 7 | pass (chromium re-run after fix round 1; mutation below) |
 
 ## Commands
 - `npm ci`, `npx playwright install firefox chromium`
@@ -34,6 +34,7 @@ Branch `feat/t27-prefs-keep-overrides`, PR #38. Developer head 663de66.
 | `gestures.ts`: delete the `hasOwnProperty` line (applied too broadly) | 3 fail: AC2 stored-drawOnGround cases (developer's and mine) |
 | `gestures.ts`: delete the two gate lines (`gestureConflictMessage`, `finishOverrides` check) | no failure: equivalent mutant, `schema.ts` still checks `rescued?.ok` |
 | `schema.ts`: `hit && rescued` (drop `.ok`) | no failure: equivalent mutant, the helper already guarantees ok |
+| `pointer.ts` (fix round 1): `this.sendDown(now.down)` before `startGesture` in the pending branch of `pointerMove` | chromium e2e AC6 test now fails (`drawPreview()` not idle); the old test passed with it. Reverted, clean. |
 
 The two surviving mutants are redundant guards; behaviour is the same, so no test can tell them apart.
 

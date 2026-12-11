@@ -147,6 +147,7 @@ test.describe('gestures stored before T24 (T27)', () => {
     camera(): { position: V3; target: V3; animating: boolean };
     log(): { id: string; source: string; ran: boolean }[];
     state(): { project: { model: { rooms: unknown[] } } };
+    drawPreview(): { phase: string; preview: boolean };
   }
   const hook = <T>(page: Page, fn: (h: CamHook) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
@@ -197,22 +198,25 @@ test.describe('gestures stored before T24 (T27)', () => {
     const box = (await page.getByTestId('viewport').boundingBox())!;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
+    // One drag, outside the poll (D48: poll reads, not input).
+    await page.mouse.move(cx, cy);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(cx + 60, cy + 20, { steps: 6 });
+    await page.mouse.move(cx + 120, cy + 40, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
     await expect
       .poll(
-        async () => {
-          await page.mouse.move(cx, cy);
-          await page.keyboard.down('Alt');
-          await page.mouse.down();
-          await page.mouse.move(cx + 60, cy + 20, { steps: 6 });
-          await page.mouse.move(cx + 120, cy + 40, { steps: 6 });
-          await page.mouse.up();
-          await page.keyboard.up('Alt');
-          const now = await viewDir(page);
-          return now.some((v, i) => Math.abs(v - (before[i] ?? 0)) > 1e-3);
+        async () => (await viewDir(page)).some((v, i) => Math.abs(v - (before[i] ?? 0)) > 1e-3),
+        {
+          timeout: 10_000,
         },
-        { timeout: 10_000 },
       )
       .toBe(true);
+    // No box was started: no half-drawn preview and no height prompt.
+    expect(await hook(page, (h) => h.drawPreview())).toEqual({ phase: 'idle', preview: false });
+    await expect(page.getByTestId('height-prompt')).toHaveCount(0);
     expect((await hook(page, (h) => h.state().project.model.rooms)).length).toBe(rooms);
     expect(
       await hook(
