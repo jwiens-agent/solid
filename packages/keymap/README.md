@@ -224,7 +224,11 @@ gestures.set('zoom', [parseGestureChord('Middle')]); // allowed, but pan has it 
 assert.equal(findGestureConflicts(gestures.all()).length, 1);
 ```
 
+`parseGestureChord` also accepts these modifier names, in any case: `Control` (Ctrl), `Option` and `Opt` (Alt), `Cmd`, `Command`, `Super` and `Win` (Meta). `formatGestureChord` always writes the canonical names. The buttons are `Left`, `Middle` and `Right`; a chord needs exactly one button, and it comes last.
+
 A gesture chord never conflicts with a keyboard shortcut: they are different inputs. Gesture overrides are stored by the app, with `parseGestureOverrides` to validate them; this package's keyboard store holds keyboard bindings only.
+
+The gesture table does not have to describe a drag. solid keeps four gestures in one table: `pan` (`Middle`), `orbit` (`Shift+Middle`), `zoom` (`Ctrl+Middle`) and `drawOnGround` (`Alt+Left`), which is a modifier the draw box tool reads on its first press, not a camera drag. The package knows nothing about that. The meaning of each id, and the rule that `drawOnGround` must use the left button with a modifier, belong to the app (`src/prefs/gestures.ts`).
 
 ## API reference
 

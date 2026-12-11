@@ -1,10 +1,26 @@
 # solid
 
-solid is a browser app for sketching rooms in 3D. It uses TypeScript, React, Three.js and Vite, and it runs in current Firefox and Chrome. All user actions are named commands, and the keyboard shortcut system lives in its own package, `packages/keymap` (`@solid/keymap`). The requirements are in `SPEC.md` and the plan is in `docs/PLAN.md`.
+solid is a browser app for sketching rooms in 3D. It uses TypeScript, React, Three.js and Vite, and it runs in current Firefox and Chrome. All user actions are named commands, and the keyboard shortcut system lives in its own package, `packages/keymap` (`@solid/keymap`).
+
+You draw box rooms on a grid, stack them and put them side by side. solid types every surface (floor, roof, external wall, internal wall, ceiling) and works out what each one faces (outdoors, ground or another room). It is the geometry front end for a later building-load calculation. Phase 1 covers drawing, editing, the Inspector, copy and paste, the shortcut manager, mouse gestures, preferences, and save and open. It does no load calculation yet.
+
+## Documents
+
+- `docs/OWNER_GUIDE.md`: how to use solid. Start here.
+- `docs/ACCEPTANCE.md`: the Phase 1 acceptance walk (A1 to A14), the test results behind it, and the owner's checklist for the Mac.
+- `SPEC.md` has the requirements. `docs/PLAN.md` has the plan and the decisions.
+- `docs/ENERGYPLUS_INTERFACE.md`: what a later EnergyPlus export needs from solid's model.
+- `docs/FLUID_INTERFACE.md`: what solid and the fluid project need from each other.
+- `packages/keymap/README.md`: the standalone shortcut package.
+- `docs/tasks/<card>/`: the owner guide and test report of each task.
+
+## Requirements
+
+- Node `^22.22.2 || ^24.15.0 || >=26.0.0` (this is `engines.node`; `.nvmrc` says 24, and CI runs Node 24 only).
+- npm (it comes with Node). Nothing is installed outside the project: every dependency goes in `package.json` and `npm ci` puts it in `node_modules/`.
+- A current Firefox or Chrome to use the app. The e2e tests download their own browsers (see below).
 
 ## Install
-
-You need Node `^22.22.2 || ^24.15.0 || >=26.0.0` (this is `engines.node`; `.nvmrc` says 24, and CI runs Node 24 only).
 
 ```sh
 npm ci
@@ -17,6 +33,8 @@ npm run dev       # dev server (Vite) with the app shell: toolbar, viewport, Ins
 npm run build     # builds the keymap package, then the app into dist/
 npm run preview   # serves dist/ on http://localhost:4173
 ```
+
+Open the address that `npm run dev` prints (usually http://localhost:5173). Then read `docs/OWNER_GUIDE.md`.
 
 ## Test
 
@@ -44,12 +62,22 @@ npm run e2e:chrome     # real Google Chrome, headless (used in CI)
 
 Kill any `vite preview` still listening on port 4173 before a run. Each browser writes its own HTML report to `playwright-report/<project>/` and its traces to `test-results/<project>/` (both git-ignored), so running one browser never deletes another's report.
 
+Sandbox notes (the agent sandbox is a Linux container with no display and a small `/tmp`):
+
+- Put `TMPDIR` under your home folder for installs and runs (`TMPDIR=~/pwtmp`), because `/tmp` is only 512 MB.
+- Firefox needs WebGL, so it runs headed. `npm run e2e:firefox` wraps itself in `xvfb-run -a` when there is no display. Chromium runs headless.
+- Install nothing system-wide. `npx playwright install` puts the browsers in your home folder.
+- If port 4173 is busy and you cannot free it, copy `playwright.config.ts` to a scratch file, change the port in it, and run `npx playwright test -c <that file> --project=firefox`.
+
+Writing a new e2e spec: read canvas state (camera, cursor, ghost, frames) with the poll rule in `docs/PLAN.md` §3.7 (D48). Poll for up to 10 s, and move the mouse again when the cursor read is null. One single read is flaky under software WebGL. A wrong value must still fail when the poll times out.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests to `main` only (not for changes that touch only `*.md` or `docs/`). One job, `ci`, runs typecheck, lint, unit tests, the build, `check:keymap`, then the Firefox and Chrome e2e tests.
 
 ## Layout
 
+- `docs/` has the guides and the plan. `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md` describe the two later handoffs: the EnergyPlus export and the exchange with the fluid project.
 - `src/` is the app. `src/App.tsx` lays out the regions, and each region is its own component under `src/ui/` or `src/canvas/`.
 - `packages/keymap/` is the standalone shortcut package. Nothing in it may import from the rest of solid (ESLint enforces this).
 - `e2e/` has the Playwright specs. `scripts/` has the keymap standalone check and the Firefox wrapper.
