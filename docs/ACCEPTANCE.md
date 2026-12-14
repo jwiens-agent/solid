@@ -67,30 +67,62 @@ Run on the Mac in current Firefox and Chrome. **Nothing here is checked by the d
 
 Start with `npm run dev`. For O1, open `e2e/fixtures/rooms-50.solid.json` with `Ctrl+O`.
 
-- [ ] **O1. 50 rooms (R4.6, T18 AC4).** Open `e2e/fixtures/rooms-50.solid.json`. Draw, stack, drag a wall, nudge with the arrows, copy and paste in all three modes, undo and redo, and orbit and pan with the middle button. Is there any visible lag? Judge smoothness of orbit and pan on your Mac (owner decision B on T18).
-  Firefox: ___  Chrome: ___
-- [ ] **O2. Mac keys (D6, Q1).** Do `Option` and `Shift` shortcuts work as bound? Do the Mac delete key (Backspace) and fn+delete both delete a room? The defaults use Ctrl, not Cmd: do they work? In the shortcut manager (`k m`), does binding a Cmd shortcut work? Optional, to close A6 on the Mac's Firefox: `npm run e2e:firefox -- e2e/clipboard.spec.ts -g AC3`.
-  Firefox: ___  Chrome: ___
-- [ ] **O3. Mouse gestures (R4.4, K10).** Do middle-button pan, Shift+middle orbit and Ctrl+middle zoom work with your mouse? In Preferences (`o p`), set orbit to `Alt+Right` and pan to `Shift+Left`: do they work, with no context menu? Is a plain left or right click refused?
-  Firefox: ___  Chrome: ___
-- [ ] **O4. Paste previews (D25).** `Ctrl+Shift+V` and `p a`: does the ghost follow smoothly? Do the arrows, PageUp, PageDown and Tab pick the side you expect? Do Enter, a click and Esc behave as expected?
-  Firefox: ___  Chrome: ___
-- [ ] **O5. Preferences (R6.3).** Set SI units and a 0.5 m grid, reload: does a new project start with them? Open an older IP project: does it keep IP and its own grid?
-  Firefox: ___  Chrome: ___
+- [x] **O1. 50 rooms (R4.6, T18 AC4).** Open `e2e/fixtures/rooms-50.solid.json`. Draw, stack, drag a wall, nudge with the arrows, copy and paste in all three modes, undo and redo, and orbit and pan with the middle button. Is there any visible lag? Judge smoothness of orbit and pan on your Mac (owner decision B on T18).
+  Firefox:
+  all work as expected with no lag. but I notice the dragging seems unavailable for room. I want them to be draggable, but only when in a cardinal view orientation e.g. in plan view, where dragging is locked to x/y, front view where dragging is locked to x/z. also noted that when dragging/nudging objects go out of alignment and there is no easy way to realign with everything snapping to the grid. I can think of a few solutions but I'd like your suggestions first.
+- [x] **O2. Mac keys (D6, Q1).** Do `Option` and `Shift` shortcuts work as bound? Do the Mac delete key (Backspace) and fn+delete both delete a room? The defaults use Ctrl, not Cmd: do they work? In the shortcut manager (`k m`), does binding a Cmd shortcut work? Optional, to close A6 on the Mac's Firefox: `npm run e2e:firefox -- e2e/clipboard.spec.ts -g AC3`.
+  Firefox:
+  shortcuts do work as expected.
+- [x] **O3. Mouse gestures (R4.4, K10).** Do middle-button pan, Shift+middle orbit and Ctrl+middle zoom work with your mouse? In Preferences (`o p`), set orbit to `Alt+Right` and pan to `Shift+Left`: do they work, with no context menu? Is a plain left or right click refused?
+  Firefox:
+  this works as expected except zoom works with and without ctrl.
+- [x] **O4. Paste previews (D25).** `Ctrl+Shift+V` and `p a`: does the ghost follow smoothly? Do the arrows, PageUp, PageDown and Tab pick the side you expect? Do Enter, a click and Esc behave as expected?
+  Firefox:
+  works as expected
+- [x] **O5. Preferences (R6.3).** Set SI units and a 0.5 m grid, reload: does a new project start with them? Open an older IP project: does it keep IP and its own grid?
+  Firefox:
+  yes a new project starts with whatever units and grid were set in the last opened project. old projects open with their original settings
 - [ ] **O6. Boundary conditions (A13.1, R5.13).** Draw room A, room B sharing only part of A's east wall, and room C on top of A. Select A's east wall: does the Inspector show "Surface" and B's west wall as a partial partner with a sensible overlap? Do A's floor, C's floor and C's roof show Ground, Surface and Outdoors? Move B away, resize A, delete B, and undo each: do boundary conditions and partners follow? Is the wording clear enough to explain a partly shared wall?
-  Firefox: ___  Chrome: ___
+  Firefox:
+  drawing rooms make me realize that we need orthgraphic view settings to be available. A's east wall does indicate partial overlap, but it does not indicate the difference in adjacency. Where it boudary both should appear with their respective area. I also notice that the walls get named e.g. "west wall", but let's be careful to not be strict on that, because in the future we need to allow rooms to be composed of any number of surfaces. let's name them "floor 1, 2, 3..", "wall 1, 2, 3..." etc. I'm noticing that I really want a single click to default to selecting the room not the surface. Once a room is selected, I like the current sidebar selection for surfaces, but also want to be able to select the surfaces of active rooms with additional single clicks. Boundaries and undo all work as expected.
 - [ ] **O7. Project settings (R6.4).** `p s`: enter a north angle and your site, save, reload and open the file: are the values there? Does one `Ctrl+Z` undo a settings change? Does the dialog make clear that Phase 1 stores these only for a later EnergyPlus export?
-  Firefox: ___  Chrome: ___
+  Firefox:
+  all work as expected
 - [ ] **O8. Interface notes (R7.3, R7.4).** Read `docs/ENERGYPLUS_INTERFACE.md` and `docs/FLUID_INTERFACE.md`. Do they match your direction on loads (monthly heating and cooling design days, time series per room)? Which heating design-day option should the loads phase start with?
-  Answer: ___
-- [ ] **O9. Shared shortcuts (R3.9, A9).** `k m`, search by keys for `ArrowLeft`: do you see both "Nudge left" (Global) and "Paste side left (west)" (Paste preview)? Is it clear that sharing a key across contexts is fine and the same key twice in one context is a conflict? Bind `PageUp` to "Nudge up" as well: does `PageUp` nudge normally and still move the ghost above during paste adjacent?
-  Firefox: ___  Chrome: ___
-- [ ] **O10. Ground modifier and Open (Q17, Q18, K17).** Draw a room, then start a new box on its roof near an edge: does it stack? Hold `Option` on the first press over the roof: does the box start on the ground? Make an edit, then Open a file: are you asked first, and does Cancel keep your work?
-  Firefox: ___  Chrome: ___
-- [ ] **O11. Canvas focus and the paste ghost (D47, D50, K18).** Select a room, type a width in the Inspector, then click the room on the canvas and press an arrow key: does the room nudge, rather than the key going into the field? Do the same after picking a surface type in the list. Then start a paste at cursor (`Ctrl+Shift+V`) **in Firefox** and hold the mouse still over the canvas for a few seconds: does the ghost stay under the pointer? If it jumps, flickers or vanishes, tell the architect (K18).
-  Firefox: ___  Chrome: ___
+  Answer:
+  for E+ open questions:
+  1. Constructions are editable and composed of layers of materials. There should be a default set generated based on ASHRAE 90.1 minimum requirements but this can be done in a later phase.
+  2. Each room object should contain this data, and it should also be available via template. Ventilation should not be a part of this as we exclusively want to calculate room loads. Supply air and air conditions are either supplied by the room data or by the fluid simulation. 
+  3. 0.5mm tolerance is acceptable. Overlapping room volumes should cause an error before a calculation, but boolean tools should be provided allowing the user to add or subtract rooms from one another.
+  4. Foundation is fine, we can go deeper later if needed.
+  5. proposal accepted
+  6. proposal accepted
+  7. agree
+  for fluid section 4
+  1. fluid is intended to run on a per timestep basis. For the design case (from sizing) it will use the idealized load data from solid to identify peak room, zone, and system loads. After that, the sized system is simulated against the solid model where each timestep will calculate the load, simulate the fluid system, and pass back the results for solid to start the next timestep. 
+  2. agree
+  3. fluid will have a tool for assigning solid's rooms to room components. a fluid room can also have a scheduled load. There should be a check button to see if there are any changes causing mismatch with options to delete or update item.
+  4. fluid converts
+  5. average over the step. step length is variable from 1min to 1 hour.
+  6. both per room per day
+  7. Fluids inherits them from solid, but they can be overridden.
+  8. agree
+  9. Room is the lowest level component in both solid and fluid. Eventually we will combine those rooms in to HVAC control zones. There will be no official designation of "space" but it will generally mean the same thing as "room"
+  10. provide a recommendation
+  11. weather and design day data will simply be provided via .epw and .ddy. heating design days may get a special format if they don't exist in ddy by default, but it will be analogous.
+  12. full series
+- [x] **O9. Shared shortcuts (R3.9, A9).** `k m`, search by keys for `ArrowLeft`: do you see both "Nudge left" (Global) and "Paste side left (west)" (Paste preview)? Is it clear that sharing a key across contexts is fine and the same key twice in one context is a conflict? Bind `PageUp` to "Nudge up" as well: does `PageUp` nudge normally and still move the ghost above during paste adjacent?
+  Firefox:
+  yes
+- [x] **O10. Ground modifier and Open (Q17, Q18, K17).** Draw a room, then start a new box on its roof near an edge: does it stack? Hold `Option` on the first press over the roof: does the box start on the ground? Make an edit, then Open a file: are you asked first, and does Cancel keep your work?
+  Firefox:
+  yes to all
+- [x] **O11. Canvas focus and the paste ghost (D47, D50, K18).** Select a room, type a width in the Inspector, then click the room on the canvas and press an arrow key: does the room nudge, rather than the key going into the field? Do the same after picking a surface type in the list. Then start a paste at cursor (`Ctrl+Shift+V`) **in Firefox** and hold the mouse still over the canvas for a few seconds: does the ghost stay under the pointer? If it jumps, flickers or vanishes, tell the architect (K18).
+  Firefox:
+  after typing a new width into the field and immediately clicking the selected room, a surface is selected, the width field is deselected, and the new width is applied all at once. When the single-click to select a room is updated I expect this to behave as expected. when ghost pasting the ghost does not move and follows the cursor as expected, but it is generated at an offset from the original object which is what I would have expected
 
 Also (T18 AC4): during O1, on the 50-room fixture, drag a wall, nudge, start a paste ghost, and orbit and pan. Note whether any of them feels slow.
+None of these feel slow.
 
 ## 5. Known limits
 
