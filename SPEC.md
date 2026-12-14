@@ -1,6 +1,6 @@
 # solid: Specification
 
-Status: v1 Phase 1, draft for owner approval.
+Status: v1 Phase 1 complete (release branch `release/v1` at `445ac62`). Phase 2 (editing fixes) is specified in the **Phase 2** section at the end, which also records the owner's direction for the EnergyPlus and fluid phases. Where Phase 2 changes a Phase 1 rule, the rule is marked *superseded* in place.
 
 ## 1. Problem
 
@@ -72,9 +72,9 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
    - the top surface is a **ceiling** if a room sits directly above it, otherwise it is a **roof**.
 3. Automatic types update when the model changes. The user can override the type of any surface in the Inspector. An override sticks until the user resets it to automatic.
 4. A surface that is only partly shared stays one surface with one type in Phase 1 (internal if any part is shared). Splitting surfaces is out of scope.
-5. **Selection**: click a surface to select it. Shift-click adds to or removes from the selection. While a surface is selected, the combo `s` `r` selects its whole room. Esc clears the selection.
+5. *(Superseded for clicks by Phase 2 P2-R1: a click selects the room first.)* **Selection**: click a surface to select it. Shift-click adds to or removes from the selection. While a surface is selected, the combo `s` `r` selects its whole room. Esc clears the selection.
 6. **Drag**: dragging a selected surface pushes or pulls it along its normal, which resizes the room. The move snaps to the grid when snapping is on.
-7. **Nudge**: arrow keys nudge the selected surface along its normal by one grid step, and Shift+arrow nudges it by ten steps. With a whole room selected, the arrow keys move the room in the plan view's directions.
+7. *(Superseded for snapping by Phase 2 P2-R6: moves land on grid lines.)* **Nudge**: arrow keys nudge the selected surface along its normal by one grid step, and Shift+arrow nudges it by ten steps. With a whole room selected, the arrow keys move the room in the plan view's directions.
 8. Moving a wall that two rooms share moves it in both rooms, so they stay adjacent.
 9. A room can never get a zero or negative size. Such a move is clamped to the grid size.
 10. **Copy, cut, paste** (owner decision, 2026-12-08): these work on selected rooms. Copy, cut and delete do nothing when only surfaces are selected. The pasted rooms are selected afterwards. v1 has these paste modes:
@@ -142,3 +142,127 @@ v1 Phase 1 builds the foundation: a robust, responsive 3D room/building modeling
 
 - The load method (Spec amendment 2): EnergyPlus room loads with ideal loads, on monthly heating and cooling design days, moving to transient loads. Open: how to generate monthly heating design days (not available as standard data), the weather data source, and when to adopt Spawn.
 - The exact format for handing loads to fluid's `room` objects: time series per room and design day (R7.4). A single peak load is acceptable only for the first round.
+
+---
+
+# Phase 2: editing fixes
+
+Status: draft for owner approval (spec PR "Spec: Phase 2 editing fixes and loads direction").
+
+## P2.1 Problem
+
+The owner's Mac walk-through of Phase 1 (`docs/ACCEPTANCE.md` section 4, O1 to O11) found no defects but several editing gaps: a click selects a surface when the user nearly always wants the room; rooms cannot be dragged; there is no orthographic view; a partly shared wall does not show its parts; surface names use compass words that will not fit rooms with any number of surfaces; and once a room is off the grid there is no easy way to bring it back. Phase 2 fixes these before the loads work starts.
+
+## P2.2 Goals
+
+1. Selecting and moving rooms is fast and predictable with the mouse.
+2. Rooms stay aligned to the grid, and can be brought back to it.
+3. The model's surface data reads correctly for the later EnergyPlus export (parts of shared walls, generic names).
+
+## P2.3 Requirements
+
+### P2-R1. Room-first selection (replaces the click part of R5.5)
+1. A click on a room that is not selected selects that **room** (the whole room, as `s r` does today), whichever of its surfaces was under the pointer.
+2. A click on a surface of a room that is already selected selects that **surface**. Further clicks on surfaces of the selected room select those surfaces.
+3. A click on another room selects that room instead. A click on empty space clears the selection (unchanged).
+4. Shift-click on a room that is not selected adds the room to the selection, or removes it if it is. Shift-click on a surface of a selected room adds or removes that surface.
+5. The Inspector's surface list for a selected room stays as it is, and a click on a row there still selects that surface.
+6. `s r` (select the room of the selected surface) and `Ctrl+A` keep working.
+7. A click on the canvas while an Inspector field is being edited first commits the field (one undo step), then applies the click by the rules above (a separate step). Fixes the O11 observation, where the click picked a surface and applied the width at once.
+8. *Proposed by the product manager, confirmed by approving the PR:* `Esc` steps up one level: with surfaces selected it selects their room(s); with rooms selected it clears the selection. This changes the Phase 1 default "Esc clears the selection" (R3.8) only when surfaces are selected.
+
+### P2-R2. Dragging rooms in straight-on views
+1. In a **straight-on view** (looking along an axis: plan/top, bottom, front, back, left, right, as set by the orbit cube's faces or the view commands), pressing on a selected room and dragging moves the whole room in the view's plane: plan and bottom move in x/y, front and back in x/z, left and right in y/z. The room's size does not change.
+2. The move snaps by P2-R6 when snapping is on. Esc during the drag restores the room with no undo step. The whole drag is one undo step. Moving several selected rooms moves them together.
+3. In any other view, pressing on a selected room and dragging does not move it. The status bar says once per drag that rooms move only in a straight-on view. Surface drag (R5.6) is unchanged in every view.
+4. How close to an axis the view must be to count as straight-on is left to the architect (state the tolerance in the plan).
+5. A room may be dragged into another room in Phase 2. Overlapping volumes become an error before a calculation in a later phase (see P2.8).
+6. Moving a room out of contact ends its adjacency, and moving it into contact creates one; types, boundary conditions and partners update as they do for any model change (R5.3, R5.13).
+
+### P2-R3. Orthographic view
+1. A command toggles the camera between **perspective** and **orthographic** projection. It is in the shortcut manager (default binding left to the architect, free of conflicts) and has a toolbar control that shows the current projection.
+2. Pan, orbit, zoom, the orbit cube, orbit to selection, zoom extents, drawing, picking and dragging all work in both projections.
+3. *Proposed by the product manager, confirmed by approving the PR:* the projection is a user preference (kept across reloads), not saved in the project file. New users start in perspective.
+
+### P2-R4. Parts of a partly shared surface
+1. The Inspector for a selected surface lists its **parts**: each part that faces another room (boundary condition *Surface*, the partner room and surface name, and the part's area), and each remaining exposed part (boundary condition *Outdoors* or *Ground*, and its area). A fully shared or fully exposed surface shows one part.
+2. The part areas add up to the surface's area (to the display precision), shown in the current units.
+3. *Proposed by the product manager, the owner may strike it:* hovering a part row highlights that region on the canvas.
+4. This is display only, computed from the stored overlaps (R5.13). The model still keeps one surface with one type (R5.4); splitting into separate surfaces is for the export phase.
+
+### P2-R5. Generic surface names
+1. Surfaces are shown as **Floor 1**, **Wall 1** to **Wall 4**, and **Roof 1** or **Ceiling 1** (the top surface's name follows its current type), everywhere the UI names a surface (Inspector, partner rows, status messages). No compass words ("west wall") remain in the UI or the docs.
+2. Numbers are per room, deterministic, and stable: moving, resizing, retyping or undoing does not renumber a surface. The numbering order is left to the architect (state it in the plan).
+3. The scheme must extend to rooms with any number of floors, walls and roofs in later phases ("Wall 1 … Wall n").
+4. Internal surface ids and the project file format do not change because of names, and Phase 1 project files open unchanged. User-editable surface names are out of scope.
+
+### P2-R6. Staying on the grid (replaces the snapping part of R5.6 and R5.7)
+1. **Snap to grid lines.** With snapping on, every surface drag, room drag and nudge ends on a grid line (a whole multiple of the grid size from the origin), not a whole number of steps from where it started.
+   - A nudge moves the surface (or room) to the next grid line in that direction, so an off-grid position comes back onto the grid on the first nudge. Shift+arrow moves to the tenth grid line in that direction.
+   - For a room move, the room's corner with the smallest coordinate on each moved axis lands on a grid line. The room's size is kept.
+   - The R5.9 rule still applies: no move may give a room a zero or negative size.
+   - With snapping off, drags are free and nudges move by exactly one (or ten) grid steps, as in Phase 1.
+2. **Snap selection to grid** command (`selection.snapToGrid`, in the shortcut manager and a menu or toolbar entry; default binding left to the architect). As one undo step, it moves every face of each selected room to the nearest grid line (so position and size both end on the grid), or, with surfaces selected, each selected surface to its nearest grid line. A size that would round to zero becomes one grid step. A shared wall moves in both rooms (R5.8).
+3. Drawing a box keeps snapping to grid lines as in Phase 1.
+
+### P2-R7. Documentation
+1. The owner guide shows room-first selection, room drag, the projection toggle, the parts list, the new names and the grid commands, with no compass surface names left.
+2. **F1:** wherever the guide says `Ctrl`, a Mac reader knows it means the **Control** key, not Cmd (one clear note plus Mac wording where it matters). Cmd shortcuts are available only by binding them in the manager (unchanged).
+3. **F2:** the guide gives the mouse way to select a room (P2-R1).
+4. **Zoom (owner decision, 2026-12-14, keep):** the wheel zooms with or without a modifier, and Ctrl+middle drag also zooms. The guide states both plainly; no code change.
+5. `docs/ACCEPTANCE.md` gets a Phase 2 section: the P2 acceptance criteria with their evidence, and an owner checklist for the Mac.
+
+## P2.4 Acceptance criteria (end of Phase 2)
+
+- **P2-1.** A click on an unselected room selects the room; a further click on one of its surfaces selects that surface; a click on another room selects that room; Shift-click adds and removes rooms and surfaces as in P2-R1.4; the Inspector surface list still selects surfaces; Esc steps up as in P2-R1.8.
+- **P2-2.** Typing a width in the Inspector, then clicking the canvas, applies the width as one undo step and the click as another, with the selection set by P2-R1 (O11 case).
+- **P2-3.** In plan view a selected room drags in x/y, in front view in x/z, in a side view in y/z, snapped to grid lines, as one undo step; Esc restores it; in a non-straight-on view a room drag does not move it and the status bar explains why.
+- **P2-4.** The projection toggle switches between perspective and orthographic; navigation, the cube, drawing, picking and dragging work in both; the choice survives a reload.
+- **P2-5.** For room A with room B against part of one wall, A's wall lists a *Surface* part with B's wall and its area and an *Outdoors* part with its area, and the areas sum to the wall's area; moving B and undoing keep it correct.
+- **P2-6.** Surfaces show as Floor 1, Wall 1 to 4, and Roof 1 or Ceiling 1; numbers do not change on move, resize, retype or undo; no compass names remain in the UI; a Phase 1 project file opens unchanged.
+- **P2-7.** With snapping on, a nudge of an off-grid surface or room lands on the next grid line, and a drag ends on a grid line; Snap selection to grid puts every face of the selected rooms on grid lines as one undo step, keeps shared walls shared, and never gives a zero size; with snapping off, Phase 1 behaviour holds.
+- **P2-8.** Every new action is a command in the shortcut manager and goes through the command API (A12 still holds). Unit and e2e tests cover P2-1 to P2-7 in Firefox and Chrome. CI is green, the owner guide and `docs/ACCEPTANCE.md` are updated, and the owner's Mac checklist is done.
+
+## P2.5 Constraints
+
+- All Phase 1 constraints (section 6) and acceptance criteria still hold, except where this section supersedes a rule.
+- Phase 1 project files and preferences load without loss. Any preferences schema change has a migration with a test.
+- `packages/keymap` stays standalone (A11). Change it only if a requirement truly needs it.
+- CI runs on pull requests only.
+
+## P2.6 Out of scope (Phase 2)
+
+- Snapping to other rooms' edges and faces (object snap), and align commands. Planned for a later editing round.
+- Splitting surfaces in the model, user-editable surface names, non-rectangular rooms, windows and doors.
+- Room boolean tools and the overlap error (later phases, P2.8).
+- Any EnergyPlus export, loads calculation or fluid link.
+
+## P2.7 Open questions (Phase 2)
+
+- Default bindings for the projection toggle and Snap selection to grid, the straight-on view tolerance and the surface numbering order: left to the architect, stated in the plan.
+- The three items marked "proposed by the product manager" (P2-R1.8 Esc steps up, P2-R3.3 projection as a preference, P2-R4.3 hover highlight) are confirmed by approving this PR unless the owner strikes them.
+
+## P2.8 Planned next: EnergyPlus loads and the fluid link (owner direction, 2026-12-14)
+
+Recorded from the owner's answers in `docs/ACCEPTANCE.md` O8 (the questions are in `docs/ENERGYPLUS_INTERFACE.md` 1.9 and `docs/FLUID_INTERFACE.md` section 4). These phases get their own spec section later. Phase 2's design must not close any of this off.
+
+**Model and EnergyPlus (answers to `ENERGYPLUS_INTERFACE.md` 1.9):**
+1. Constructions are editable and built from layers of materials. A default set based on ASHRAE 90.1 minimum requirements comes in a later phase.
+2. Internal gains and schedules (and infiltration) live in each room object and are also available through templates. Ventilation is not part of solid: solid calculates room loads only. Supply air and air conditions come from the room data or from the fluid simulation.
+3. Partner planes match within a 0.5 mm tolerance. Overlapping room volumes are an error before any calculation. Boolean tools let the user add rooms to, or subtract them from, one another.
+4. Below-grade walls: EnergyPlus `Foundation` is fine for now; more detail later if needed.
+5. to 7. The note's proposals for overridden types and empty site fields are accepted, and the owner agrees with the note on non-rectangular rooms.
+
+**Loads and the fluid link (answers to `FLUID_INTERFACE.md` section 4):**
+1. **Time axis:** fluid runs per timestep. For design (sizing), fluid uses solid's ideal-loads data to find peak room, zone and system loads. Then the sized system is simulated against the solid model, **coupled every timestep**: solid calculates the room loads for the step, fluid simulates the system and passes the results back, and solid starts the next step.
+2. Where the series lives: the note's proposal is agreed.
+3. **Matching:** fluid gets a tool that assigns solid rooms to fluid room components. A fluid room can also have a scheduled load. A check button finds mismatches (a deleted or changed solid room) and offers to delete or update the item.
+4. **Units:** fluid converts.
+5. **Values:** averages over the step. The step length is variable, from 1 minute to 1 hour.
+6. Heating and cooling, both, per room per day.
+7. **Setpoints:** fluid inherits them from solid and can override them.
+8. Sensible first: agreed.
+9. **Rooms:** the room is the lowest-level component in both solid and fluid. Rooms are later combined into HVAC control zones. There is no separate "space" object; "space" means the same as "room".
+10. **Who validates (schema ownership):** open; the owner asked for a recommendation, which the architect gives in the plan of the loads phase.
+11. **Weather and design days:** from `.epw` and `.ddy` files. Monthly heating design days, if a `.ddy` file lacks them, may get an analogous special format.
+12. **First round:** the full series, not only a peak.
