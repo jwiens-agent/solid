@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // T13 surface drag and nudge, with real mouse and keyboard input in both browsers
 // (PLAN T13 AC 1-6, 8, 9).
@@ -120,7 +121,7 @@ async function dragTo(page: Page, from: Pt, to: Pt, release = true) {
 async function southDrag(page: Page, a: string) {
   const south = await pointOf(page, a, 'south');
   const north = await pointOf(page, a, 'north');
-  await click(page, south);
+  await pickSurface(page, a, 'south');
   expect(await selection(page)).toEqual([surf(a, 'south')]);
   return { south, at: (m: number) => along(south, north, -3, m) };
 }
@@ -159,7 +160,7 @@ test.describe('surface drag and nudge (T13)', () => {
   }) => {
     const [a] = await load(page);
     const g = await gridOf(page);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     await page.keyboard.press('ArrowRight');
     expect((await rooms(page))[0]!.depth).toBeCloseTo(3 + g, 6);
     await page.keyboard.press('Shift+ArrowLeft');
@@ -183,7 +184,7 @@ test.describe('surface drag and nudge (T13)', () => {
     const g = await gridOf(page);
     const east = await pointOf(page, a!, 'east');
     const west = await pointOf(page, a!, 'west');
-    await click(page, east);
+    await pickSurface(page, a!, 'east');
     expect(await selection(page)).toEqual([surf(a!, 'east')]);
     await dragTo(page, east, along(west, east, 4, 4 + 2.4 * g));
     const [ra, rb] = await rooms(page);
@@ -209,7 +210,7 @@ test.describe('surface drag and nudge (T13)', () => {
   }) => {
     const [a] = await load(page);
     const g = await gridOf(page);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     await page.keyboard.press('s');
     await page.keyboard.press('r');
     expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]);
@@ -255,7 +256,7 @@ test.describe('surface drag and nudge (T13)', () => {
     page,
   }) => {
     const [a] = await load(page);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     const box = (await page.getByTestId('viewport').boundingBox())!;
     const empty = { x: box.x + 12, y: box.y + box.height / 2 };
     await click(page, empty, true);
@@ -270,7 +271,7 @@ test.describe('surface drag and nudge (T13)', () => {
     const [a, b] = await load(page);
     const g = await gridOf(page);
     const southA = await pointOf(page, a!, 'south');
-    await click(page, southA);
+    await pickSurface(page, a!, 'south');
     await page.keyboard.press('s');
     await page.keyboard.press('r');
     await click(page, await pointOf(page, b!, 'south'), true);

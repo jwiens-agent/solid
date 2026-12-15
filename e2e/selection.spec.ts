@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // T12 selection, with real mouse and keyboard input in both browsers (PLAN T12 AC 1-4, and the
 // T16 carry-forward: Esc -> selection.clear through the real shortcut manager).
@@ -78,17 +79,16 @@ test.describe('selection (T12)', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const { a, b } = await load(page);
-    const pa = await pointOf(page, a, 'south');
     const pb = await pointOf(page, b, 'south');
 
-    await click(page, pa);
+    await pickSurface(page, a, 'south');
     expect(await selection(page)).toEqual([surf(a, 'south')]);
     await click(page, pb, true);
     expect(await selection(page)).toEqual([surf(a, 'south'), surf(b, 'south')]);
     await click(page, pb, true);
     expect(await selection(page)).toEqual([surf(a, 'south')]);
     // A plain click on another surface replaces the selection.
-    await click(page, pb);
+    await pickSurface(page, b, 'south');
     expect(await selection(page)).toEqual([surf(b, 'south')]);
     // Shift-click on empty space keeps it; a plain click on empty space clears it.
     const box = (await page.getByTestId('viewport').boundingBox())!;
@@ -118,7 +118,7 @@ test.describe('selection (T12)', () => {
     // External wall blue before; after the click the pixel is pulled toward the yellow highlight.
     // The first frame after a change is stale, so poll.
     await expect.poll(readPixel).toEqual([0x4a, 0x90, 0xd9]);
-    await click(page, p);
+    await pickSurface(page, a, 'south');
     await expect.poll(async () => (await readPixel())[0]).toBeGreaterThan(0x4a + 40);
     await page.keyboard.press('Escape');
     await expect.poll(readPixel).toEqual([0x4a, 0x90, 0xd9]);
@@ -137,7 +137,7 @@ test.describe('selection (T12)', () => {
     ]);
     await expect(page.getByTestId('status-message')).toContainText('not available');
 
-    await click(page, await pointOf(page, a, 'south'));
+    await pickSurface(page, a, 'south');
     expect(await selection(page)).toEqual([surf(a, 'south')]);
     await page.keyboard.press('s');
     await page.keyboard.press('r');
@@ -146,7 +146,7 @@ test.describe('selection (T12)', () => {
 
   test('Esc clears; Esc with a combo pending only cancels the combo (AC3)', async ({ page }) => {
     const { a } = await load(page);
-    await click(page, await pointOf(page, a, 'south'));
+    await pickSurface(page, a, 'south');
     await page.keyboard.press('s');
     await expect(page.getByTestId('combo-panel')).toHaveAttribute('data-active', 'true');
     await page.keyboard.press('Escape');
@@ -194,7 +194,7 @@ test.describe('selection (T12)', () => {
 
     await hook(page, (h) => h.run('view.home'));
     await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
-    await click(page, await pointOf(page, a, 'south'));
+    await pickSurface(page, a, 'south');
     await page.keyboard.press('s');
     await page.keyboard.press('r');
     expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]);
@@ -230,7 +230,6 @@ test.describe('selection (T12)', () => {
 test.describe('Esc is rebindable through the real shortcut manager (T16 check 11)', () => {
   test('remove Esc from Clear selection, Save; reopen, Reset it, Save', async ({ page }) => {
     const { a } = await load(page);
-    const target = await pointOf(page, a, 'south');
     const open = async () => {
       await page.keyboard.press('k');
       await page.keyboard.press('m');
@@ -238,7 +237,7 @@ test.describe('Esc is rebindable through the real shortcut manager (T16 check 11
     };
     const row = page.locator('[data-testid="command-row"][data-command="selection.clear"]');
 
-    await click(page, target);
+    await pickSurface(page, a, 'south');
     expect(await selection(page)).toHaveLength(1);
 
     await open();

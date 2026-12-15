@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickRoom, pickSurface } from './helpers/canvas';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -183,9 +184,7 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
   }, info) => {
     const south = await pointOf(page, 'r1-2-0', 'south');
     const north = await pointOf(page, 'r1-2-0', 'north');
-    await page.mouse.move(south.x, south.y);
-    await page.mouse.down();
-    await page.mouse.up();
+    await pickSurface(page, 'r1-2-0', 'south');
     expect(await hook(page, (h) => h.state().selection)).toEqual([
       { kind: 'surface', roomId: 'r1-2-0', face: 'south' },
     ]);
@@ -212,10 +211,7 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
   test('20 nudges: time, one undo step each, surfaces stay correct', async ({ page }, info) => {
     const before = await rooms(page);
     const id = 'r1-4-4';
-    const p = await pointOf(page, id, 'north');
-    await page.mouse.move(p.x, p.y);
-    await page.mouse.down();
-    await page.mouse.up();
+    await pickRoom(page, id, 'north');
     await hook(page, (h) => h.run('selection.selectRoom'));
     expect(await hook(page, (h) => h.state().selection)).toEqual([{ kind: 'room', roomId: id }]);
     const g = await hook(page, (h) => h.state().project.settings.gridSize);

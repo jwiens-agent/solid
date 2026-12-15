@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // Tester cases for T13 (independent of the developer's e2e): real mouse and keyboard.
 
@@ -89,7 +90,7 @@ test.describe('T13 tester', () => {
     const [a] = await load(page);
     const south = await pointOf(page, a!, 'south');
     const north = await pointOf(page, a!, 'north');
-    await click(page, south);
+    await pickSurface(page, a!, 'south');
     expect(await selection(page)).toEqual([{ kind: 'surface', roomId: a, face: 'south' }]);
     // Screen direction of one metre outward (south is -y): away from the north wall.
     const ux = (south.x - north.x) / 4;
@@ -118,7 +119,7 @@ test.describe('T13 tester', () => {
     const [a] = await load(page);
     const south = await pointOf(page, a!, 'south');
     const north = await pointOf(page, a!, 'north');
-    await click(page, south);
+    await pickSurface(page, a!, 'south');
     await dragBy(page, south, (south.x - north.x) / 2, (south.y - north.y) / 2, false);
     expect(await hook(page, (h) => h.dragPreview())).not.toBeNull();
     await page.keyboard.press('Escape');
@@ -134,7 +135,7 @@ test.describe('T13 tester', () => {
   }) => {
     const [a, b] = await load(page);
     const g = await hook(page, (h) => h.state().project.settings.gridSize);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     await page.keyboard.press('ArrowRight');
     expect((await rooms(page))[0]!.depth).toBeCloseTo(4 + g, 6);
     await page.keyboard.type('sr');
@@ -150,7 +151,7 @@ test.describe('T13 tester', () => {
     page,
   }) => {
     const [a, b] = await load(page);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     // Empty space: top-left corner of the viewport.
     const box = (await page.getByTestId('viewport').boundingBox())!;
     const empty = { x: box.x + 30, y: box.y + box.height - 30 };
@@ -169,7 +170,7 @@ test.describe('T13 tester', () => {
   test('mixed selection: room A + B wall; ArrowRight moves only A; one undo', async ({ page }) => {
     const [a, b] = await load(page);
     const g = await hook(page, (h) => h.state().project.settings.gridSize);
-    await click(page, await pointOf(page, a!, 'south'));
+    await pickSurface(page, a!, 'south');
     await page.keyboard.type('sr');
     await click(page, await pointOf(page, b!, 'south'), true);
     expect((await selection(page)).length).toBe(2);

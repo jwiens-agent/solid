@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clickAt, faceScreenPoint, pickSurface } from './helpers/canvas';
 
 // T15a: copy, cut, paste in place and delete, with real key presses and toolbar clicks.
 // Setup goes through file.open { text } and the hook; the behaviour under test uses the keyboard
@@ -103,21 +104,6 @@ const snapshot = (page: Page) =>
   hook(page, (h) => ({ project: h.state().project, clipboard: h.state().clipboard })).then(strip);
 
 const toolbar = (page: Page, id: string) => page.locator(`[data-command="${id}"]`);
-
-async function pointOf(page: Page, id: string, face: string) {
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  let p: { x: number; y: number } | null = null;
-  await expect
-    .poll(async () => {
-      p = await page.evaluate(
-        ([r, f]) => (window as unknown as HookWindow).__solid.screenPoint(r!, f!),
-        [id, face],
-      );
-      return p !== null && p.x > box.x && p.x < box.x + box.width;
-    })
-    .toBe(true);
-  return p!;
-}
 
 const TWO = [room('A', 0, 0), room('B', 10, 0)];
 
@@ -311,18 +297,10 @@ test.describe('clipboard (T15a)', () => {
     await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
     const mixed = async () => {
       // Real input: click A's wall, `s r` selects the room, Shift-click B's wall adds it (m2).
-      const a = await pointOf(page, 'A', 'south');
-      await page.mouse.move(a.x, a.y);
-      await page.mouse.down();
-      await page.mouse.up();
+      await pickSurface(page, 'A', 'south');
       await page.keyboard.press('s');
       await page.keyboard.press('r');
-      const p = await pointOf(page, 'B', 'south');
-      await page.mouse.move(p.x, p.y);
-      await page.keyboard.down('Shift');
-      await page.mouse.down();
-      await page.mouse.up();
-      await page.keyboard.up('Shift');
+      await clickAt(page, await faceScreenPoint(page, 'B', 'south'), { shift: true });
       expect(await selection(page)).toEqual([
         { kind: 'room', roomId: 'A' },
         { kind: 'surface', roomId: 'B', face: 'south' },
