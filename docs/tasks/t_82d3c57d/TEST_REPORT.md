@@ -41,4 +41,6 @@ Followable as written. The handoff says `npm ci`; that was run in my scratch clo
 
 ## Exact-head CI
 
-See the section appended below after the run finished.
+Round 1, head e8f627a: run 49463922042 failed (8m55s): inspector.spec.ts AC4/AC7, inspector.tester.spec.ts AC7, perf.spec.ts 20-nudges, in Chromium and Firefox. Cause: nudge now ends on grid lines (D56).
+
+Round 2, head 2d230a1 (developer fixed the four expectations under D68.2; I reviewed the e2e diff and no unrelated assertion was weakened): run 49465976021, job `ci` completed success in 7m18s (under the 8.5 min budget), Chromium and Firefox. All four previously failing tests pass in CI. The final head, which adds only this report, is checked in the card handoff.
