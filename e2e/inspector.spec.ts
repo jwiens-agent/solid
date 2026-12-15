@@ -248,7 +248,7 @@ test.describe('Inspector (T14)', () => {
     await page.keyboard.press('ArrowUp'); // pushes the north wall out by one grid step
     await expect(page.getByTestId('geometry')).toBeVisible();
     await selectRoom(page, 'A');
-    await expect(field(page, 'room.depth')).toHaveValue('10\' 10 1/8"');
+    await expect(field(page, 'room.depth')).toHaveValue("10'"); // T32: the nudge ends on a grid line
   });
 
   test('AC6: A, partial B and stacked C: boundary, partners and geometry', async ({ page }) => {
@@ -288,7 +288,7 @@ test.describe('Inspector (T14)', () => {
     await load(page, [A, B]);
     await selectRoom(page, 'B');
     await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.3048, 5);
+    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.2672, 5);
     await select(page, 'A', 'east');
     await expect(page.getByTestId('boundary-value')).toHaveText('Outdoors');
     await page.keyboard.press('Control+z');
@@ -296,7 +296,7 @@ test.describe('Inspector (T14)', () => {
     await select(page, 'A', 'east');
     await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
     await page.keyboard.press('Control+y');
-    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.3048, 5);
+    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.2672, 5);
     await select(page, 'A', 'east');
     await expect(page.getByTestId('boundary-value')).toHaveText('Outdoors');
     // resize B through the Inspector too

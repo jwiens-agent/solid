@@ -42,7 +42,12 @@ Expected: all green, no failures. Do not pin counts.
 
 More seeds: `P2_RANDOM_SEEDS=500 npx vitest run src/model/p2.random.test.ts` (developer ran it: 1001 passed).
 
-Phase 1 specs edited: none. All Phase 1 nudge tests pass unchanged (they start on-grid, so snapped and unsnapped nudges agree).
+Phase 1 specs edited (D68.2, authorised by the PM). A nudge now ends on a grid line, so rooms that start off-grid land on a line:
+- e2e/inspector.spec.ts AC4: room.depth after the north-wall nudge is `10'` (was `10' 10 1/8"`).
+- e2e/inspector.spec.ts AC7: B.x after ArrowRight is 4.2672 (was 4.3048), at both checks (first nudge and after redo).
+- e2e/inspector.tester.spec.ts AC7: B.x 4.2672 (was 4.3048); and the north-wall nudge now goes from 3 m to the 10 ft line, 3.048 m, so the east overlap grows by 0.048 x 3 m² (was 0.3048 x 3) and the overlap text is `6' 8 5/8" × 9' 10 1/8" · 66.13 ft²` (was `7' 6 3/4" ... 74.43 ft²`).
+- e2e/perf.spec.ts "20 nudges": the room starts at y=12 (off the 0.3048 grid), so after 20 nudges y is firstLine + 19 steps (firstLine = next grid line beyond y0), and one undo gives firstLine + 18 steps (was y0 + 20 and y0 + 19 steps).
+No unrelated assertion was changed. The four edited tests pass in Chromium locally. Other nudge users (edit-surface, focus, names, shared-shortcuts, paste-preview and their tester specs) were checked by reading and are left to exact-head CI: the shared sandbox was out of memory and crashed Chromium on whole-file runs.
 
 ## e2e (Chromium per file; Firefox via CI)
 
