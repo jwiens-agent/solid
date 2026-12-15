@@ -260,7 +260,7 @@ export function snapRoomsToGrid(model: Model, roomIds: readonly string[], g: num
     if (!roomOf(model, id)) continue;
     for (let axis = 0; axis < AXES.length; axis++) {
       selectedOnAxis.add(`${id}:${axis}`);
-      for (const face of AXES[axis]) faces.push({ roomId: id, face });
+      for (const face of AXES[axis]!) faces.push({ roomId: id, face });
     }
   }
   return planSnap(model, faces, selectedOnAxis, g);

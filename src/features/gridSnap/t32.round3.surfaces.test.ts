@@ -148,7 +148,8 @@ describe('T32 round 3: surface Snap, every selection order', () => {
   }
 
   it('S1: C is the same object as before', () => {
-    const r = run(cases[0].rooms, 1, cases[0].sel);
+    const s1 = cases[0]!;
+    const r = run(s1.rooms, 1, s1.sel);
     const c0 = r.before0.rooms.find((x) => x.id === 'C');
     const c1 = r.model.rooms.find((x) => x.id === 'C');
     expect(c1).toEqual(c0);
