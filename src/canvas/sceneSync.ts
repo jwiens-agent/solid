@@ -23,6 +23,7 @@ import { deriveSurfaces, type Surface } from '../model/surfaces';
 import type { SurfaceType, Vec3 } from '../model/types';
 import { getDrawState, previewBox, subscribeDraw } from './tools/drawBox';
 import { getDragPreview, subscribeDrag } from './tools/select';
+import { getPartHighlightState, onChange as onPartHighlight } from './partHighlight';
 
 /** Face colours per effective type. The Legend and the e2e pixel checks read these. */
 export const SURFACE_COLORS: Readonly<Record<SurfaceType, number>> = {
@@ -45,6 +46,10 @@ export const OUTLINE_COLOR = 0x10131a;
 export const OVERRIDE_COLOR = 0xff00ff;
 export const PREVIEW_COLOR = 0xffffff;
 export const SELECTION_COLOR = 0xffeb3b;
+export const PART_HIGHLIGHT_COLOR = 0x00e5ff;
+
+/** Lift of the part hover overlay off its face, metres: in front of the face, a few mm. */
+export const PART_LIFT = 0.005;
 
 /** Lift of the selection outline and fill off their face, metres. */
 const HIGHLIGHT_LIFT = 0.02;
@@ -136,6 +141,14 @@ export class SceneSync {
     opacity: 0.35,
     depthWrite: false,
   });
+  private readonly partGroup = new Group();
+  private readonly partFill = new MeshBasicMaterial({
+    color: PART_HIGHLIGHT_COLOR,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
+  private readonly partLines = new LineBasicMaterial({ color: PART_HIGHLIGHT_COLOR });
   private lastRooms: unknown = null;
   private hidden = new Set<string>();
   private lastSelection: unknown = null;
@@ -149,14 +162,49 @@ export class SceneSync {
       // Flat colour, no lighting: the pixel on a face is exactly its type's colour.
       this.materials.set(type, new MeshBasicMaterial({ color }));
     }
+    // The part overlay lives in `rooms` (re-added on each rebuild) and is drawn after the selection
+    // highlight (renderOrder), in whichever projection is active.
     scene.add(this.rooms, this.preview);
     this.stops.push(
       subscribe(() => this.syncRooms()),
       subscribeDraw(() => this.syncPreview()),
       subscribeDrag(() => this.syncPreview()),
+      onPartHighlight(() => this.syncPartHighlight()),
     );
     this.syncRooms();
     this.syncPreview();
+    this.syncPartHighlight();
+  }
+
+  /** Number of part overlay rectangles drawn now, for tests. */
+  partHighlightCount(): number {
+    return this.partGroup.children.filter((c) => c instanceof Mesh).length;
+  }
+
+  /** The part hover overlay: one translucent quad and outline per rectangle, lifted along the normal. */
+  private syncPartHighlight(): void {
+    this.clear(this.partGroup);
+    const h = getPartHighlightState();
+    if (h) {
+      const n = h.normal ?? { x: 0, y: 0, z: 0 };
+      for (const rect of h.rects) {
+        const pos: number[] = [];
+        for (const v of rect) {
+          pos.push(v.x + n.x * PART_LIFT, v.y + n.y * PART_LIFT, v.z + n.z * PART_LIFT);
+        }
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        const fill = new Mesh(g, this.partFill);
+        const edge = new BufferGeometry();
+        edge.setAttribute('position', new Float32BufferAttribute(pos, 3));
+        const line = new LineLoop(edge, this.partLines);
+        fill.renderOrder = 10;
+        line.renderOrder = 10;
+        this.partGroup.add(fill, line);
+      }
+    }
+    this.invalidate();
   }
 
   /** Faces drawn and the type colour of each, for tests. */
@@ -248,7 +296,7 @@ export class SceneSync {
       this.rooms.add(...entry.objects);
     }
     for (const entry of previous.values()) this.disposeEntry(entry);
-    this.rooms.add(this.highlight);
+    this.rooms.add(this.highlight, this.partGroup);
     this.lastSelection = null;
     this.applyHidden();
     this.syncSelection();
@@ -349,6 +397,7 @@ export class SceneSync {
     this.clear(this.highlight);
     this.clear(this.rooms);
     this.clear(this.preview);
+    this.clear(this.partGroup);
     this.scene.remove(this.rooms, this.preview);
     for (const m of this.materials.values()) m.dispose();
     this.roomMaterial.dispose();
@@ -359,6 +408,8 @@ export class SceneSync {
     this.highlightFill.dispose();
     this.previewLines.dispose();
     this.previewFill.dispose();
+    this.partFill.dispose();
+    this.partLines.dispose();
   }
 }
 
