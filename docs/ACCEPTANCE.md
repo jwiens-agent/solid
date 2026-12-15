@@ -131,3 +131,70 @@ None of these feel slow.
 - A partly shared surface is not split in Phase 1 (R5.13).
 - A spurious Firefox `pointerleave` may clear the cursor under xvfb (K18). It is unproven and is item O11.
 - The sandbox cannot show desktop effects on `Alt` or `Ctrl` clicks (K10, K17). Only O3 and O10 on the Mac can.
+
+# Phase 2 acceptance (T37)
+
+This part records the Phase 2 acceptance: each criterion P2-1 to P2-8 from `SPEC.md` ("Phase 2: editing fixes", P2.4), the tests that cover it, the results, and the owner's checklist for the Mac. The Phase 1 sections above are unchanged.
+
+## P2.1 What the numbers are for
+
+- **Commit tested:** `9ff08ee` ("Merge pull request #53 from jwiens-agent/feat/t36-part-hover"), the `main` head with T29 to T36 and the T32 F1 fix merged. T37 changes only `*.md` files, so it changes no result.
+- **Run on:** 2026-12-15, in the agent sandbox (Linux container, Node 24, Playwright Chromium 159 headless with SwiftShader WebGL, Firefox 1572 headed under `xvfb-run`).
+- **Unit tests:** `npm test`: **142 files, 2240 tests, all passed.**
+- **e2e Chromium:** 247 tests. The developer's full run (2 workers) gave 246 passed and 1 failed: `e2e/perf.spec.ts:182` ("surface drag: pointermove time", limit 8 ms, measured p95 68.9 ms). That test measures timing, and the sandbox was busy. `e2e/perf.spec.ts` alone, with one worker, passed all 5 tests (it did not run the other 242). The tester's clean full run gave **247 of 247 passed.**
+- **e2e Firefox:** 247 tests, **246 passed, 1 failed:** `e2e/clipboard.spec.ts:111`, "AC3: keyboard and toolbar paths give the same project for every operation". It is the same sandbox-only failure that Phase 1 recorded above (section 1, A6 Firefox closure rule): the test reloads the page several times and the sandbox Firefox fails at it. The test passes in CI at this tree (below). Firefox needs `--workers=1` in this sandbox: with 2 workers the browser was closed under memory pressure and 91 tests failed with "Target page, context or browser has been closed", which is an environment failure and not a result.
+- **CI:** CI runs on pull requests only, so no run exists for the merge commit itself. The run on the last PR head, `265626b`, is **run 49577077708** (<https://github.com/jwiens-agent/solid/actions/runs/49577077708>), **green**: unit 142 files, 2240 tests passed; e2e Firefox (headed under xvfb) **247 passed**; e2e Chrome **247 passed**. `265626b` and `9ff08ee` have the same git tree (`c7dec22`), so that run covers exactly the tested files.
+- **A12 (everything is a command):** `npm run check:keymap` passes, and the shortcut manager lists every new command (`selection.stepUp`, `selection.pick`, `selection.snapToGrid`, `view.toggleProjection`, `room.move`, `room.dragNotice`, `room.setName`).
+
+## P2.2 The acceptance table
+
+e2e counts are per file, Chromium. The same files pass in Firefox, except the one test named above. "Unit" names the vitest files.
+
+| Row | Criterion | Covering tests | FF | Cr | CI | Owner check (section P2.3) |
+| --- | --- | --- | --- | --- | --- | --- |
+| P2-1 | Room-first click; surface on the second click; Shift-click; Esc steps up | e2e: `room-first.spec.ts` (10), `room-first.tester.spec.ts` (3), `selection.spec.ts` (8), `selection.tester.spec.ts` (2), `saved-shortcut.tester.spec.ts` (2). Unit: `src/features/selection/clickRule.test.ts` and the selection command tests | pass | pass | pass | O-P2-1 |
+| P2-2 | A typed width is applied first, then the click selects (O11) | `room-first.spec.ts` "commit before click (P2-2)"; `room-first.tester.spec.ts` | pass | pass | pass | O-P2-2 |
+| P2-3 | Room drag in plan, front and side views, snapped, one undo step; Esc restores; oblique view explains | e2e: `room-drag.spec.ts` (8), `room-drag.tester.spec.ts` (6). Unit: `src/features/room/move.test.ts`, `src/canvas/straightOn` tests | pass | pass | pass | O-P2-3 |
+| P2-4 | Perspective / orthographic toggle; navigation, cube, drawing, picking and dragging work in both; survives a reload | e2e: `ortho.spec.ts` (13), `ortho.tester.spec.ts` (1), `ortho.round1.tester.spec.ts` (1). Unit: `src/canvas/ortho.test.ts`, `src/prefs/projection.test.ts`, `src/features/view/projection.test.tsx`. T33 AC5 (the full browser workflow, including that the projection is not saved in the project file) is covered by `ortho.spec.ts` and the tester specs. T33 AC6 (T18 50-room event timings for drag, nudge and ghost, in both projections) is not a CI test: it was measured in the sandbox in the T33 rounds (`perf.spec.ts` runs in perspective only), see <https://github.com/jwiens-agent/solid/pull/48#issuecomment-7726265985>. The 50-room draw-and-pick smoke test at `ortho.spec.ts:459` is a separate check, not the timing gate | pass | pass | pass | O-P2-4 |
+| P2-5 | Parts of a partly shared wall: Surface and Outdoors rows sum to the wall; hover highlight; moving B and undo stay correct | e2e: `parts.spec.ts` (3), `parts.tester.spec.ts` (1), `parts-hover.spec.ts` (3), `parts-hover.tester.spec.ts` (1; counts cyan pixels of the Outdoors row in both projections). Unit: `src/model/parts*.test.ts`, `src/ui/inspector/PartsList*.test.tsx`, `src/canvas/partHighlight.test.tsx` | pass | pass | pass | O-P2-5 |
+| P2-6 | Floor 1, Wall 1 to 4, Roof 1 or Ceiling 1; numbers stable; no compass names; Phase 1 files open unchanged | e2e: `names.spec.ts` (6), `names.tester.spec.ts` (1). Unit: `src/model/names.test.ts`. Grep for compass words in the guide and README (T37 AC1) | pass | pass | pass | O-P2-6 |
+| P2-7 | Nudge to the next grid line; drag ends on a line; Snap selection to grid keeps shared walls shared, never a zero size, one undo step; snapping off is Phase 1 | e2e: `grid-snap.spec.ts` (4). Unit: `src/model/gridSnap.test.ts`, `src/model/gridSnap.tester.test.ts`, `src/features/gridSnap/commands.test.ts`, `src/features/gridSnap/t32.f1.test.ts`, `src/features/nudge/gridLines.test.ts` | pass | pass | pass | O-P2-7 |
+| P2-8 | Every new action is a command in the manager (A12); unit and e2e cover P2-1 to P2-7 in both browsers; CI green; guide and this file updated; owner checklist done | e2e: `shortcut-manager*.spec.ts`, `shared-shortcuts.spec.ts`, `helpers.spec.ts` (5), `smoke.spec.ts`; `npm run check:keymap`; section P2.1 totals; CI run above. **The owner checklist is the open part: O-P2-1 to O-P2-8 below.** | pass (1 sandbox failure, see P2.1) | pass | pass | O-P2-8 |
+
+"FF" is the sandbox Firefox run, "Cr" the sandbox Chromium run and "CI" the green exact-tree run in Firefox and Chrome. The sandbox cannot show trackpad or Mac key behaviour, so the owner rows are open until he has walked them.
+
+## P2.3 Owner's manual checklist for the Mac (O-P2-1 to O-P2-8)
+
+CI and the sandbox check every behaviour. These items are for what only the owner can judge on his Mac, in current Firefox and Chrome. Start the app with `npm run dev`, or `npm run build && npm run preview`. The guide section to follow is named in each item. On a Mac, `Control` is the Control key, not Cmd.
+
+1. **O-P2-1 Room-first clicks (P2-1; guide 3.1).** With your mouse and trackpad: does one click select a room, a second click a surface, and Esc step back up? Does Shift-click on a selected room remove it as you expect (Q20)?
+2. **O-P2-2 The O11 case (P2-2; guide 3.1).** Type a width, click the room: is the width applied and is the result what you expect?
+3. **O-P2-3 Room drag (P2-3; guide 3.3).** In plan, front and a side view, in both projections: does the drag feel direct and land on the grid? In an oblique view, is the status message clear?
+4. **O-P2-4 Orthographic view (P2-4; guide 8.1).** Does `Control+Shift+O` and the toolbar button switch cleanly? Does zoom to cursor feel right in ortho? Does the grid look right? Does the mouse wheel zoom with and without Control, and does Control+middle drag zoom?
+5. **O-P2-5 Parts (P2-5; guide 6.1 and 6.2).** Your O6 case: do A's wall parts show the adjacency the way you wanted? Does hovering a row highlight the right region? Check the **Outdoors** row in Firefox and in Chrome, in perspective and in orthographic: is the cyan overlay easy to see over the yellow selection? (The **Surface** row can be hidden by solid geometry; the guide says so.)
+6. **O-P2-6 Names (P2-6; guide 4).** Floor 1, Wall 1 to 4, Roof 1 or Ceiling 1: is Wall 1 where you would look for it (D55)? Question for you: the Inspector keeps the Phase 1 order of a room's surface rows (Floor 1, Roof 1, Wall 3, Wall 1, Wall 2, Wall 4). Do you want them ordered by wall number? Nothing was changed.
+7. **O-P2-7 Grid (P2-7; guide 3.4 and 3.5).** Does one arrow press bring an off-grid room back? Does `Control+Shift+G` do what you expect on rooms that share a wall, whichever one you click first?
+8. **O-P2-8 Mac keys and the guide (P2-R7; guide top and 13).** Do `Control+Shift+O` and `Control+Shift+G` work, and do the Cmd versions do nothing (unless you bind them)? Does the guide's note on Control versus Cmd at the top make that clear?
+
+### Owner walk (O-P2-1 to O-P2-8)
+
+Written by the owner after he has walked the list. Name the browser (Firefox, Chrome or both) and what you saw. The developer leaves these empty.
+
+| Item | Browser | What I saw | OK? |
+| --- | --- | --- | --- |
+| O-P2-1 | | | |
+| O-P2-2 | | | |
+| O-P2-3 | | | |
+| O-P2-4 | | | |
+| O-P2-5 | | | |
+| O-P2-6 | | | |
+| O-P2-7 | | | |
+| O-P2-8 | | | |
+
+## P2.4 Known limits (Phase 2)
+
+- The Surface row of a part highlight can be hidden by solid geometry in front of it (guide 6.2).
+- The Inspector's surface rows keep the Phase 1 face order (question in O-P2-6).
+- A room drag works only in straight-on views, within 1 degree.
+- The sandbox cannot show trackpad behaviour or Mac key handling (O-P2-1, O-P2-8).
+- A saved Phase 1 shortcut for `Esc` keeps working and leaves "Step selection up" without a key until you pick one (guide 3.1).
