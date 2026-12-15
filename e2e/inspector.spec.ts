@@ -277,7 +277,7 @@ test.describe('Inspector (T14)', () => {
     await expect(page.getByTestId('boundary-value')).toHaveText('Ground');
     await select(page, 'C', 'bottom');
     await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
-    await expect(page.getByTestId('partner-name')).toHaveText('A · Top');
+    await expect(page.getByTestId('partner-name')).toHaveText(surfaceLabel('top', 'A'));
     await select(page, 'C', 'top');
     await expect(page.getByTestId('boundary-value')).toHaveText('Outdoors');
   });

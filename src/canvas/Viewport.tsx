@@ -2,7 +2,6 @@ import { gestureChordFromEvent } from '@solid/keymap';
 import { useEffect, useRef } from 'react';
 import { registry } from '../core/registry';
 import { getState, subscribe } from '../core/store';
-import { deriveSurfaces } from '../model/surfaces';
 import { HeightPrompt } from '../ui/HeightPrompt';
 import { PastePreviewPanel } from '../ui/PastePreviewPanel';
 import { getStrategy } from '../clipboard/pipeline';
@@ -21,7 +20,7 @@ import {
 } from './pointer';
 import { BACKGROUND_COLOR, SceneRenderer, setViewportProbe } from './renderer';
 import { Legend } from './Legend';
-import { SceneSync, projectSurfaceCentre, setScreenPointProbe } from './sceneSync';
+import { SceneSync, projectToRect, setScreenPointProbe } from './sceneSync';
 import { attachDrawBoxKeys } from './tools/drawBox';
 import './tools/select';
 import { getTool } from './tools/types';
@@ -70,11 +69,11 @@ export function Viewport() {
     bindPickHost(createPickHost(groundSource));
     const sceneSync = new SceneSync(renderer.scene, () => renderer.invalidate());
     const stopDrawKeys = attachDrawBoxKeys();
-    setScreenPointProbe((roomId, face) => {
-      const surface = deriveSurfaces(getState().project.model).get(`${roomId}:${face}`);
-      if (!surface) return null;
+    // The one world-point projector behind __solid.screenOf and screenPoint (T29). T33 switches
+    // it to the active camera (activeCamera) here.
+    setScreenPointProbe((p) => {
       renderer.syncCamera();
-      return projectSurfaceCentre(surface, renderer.camera, rect());
+      return projectToRect(p, renderer.camera, rect());
     });
     pointerTracker.bind(ground);
 

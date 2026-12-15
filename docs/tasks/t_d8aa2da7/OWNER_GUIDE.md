@@ -31,7 +31,7 @@ Expected: all tests pass (5 helper tests per browser).
 
 1. Run the commands above. Expected: green.
 2. Open the app with `npm run dev`, draw a room, then in the browser console run
-   `__solid.screenOf({x:0,y:0,z:0})`. Expected: `{x, y}` pixel numbers inside the canvas, or `null` if the point is off screen.
+   `__solid.screenOf({x:0,y:0,z:0})`. Expected: `{x, y}` pixel numbers inside the canvas. A point in front of the camera but off the canvas gives out-of-canvas coordinates (not `null`). `null` means no viewport is mounted, or the point is behind the camera or beyond the near or far plane.
 3. Run `__solid.probe('nope')`. Expected: an error `unknown probe "nope"; registered probes: ...`.
 
 ## Files to read, in order
@@ -45,7 +45,8 @@ Expected: all tests pass (5 helper tests per browser).
 
 ## Known limits
 
-- `screenOf` rebuilds the camera in the test hook rather than reading the renderer's, so no product file
-  changes. A test compares it with the renderer's camera model to 0.5 px.
+- `screenOf` and `screenPoint` use one projector that the viewport registers (a few seam lines in
+  `src/canvas/Viewport.tsx` and `sceneSync.ts`, no product behaviour change). The test hook builds no camera.
+  T33 will point it at the active camera.
 - `surfaceLabel` accepts both the compass names and the D55 names until T31 tightens it.
 - Firefox could not run in the developer sandbox; Firefox results come from CI.

@@ -1,7 +1,6 @@
 // window.__solid: the test hook for unit and e2e tests (PLAN T2).
-import { PerspectiveCamera, Vector3 } from 'three';
-import { FOV_DEGREES, cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
-import type { ScreenPoint } from '../canvas/sceneSync';
+import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
+import { projectWorld, type ScreenPoint } from '../canvas/sceneSync';
 import { ghostInfo, type GhostInfo } from '../canvas/ghost';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import { getDrawState, previewBox } from '../canvas/tools/drawBox';
@@ -154,33 +153,16 @@ function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
   };
 }
 
-const mirror = new PerspectiveCamera(FOV_DEGREES, 1, 0.05, 5000);
-const scratch = new Vector3();
-
 /**
- * Projects a world point through the app camera to page pixels. The renderer's camera is the
- * controller's pose with the viewport aspect, so this builds the same pose and projection (near
- * and far do not move x or y). Null with no canvas, or for a point behind the camera.
+ * A world point as page pixels through the one projector the viewport registers (it syncs and
+ * uses the renderer's own camera). Null when no viewport is mounted or the point is not drawn.
  */
-export function screenOf(p: Vec3, target: Window = window): ScreenPoint | null {
-  const canvas = target.document.querySelector('canvas');
-  const aspect = viewportInfo()?.aspect;
-  if (!canvas || !aspect || !Number.isFinite(aspect)) return null;
-  mirror.aspect = aspect;
-  cameraController.apply(mirror);
-  mirror.updateMatrixWorld();
-  mirror.updateProjectionMatrix();
-  scratch.set(p.x, p.y, p.z).project(mirror);
-  if (!Number.isFinite(scratch.x) || !Number.isFinite(scratch.y) || scratch.z > 1) return null;
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: rect.left + ((scratch.x + 1) / 2) * rect.width,
-    y: rect.top + ((1 - scratch.y) / 2) * rect.height,
-  };
+export function screenOf(p: Vec3): ScreenPoint | null {
+  return projectWorld(p);
 }
 
 /** The centre of a face (mean of its vertices) on the page, through the same path as `screenOf`. */
-function screenPoint(roomId: string, face: FaceKey, target: Window): ScreenPoint | null {
+function screenPoint(roomId: string, face: FaceKey): ScreenPoint | null {
   const surface = deriveSurfaces(getState().project.model).get(`${roomId}:${face}`);
   if (!surface || surface.vertices.length === 0) return null;
   const n = surface.vertices.length;
@@ -192,7 +174,7 @@ function screenPoint(roomId: string, face: FaceKey, target: Window): ScreenPoint
     y += v.y;
     z += v.z;
   }
-  return screenOf({ x: x / n, y: y / n, z: z / n }, target);
+  return screenOf({ x: x / n, y: y / n, z: z / n });
 }
 
 export function installTestHook(target: Window = window): SolidHook {
@@ -222,8 +204,8 @@ export function installTestHook(target: Window = window): SolidHook {
         violations: checkSurfaceInvariants(model),
       };
     },
-    screenPoint: (roomId, face) => screenPoint(roomId, face, target),
-    screenOf: (p) => screenOf(p, target),
+    screenPoint: (roomId, face) => screenPoint(roomId, face),
+    screenOf,
     probe: callProbe,
     drawPreview: () => {
       const d = getDrawState();

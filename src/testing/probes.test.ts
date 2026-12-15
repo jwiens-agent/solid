@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { FOV_DEGREES, cameraController } from '../canvas/camera';
-import { setViewportProbe, type ViewportInfo } from '../canvas/renderer';
+import { createInitialState } from '../core/state';
+import { initStore } from '../core/store';
+import { addRoom } from '../model/ops';
+import type { Vec3 } from '../model/types';
+import { setScreenPointProbe } from '../canvas/sceneSync';
 import { installTestHook, screenOf } from './hook';
 import { probeNames, registerProbe } from './probes';
 
@@ -44,74 +46,66 @@ describe('probes', () => {
   });
 });
 
-describe('screenOf', () => {
-  const RECT = { left: 30, top: 40, width: 800, height: 600 };
-  let canvas: HTMLCanvasElement;
-
+describe('screenOf and screenPoint go through the registered projector', () => {
   beforeEach(() => {
     window.requestAnimationFrame = () => 0;
-    canvas = document.createElement('canvas');
-    canvas.getBoundingClientRect = () => ({
-      ...RECT,
-      right: 0,
-      bottom: 0,
-      x: 0,
-      y: 0,
-      toJSON() {},
-    });
-    document.body.appendChild(canvas);
-    setViewportProbe(() => ({ aspect: RECT.width / RECT.height }) as ViewportInfo);
+    setScreenPointProbe(null);
   });
-  afterEach(() => {
-    canvas.remove();
-    setViewportProbe(null);
-  });
+  afterEach(() => setScreenPointProbe(null));
 
-  it('matches Vector3.project on the camera the renderer draws with, within 0.5 px', () => {
+  it('return exactly what the registered projector returns', () => {
     const hook = installTestHook(window);
-    // The renderer's camera: same fov, aspect and `controller.apply` pose.
-    const drawn = new PerspectiveCamera(FOV_DEGREES, RECT.width / RECT.height, 0.05, 5000);
-    drawn.up.set(0, 0, 1);
-    cameraController.apply(drawn);
-    drawn.updateMatrixWorld();
-    drawn.updateProjectionMatrix();
-    const corners = [
-      { x: 0, y: 0, z: 0 },
-      { x: 4, y: 0, z: 0 },
-      { x: 4, y: 3, z: 2.5 },
-      { x: 0, y: 3, z: 2.5 },
-    ];
-    let checked = 0;
-    for (const c of corners) {
-      const v = new Vector3(c.x, c.y, c.z).project(drawn);
-      const got = hook.screenOf(c);
-      if (v.z > 1) {
-        expect(got).toBeNull();
-        continue;
-      }
-      expect(got).not.toBeNull();
-      expect(Math.abs(got!.x - (RECT.left + ((v.x + 1) / 2) * RECT.width))).toBeLessThan(0.5);
-      expect(Math.abs(got!.y - (RECT.top + ((1 - v.y) / 2) * RECT.height))).toBeLessThan(0.5);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(0);
+    const seen: unknown[] = [];
+    setScreenPointProbe((p) => {
+      seen.push(p);
+      return { x: p.x * 10 + 1, y: p.z * 10 + 2 };
+    });
+    expect(hook.screenOf({ x: 1, y: 2, z: 3 })).toEqual({ x: 11, y: 32 });
+    expect(screenOf({ x: 4, y: 0, z: 5 })).toEqual({ x: 41, y: 52 });
+    expect(seen).toEqual([
+      { x: 1, y: 2, z: 3 },
+      { x: 4, y: 0, z: 5 },
+    ]);
   });
 
-  it('is null without a canvas or a viewport, and for a point behind the camera', () => {
-    const p = { x: 0, y: 0, z: 0 };
-    expect(screenOf(p)).not.toBeNull();
-    setViewportProbe(null);
-    expect(screenOf(p)).toBeNull();
-    setViewportProbe(() => ({ aspect: 4 / 3 }) as ViewportInfo);
-    canvas.remove();
-    expect(screenOf(p)).toBeNull();
-    document.body.appendChild(canvas);
-    const info = cameraController.info(p);
-    const behind = {
-      x: info.position.x * 2 - info.target.x,
-      y: info.position.y * 2 - info.target.y,
-      z: info.position.z * 2 - info.target.z,
-    };
-    expect(screenOf(behind)).toBeNull();
+  it('screenPoint projects the face centre through the same projector', () => {
+    const hook = installTestHook(window);
+    initStore({
+      ...createInitialState(),
+      project: {
+        ...createInitialState().project,
+        model: addRoom(createInitialState().project.model, {
+          id: 'A',
+          name: 'A',
+          x: 0,
+          y: 0,
+          width: 4,
+          depth: 2,
+          base: 0,
+          height: 3,
+        }),
+      },
+    });
+    const seen: Vec3[] = [];
+    setScreenPointProbe((p) => {
+      seen.push(p);
+      return { x: 7, y: 9 };
+    });
+    expect(hook.screenPoint('A', 'top')).toEqual({ x: 7, y: 9 });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.z).toBeCloseTo(3, 6);
+    // A face that does not exist never reaches the projector.
+    expect(hook.screenPoint('nope', 'top')).toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+
+  it('both return null with no projector registered, and after it is cleared', () => {
+    const hook = installTestHook(window);
+    expect(hook.screenOf({ x: 0, y: 0, z: 0 })).toBeNull();
+    expect(hook.screenPoint('A', 'top')).toBeNull();
+    setScreenPointProbe(() => ({ x: 1, y: 1 }));
+    expect(hook.screenOf({ x: 0, y: 0, z: 0 })).not.toBeNull();
+    setScreenPointProbe(null);
+    expect(hook.screenOf({ x: 0, y: 0, z: 0 })).toBeNull();
   });
 });

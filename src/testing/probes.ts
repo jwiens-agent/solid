@@ -1,7 +1,7 @@
 // Named test probes (PLAN T29, D66): a module registers a read-only function under a name and
 // tests call it through `__solid.probe(name, ...args)`. Later tasks register their own probes,
-// so none of them edits the test hook. Same gating as the hook: probes are only reachable
-// through `window.__solid`, which is installed only in test builds.
+// so none of them edits the test hook. Same availability as `window.__solid`: probes are only reachable
+// through it, and main.tsx installs it always.
 
 const probes = new Map<string, (...args: unknown[]) => unknown>();
 

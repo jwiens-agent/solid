@@ -115,4 +115,4 @@ remote, not in the main checkout).
 
 ## Exact-head CI results
 
-See the section appended below after my push (the head is the report commit).
+The exact-head CI result is in the PR's Verification section (https://github.com/jwiens-agent/solid/pull/44), not here.

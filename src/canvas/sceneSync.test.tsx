@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { PerspectiveCamera, Scene } from 'three';
+import { PerspectiveCamera, Scene, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as history from '../core/history';
 import { createContext } from '../core/context';
@@ -16,8 +16,8 @@ import { Legend } from './Legend';
 import {
   SURFACE_COLORS,
   SceneSync,
-  projectSurfaceCentre,
-  screenPoint,
+  projectToRect,
+  projectWorld,
   setScreenPointProbe,
 } from './sceneSync';
 import { drawBoxTool, resetDraw, getDrawState } from './tools/drawBox';
@@ -165,32 +165,75 @@ describe('SceneSync (AC1, AC3 colours)', () => {
   });
 });
 
-describe('screenPoint', () => {
-  it('projects a face centre into client coordinates', () => {
+describe('projectToRect and the registered projector', () => {
+  const rect = { left: 10, top: 20, width: 640, height: 360 };
+  // Non-default aspect, near, far and zoom, so the check is not an accident of the defaults.
+  function camera(): PerspectiveCamera {
+    const c = new PerspectiveCamera(37, rect.width / rect.height, 0.3, 60);
+    c.zoom = 1.6;
+    c.position.set(9, 7, 6);
+    c.up.set(0, 0, 1);
+    c.lookAt(2, 1.5, 1.2);
+    c.updateMatrixWorld();
+    c.updateProjectionMatrix();
+    return c;
+  }
+
+  it('matches Vector3.project within 0.5 px for a room corner', () => {
     setModel((m) => addRoom(m, box('A', 0)));
-    const camera = new PerspectiveCamera(45, 800 / 600, 0.1, 100);
-    camera.position.set(2, 1.5, 20);
-    camera.lookAt(2, 1.5, 0);
-    camera.updateMatrixWorld();
-    camera.updateProjectionMatrix();
+    const c = camera();
     const top = deriveSurfaces(getState().project.model).get('A:top')!;
-    const p = projectSurfaceCentre(top, camera, { left: 10, top: 20, width: 800, height: 600 });
-    expect(p!.x).toBeCloseTo(410, 3);
-    expect(p!.y).toBeCloseTo(320, 3);
-    // Behind the far plane or camera: null.
-    camera.position.set(2, 1.5, -20);
-    camera.lookAt(2, 1.5, -40);
-    camera.updateMatrixWorld();
-    expect(
-      projectSurfaceCentre(top, camera, { left: 0, top: 0, width: 800, height: 600 }),
-    ).toBeNull();
+    let checked = 0;
+    for (const corner of top.vertices) {
+      const ndc = new Vector3(corner.x, corner.y, corner.z).project(c);
+      expect(Math.abs(ndc.z)).toBeLessThanOrEqual(1);
+      const got = projectToRect(corner, c, rect);
+      expect(got).not.toBeNull();
+      expect(Math.abs(got!.x - (rect.left + ((ndc.x + 1) / 2) * rect.width))).toBeLessThan(0.5);
+      expect(Math.abs(got!.y - (rect.top + ((1 - ndc.y) / 2) * rect.height))).toBeLessThan(0.5);
+      checked++;
+    }
+    expect(checked).toBe(4);
   });
 
-  it('is null without a viewport and goes through the probe when one is set', () => {
-    expect(screenPoint('A', 'top')).toBeNull();
-    setScreenPointProbe((id, face) => ({ x: id.length, y: face.length }));
-    expect(screenPoint('A', 'top')).toEqual({ x: 1, y: 3 });
+  it('puts the aim point at the canvas centre whatever the zoom', () => {
+    const c = camera();
+    const p = projectToRect({ x: 2, y: 1.5, z: 1.2 }, c, rect)!;
+    expect(p.x).toBeCloseTo(rect.left + rect.width / 2, 3);
+    expect(p.y).toBeCloseTo(rect.top + rect.height / 2, 3);
+  });
+
+  it('is null beyond far, in front of near, and behind the camera', () => {
+    const c = camera();
+    const dir = new Vector3(2 - 9, 1.5 - 7, 1.2 - 6).normalize();
+    const at = (d: number) => ({ x: 9 + dir.x * d, y: 7 + dir.y * d, z: 6 + dir.z * d });
+    expect(projectToRect(at(10), c, rect)).not.toBeNull();
+    expect(projectToRect(at(61), c, rect)).toBeNull();
+    expect(projectToRect(at(0.1), c, rect)).toBeNull();
+    expect(projectToRect(at(-5), c, rect)).toBeNull();
+    expect(projectToRect({ x: NaN, y: 0, z: 0 }, c, rect)).toBeNull();
+  });
+
+  it('a point in front of the camera but off the canvas gives out-of-canvas coordinates', () => {
+    const c = camera();
+    const dir = new Vector3(2 - 9, 1.5 - 7, 1.2 - 6).normalize();
+    const side = new Vector3().crossVectors(dir, new Vector3(0, 0, 1)).normalize();
+    const p = projectToRect(
+      { x: 9 + dir.x * 10 + side.x * 8, y: 7 + dir.y * 10 + side.y * 8, z: 6 + dir.z * 10 },
+      c,
+      rect,
+    );
+    expect(p).not.toBeNull();
+    expect(p!.x < rect.left || p!.x > rect.left + rect.width).toBe(true);
+  });
+
+  it('projectWorld is null without a viewport and goes through the projector when one is set', () => {
+    const origin = { x: 0, y: 0, z: 0 };
+    expect(projectWorld(origin)).toBeNull();
+    setScreenPointProbe((p) => ({ x: p.x + 1, y: p.y + 2 }));
+    expect(projectWorld(origin)).toEqual({ x: 1, y: 2 });
     setScreenPointProbe(null);
+    expect(projectWorld(origin)).toBeNull();
   });
 });
 

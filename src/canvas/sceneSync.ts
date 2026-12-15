@@ -20,7 +20,7 @@ import {
 import type { SelectionItem } from '../core/state';
 import { getState, subscribe } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
-import type { FaceKey, SurfaceType } from '../model/types';
+import type { SurfaceType, Vec3 } from '../model/types';
 import { getDrawState, previewBox, subscribeDraw } from './tools/drawBox';
 import { getDragPreview, subscribeDrag } from './tools/select';
 
@@ -370,38 +370,35 @@ export interface ScreenPoint {
   y: number;
 }
 
-type ScreenProbe = (roomId: string, face: FaceKey) => ScreenPoint | null;
-let screenProbe: ScreenProbe | null = null;
+/** Maps a world point to page pixels through the drawn camera, or null (T29). */
+export type WorldProjector = (p: Vec3) => ScreenPoint | null;
+let worldProjector: WorldProjector | null = null;
 
-export function setScreenPointProbe(fn: ScreenProbe | null): void {
-  screenProbe = fn;
+/** The viewport registers its projector here on mount and clears it (null) on unmount. */
+export function setScreenPointProbe(fn: WorldProjector | null): void {
+  worldProjector = fn;
 }
 
-/** The projected centre of a face on screen, or null (no viewport, unknown face, behind the camera). */
-export function screenPoint(roomId: string, face: FaceKey): ScreenPoint | null {
-  return screenProbe ? screenProbe(roomId, face) : null;
+/** A world point on screen through the registered projector; null when no viewport is mounted. */
+export function projectWorld(p: Vec3): ScreenPoint | null {
+  return worldProjector ? worldProjector(p) : null;
 }
 
 const scratch = new Vector3();
 
-/** Projects the centre of a surface through `camera` to client coordinates inside `rect`. */
-export function projectSurfaceCentre(
-  s: Surface,
+/**
+ * Projects a world point through `camera` (matrices already up to date) to client coordinates
+ * inside `rect`. Null when the result is not finite or NDC z is outside [-1, 1] (behind the
+ * camera, or beyond near or far).
+ */
+export function projectToRect(
+  p: Vec3,
   camera: PerspectiveCamera,
   rect: { left: number; top: number; width: number; height: number },
 ): ScreenPoint | null {
-  const n = s.vertices.length;
-  if (n === 0) return null;
-  let x = 0;
-  let y = 0;
-  let z = 0;
-  for (const v of s.vertices) {
-    x += v.x;
-    y += v.y;
-    z += v.z;
-  }
-  scratch.set(x / n, y / n, z / n).project(camera);
-  if (!Number.isFinite(scratch.x) || scratch.z > 1) return null;
+  scratch.set(p.x, p.y, p.z).project(camera);
+  if (!Number.isFinite(scratch.x) || !Number.isFinite(scratch.y)) return null;
+  if (!Number.isFinite(scratch.z) || scratch.z < -1 || scratch.z > 1) return null;
   return {
     x: rect.left + ((scratch.x + 1) / 2) * rect.width,
     y: rect.top + ((1 - scratch.y) / 2) * rect.height,
