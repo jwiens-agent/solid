@@ -175,10 +175,27 @@ function planSnap(
     const key = keyOf(members);
     setOfFace.set(surfaceId(id, face), key);
     if (!sets.has(key)) {
+      // F1: the reference plane is the set's lowest member plane (ties: smallest room id, then
+      // face), so the line and the displacement do not depend on which member was selected.
+      let rep = members[0]!;
+      let repPlane = Infinity;
+      for (const x of members) {
+        const r = roomOf(model, x.roomId);
+        if (!r) continue;
+        const plane = faceBounds(r, x.face).plane;
+        const better =
+          plane < repPlane ||
+          (plane === repPlane &&
+            (x.roomId < rep.roomId || (x.roomId === rep.roomId && x.face < rep.face)));
+        if (better) {
+          rep = x;
+          repPlane = plane;
+        }
+      }
       sets.set(key, {
         members,
-        rep: { roomId: id, face },
-        target: nearestGridLine(faceBounds(room, face).plane, g),
+        rep: { roomId: rep.roomId, face: rep.face },
+        target: nearestGridLine(repPlane, g),
         axis: AXES.findIndex((a) => a.includes(face)),
       });
     }
