@@ -77,7 +77,7 @@ describe('default bindings (AC5)', () => {
     'nudge.leftLarge': ['Shift+ArrowLeft'],
     'nudge.rightLarge': ['Shift+ArrowRight'],
     'selection.selectRoom': ['s r'],
-    'selection.clear': ['Escape'],
+    'selection.stepUp': ['Escape'], // D53: Esc moved from selection.clear (P2-R1.8)
     'grid.toggleSnap': ['g s'],
     'units.toggle': ['u t'],
     'keymap.openManager': ['k m'],

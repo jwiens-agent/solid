@@ -1,5 +1,5 @@
-// The select tool (PLAN §3.6, R5.5, R5.6). A click selects the surface under it, Shift-click
-// toggles it, and a click on empty space clears (Shift-click on empty space keeps the selection,
+// The select tool (PLAN §3.6, R5.6, P2-R1). A click runs `selection.pick`: an unselected room is
+// selected as a whole, a surface of a selected room alone (D52). A click on empty space clears (Shift-click on empty space keeps the selection,
 // P1). Dragging a surface that is itself selected pushes it along its normal: the pointer ray is
 // projected onto the face's normal line, the live preview is a model computed with `pushFace`
 // that never enters the store, and release runs one `surface.push`. Esc abandons the drag and
@@ -196,8 +196,8 @@ export const selectTool: Tool = {
     const hit = pickAt(e.x, e.y);
     if (hit) {
       registry.run(
-        'selection.selectSurface',
-        { roomId: hit.roomId, face: hit.face, toggle: e.shiftKey },
+        'selection.pick',
+        { roomId: hit.roomId, face: hit.face, shift: e.shiftKey },
         'mouse',
       );
     } else if (!e.shiftKey) {

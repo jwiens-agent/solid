@@ -260,8 +260,8 @@ describe('manager behaviour', () => {
 
   it('a removed Esc shortcut comes back with that command Reset, and the hint says so', () => {
     render(<ShortcutManager />);
-    const esc = { command: 'selection.clear' }; // the real command with a default Esc (T12)
-    const name = 'Clear selection';
+    const esc = { command: 'selection.stepUp' }; // the real command with a default Esc (T30, D53)
+    const name = 'Step selection up';
     fireEvent.click(screen.getByRole('button', { name: `Remove Escape from ${name}` }));
     expect(chip(esc!.command, 'Escape')).toBeNull();
     fireEvent.click(within(row(esc!.command)).getByRole('button', { name: /^Add a shortcut to/ }));

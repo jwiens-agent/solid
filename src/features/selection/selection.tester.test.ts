@@ -57,7 +57,8 @@ describe('T12 tester: selection commands', () => {
   });
   it('registers the default keys from the plan', () => {
     const keys = (id: string) => registry.get(id)?.defaultKeys;
-    expect(keys('selection.clear')).toEqual(['Escape']);
+    expect(keys('selection.clear')).toBeUndefined(); // D53: Esc moved to stepUp
+    expect(keys('selection.stepUp')).toEqual(['Escape']);
     expect(keys('selection.selectRoom')).toEqual(['s r']);
   });
 });
