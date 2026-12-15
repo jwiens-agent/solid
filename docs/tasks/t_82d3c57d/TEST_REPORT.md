@@ -112,3 +112,6 @@ Commands and results:
 
 ### Notes on the handoff
 Followable as written. The handoff table says the Q25 partners include B:east-Thin:west; confirmed. Thin ends at [5.8,6.8] (its east face keeps 6.8).
+
+### Merge of main (T33)
+T33 (PR #48) merged into main as a949186 during this round. I merged origin/main into the branch (normal merge, no conflicts, no package changes). On the merged tree: full unit suite 127 files, 2119 tests pass; `npm run build` ok; Chromium `e2e/grid-snap.spec.ts` 4 pass and `e2e/ortho.tester.spec.ts` (1280 px toolbar fit with the Snap selection to grid button) 1 pass. (An earlier batch run left a stale preview server on port 4173; I stopped it and the specs ran clean.)
