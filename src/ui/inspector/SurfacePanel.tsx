@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { surfaceName } from '../../model/names';
 import { SURFACE_TYPES } from '../../model/room';
-import type { Partner, Surface } from '../../model/surfaces';
+import type { Partner, Surface, SurfaceSet } from '../../model/surfaces';
 import { formatArea, type UnitSystem } from '../../model/units';
 import type { Room, SurfaceType } from '../../model/types';
 import styles from '../Inspector.module.css';
+import { PartsList } from './PartsList';
 import { runFromInspector } from './run';
 import {
   TYPE_LABEL,
@@ -22,9 +23,11 @@ interface Props {
   surface: Surface;
   rooms: readonly Room[];
   system: UnitSystem;
+  /** All derived surfaces, for the parts list (T35). */
+  set: SurfaceSet;
 }
 
-export function SurfacePanel({ surface: s, rooms, system }: Props) {
+export function SurfacePanel({ surface: s, rooms, system, set }: Props) {
   const [error, setError] = useState<string | null>(null);
   const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name ?? id;
   const room = rooms.find((r) => r.id === s.roomId);
@@ -127,6 +130,7 @@ export function SurfacePanel({ surface: s, rooms, system }: Props) {
           </ul>
         </div>
       )}
+      <PartsList surface={s} set={set} rooms={rooms} system={system} />
       <details data-testid="geometry">
         <summary>Geometry</summary>
         <p data-testid="geometry-normal">Outward normal: {normalLabel(s.face)}</p>

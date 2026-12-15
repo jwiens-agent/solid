@@ -30,7 +30,13 @@ export function Inspector() {
           <RoomFields key={room.id} room={room} system={system} />
           {item.kind === 'room' && <SurfacesTable room={room} surfaces={surfaces} />}
           {surface && (
-            <SurfacePanel key={surface.id} surface={surface} rooms={model.rooms} system={system} />
+            <SurfacePanel
+              key={surface.id}
+              surface={surface}
+              rooms={model.rooms}
+              system={system}
+              set={surfaces}
+            />
           )}
         </>
       ) : (
