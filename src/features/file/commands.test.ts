@@ -307,7 +307,15 @@ describe('file.save', () => {
 
 describe('file.new (AC5, AC9)', () => {
   it('starts an empty model with settings from the prefs, not from the opened file', () => {
-    initStore(initialStateFromPrefs({ units: 'IP', gridSize: 0.3048, snap: true, gestures: {} }));
+    initStore(
+      initialStateFromPrefs({
+        units: 'IP',
+        gridSize: 0.3048,
+        snap: true,
+        projection: 'perspective',
+        gestures: {},
+      }),
+    );
     resetDirty();
     run('file.open', { text: SI_FILE });
     expect(getState().project.settings.units).toBe('SI');
@@ -326,7 +334,15 @@ describe('file.new (AC5, AC9)', () => {
   });
 
   it('takes units, grid size and snap from prefs that differ from the built-ins (R6.3, D24)', () => {
-    initStore(initialStateFromPrefs({ units: 'SI', gridSize: 0.5, snap: false, gestures: {} }));
+    initStore(
+      initialStateFromPrefs({
+        units: 'SI',
+        gridSize: 0.5,
+        snap: false,
+        projection: 'perspective',
+        gestures: {},
+      }),
+    );
     resetDirty();
     const IP_FILE = toProjectJson({
       model: fixtures.F1(),

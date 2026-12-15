@@ -10,7 +10,7 @@ import styles from './Toolbar.module.css';
  * but its button still works (it has data-unavailable, not the disabled attribute, so clicks reach the registry): it runs, and the status bar says "not available".
  */
 export function Toolbar() {
-  useAppState((s) => s); // enabled states depend on the state and the history
+  const state = useAppState((s) => s); // enabled states depend on the state and the history
   const table = useSyncExternalStore(bindings.subscribe, () => bindings.table());
   const entries = registry
     .list()
@@ -32,6 +32,7 @@ export function Toolbar() {
           {group.map((c) => {
             const keys = table.forCommand(c.id).map(formatSequence);
             const enabled = registry.isEnabled(c.id);
+            const pressed = c.toolbar?.pressed?.(state);
             return (
               <button
                 key={c.id}
@@ -40,10 +41,11 @@ export function Toolbar() {
                 data-command={c.id}
                 data-unavailable={!enabled}
                 aria-disabled={!enabled}
+                aria-pressed={pressed}
                 title={keys.length > 0 ? `${c.name} (${keys.join(', ')})` : c.name}
                 onClick={() => registry.run(c.id, undefined, 'toolbar')}
               >
-                {c.toolbar?.icon ?? c.name}
+                {c.toolbar?.label?.(state) ?? c.toolbar?.icon ?? c.name}
               </button>
             );
           })}
