@@ -47,3 +47,6 @@ Fix wanted: make the toolbar fit at 1280 px (wrap, shrink, or shorter label), an
 
 ## Exact-head CI
 (see end of file)
+
+Head 0e86c7c (developer 11e7f82 plus my tester spec and report). Developer head 11e7f82 alone: `ci` run 49465016713 success.
+Run 49466497044, job `ci`: failure, 7m33s (under 8.5 min). Unit 118 files / all tests pass; Firefox 218 passed, 1 failed; Chrome 218 passed, 1 failed. The single failure in each is my `e2e/ortho.tester.spec.ts` ("page is wider than the window by this many px"), the toolbar overflow defect above. No other spec failed, including Firefox.
