@@ -162,33 +162,110 @@ const AXES: readonly (readonly [FaceKey, FaceKey])[] = [
   ['bottom', 'top'],
 ];
 
+interface RoomMove {
+  roomId: string;
+  face: FaceKey;
+  target: number;
+  /** The original partner set (R5.8); used to name blockers. */
+  members: { roomId: string; face: FaceKey }[];
+}
+
+/**
+ * The rooms whose clamp stopped a move: members of its original partner set that the move would
+ * shrink and that already sit at their minimum size on the moved axis. `dir` is +1 or -1, the
+ * way the plane still has to go.
+ */
+function blockersOf(model: Model, mv: RoomMove, dir: 1 | -1, g: number): string[] {
+  const names: string[] = [];
+  for (const m of mv.members) {
+    const r = roomOf(model, m.roomId);
+    if (!r || normalSign(m.face) * dir > 0) continue; // this face grows: it cannot be the clamp
+    const dim =
+      m.face === 'east' || m.face === 'west'
+        ? 'width'
+        : m.face === 'north' || m.face === 'south'
+          ? 'depth'
+          : 'height';
+    if (r[dim] <= g + ON_GRID_TOLERANCE) names.push(r.name);
+  }
+  if (names.length === 0 && mv.members[0]) {
+    const r = roomOf(model, mv.members[0].roomId);
+    if (r) names.push(r.name);
+  }
+  return names;
+}
+
 /**
  * D58, rooms: every face of every room goes to its nearest grid line through `pushFace`. If a room's
  * two faces on one axis would land on the same line, the upper one goes one grid step above the
- * lower. Faces that would grow the room move first, so a thin room is never clamped on the way.
+ * lower.
+ *
+ * The result does not depend on the order of `roomIds` (AC3, Q25): all targets and partner sets
+ * come from the ORIGINAL model. The moves then run per axis, planes moving up from the highest
+ * down and planes moving down from the lowest up, so a selected neighbour is never in the way;
+ * a few more passes settle anything left. Only a room whose clamp leaves a face off its target is
+ * named in `blockedBy`, judged on the final model.
  */
 export function snapRoomsToGrid(model: Model, roomIds: readonly string[], g: number): SnapResult {
   checkGrid(g);
-  const blocked = new Set<string>();
-  let m = model;
-  for (const id of roomIds) {
-    const start = roomOf(m, id);
-    if (!start) continue;
+  const original = deriveSurfaces(model);
+  const moves: RoomMove[] = [];
+  for (const id of new Set(roomIds)) {
+    const room = roomOf(model, id);
+    if (!room) continue;
     for (const [lowFace, highFace] of AXES) {
-      const room = roomOf(m, id);
-      if (!room) break;
-      const oldLo = faceBounds(room, lowFace).plane;
-      const oldHi = faceBounds(room, highFace).plane;
-      const lo = nearestGridLine(oldLo, g);
-      let hi = nearestGridLine(oldHi, g);
+      const lo = nearestGridLine(faceBounds(room, lowFace).plane, g);
+      let hi = nearestGridLine(faceBounds(room, highFace).plane, g);
       if (hi <= lo) hi = round6(lo + g);
-      const moves: { face: FaceKey; target: number; grows: boolean }[] = [
-        { face: lowFace, target: lo, grows: lo < oldLo },
-        { face: highFace, target: hi, grows: hi > oldHi },
-      ];
-      moves.sort((a, b) => Number(b.grows) - Number(a.grows));
-      for (const mv of moves) m = pushFaceTo(m, id, mv.face, mv.target, g, blocked);
+      for (const [face, target] of [
+        [lowFace, lo],
+        [highFace, hi],
+      ] as const) {
+        const members = partnerSet(original, id, face).map((x) => ({
+          roomId: x.roomId,
+          face: x.face,
+        }));
+        // One move per selected face. A shared wall usually moves with its partner on the first
+        // push; if a move on another axis has since ended the overlap, this face still gets its own.
+        moves.push({ roomId: id, face, target, members });
+      }
     }
+  }
+
+  let m = model;
+  const planeOf = (mv: RoomMove): number | undefined => {
+    const r = roomOf(m, mv.roomId);
+    return r ? faceBounds(r, mv.face).plane : undefined;
+  };
+  const axisOf = (f: FaceKey) => AXES.findIndex((a) => a.includes(f));
+  for (let pass = 0; pass < moves.length + 4; pass++) {
+    let changed = false;
+    for (let axis = 0; axis < AXES.length; axis++) {
+      const here: { mv: RoomMove; plane: number }[] = [];
+      for (const mv of moves) {
+        const plane = planeOf(mv);
+        if (axisOf(mv.face) === axis && plane !== undefined) here.push({ mv, plane });
+      }
+      const up = here.filter((x) => x.mv.target > x.plane).sort((a, b) => b.plane - a.plane);
+      const down = here.filter((x) => x.mv.target < x.plane).sort((a, b) => a.plane - b.plane);
+      for (const { mv } of [...up, ...down]) {
+        const plane = planeOf(mv);
+        if (plane === undefined) continue;
+        const distance = round6((mv.target - plane) * normalSign(mv.face));
+        if (distance === 0) continue;
+        const next = pushFace(m, mv.roomId, mv.face, distance, g);
+        if (next !== m) changed = true;
+        m = next;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const blocked = new Set<string>();
+  for (const mv of moves) {
+    const plane = planeOf(mv);
+    if (plane === undefined || plane === mv.target) continue;
+    for (const n of blockersOf(m, mv, mv.target > plane ? 1 : -1, g)) blocked.add(n);
   }
   return { model: m, blockedBy: [...blocked] };
 }

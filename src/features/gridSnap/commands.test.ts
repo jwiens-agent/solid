@@ -133,6 +133,111 @@ describe('selection.snapToGrid', () => {
   });
 });
 
+// D58, AC3, Q25: the result must not depend on the order the rooms were selected in.
+describe('selection order does not matter (D58, AC3, Q25)', () => {
+  const box = (id: string, x: number, width: number, y = 0, depth = 3) =>
+    room(id, x, width, { y, depth });
+  const planes = (ids: string[]) =>
+    Object.fromEntries(
+      ids.map((id) => {
+        const r = find(id);
+        return [id, { x: [r.x, r.x + r.width], y: [r.y, r.y + r.depth] }];
+      }),
+    );
+  const partnersOf = (surface: string) =>
+    deriveSurfaces(getState().project.model)
+      .get(surface)!
+      .partners.map((p) => p.surfaceId);
+
+  function check(
+    rooms: ReturnType<typeof room>[],
+    g: number,
+    order: string[],
+    expected: Record<string, { x: number[]; y: number[] }>,
+    sharedWalls: [string, string][],
+  ) {
+    start(rooms, true, g);
+    createContext().setSelection(order.map(R));
+    expect(run('selection.snapToGrid')).toEqual({ ran: true });
+    expect(planes(Object.keys(expected))).toEqual(expected);
+    for (const [a, b] of sharedWalls) expect(partnersOf(a)).toEqual([b]);
+    expect(notify).not.toHaveBeenCalled();
+    expect(checkSurfaceInvariants(getState().project.model)).toEqual([]);
+    expect(history.undoDepth()).toBe(1);
+    const after = getState().project.model;
+    expect(run('selection.snapToGrid')).toEqual({ ran: true });
+    expect(getState().project.model).toBe(after);
+    expect(history.undoDepth()).toBe(1);
+    expect(notify).not.toHaveBeenCalled();
+    run('edit.undo');
+    expect(history.canUndo()).toBe(false);
+  }
+
+  const orders = [
+    ['A', 'B', 'C'],
+    ['C', 'B', 'A'],
+    ['B', 'A', 'C'],
+    ['B', 'C', 'A'],
+  ];
+
+  it.each(orders)('chain A[0,4.6] B[4.6,5.6] C[5.6,6.6] on 1 m, order %s,%s,%s', (...order) => {
+    check(
+      [box('A', 0, 4.6), box('B', 4.6, 1), box('C', 5.6, 1)],
+      1,
+      order,
+      {
+        A: { x: [0, 5], y: [0, 3] },
+        B: { x: [5, 6], y: [0, 3] },
+        C: { x: [6, 7], y: [0, 3] },
+      },
+      [
+        ['A:east', 'B:west'],
+        ['B:east', 'C:west'],
+      ],
+    );
+  });
+
+  it.each([
+    ['A', 'B'],
+    ['B', 'A'],
+  ])('overlapping y extents keep the shared wall, order %s,%s', (...order) => {
+    check(
+      [box('A', 0, 4.6, 0.6, 2), box('B', 4.6, 1.2, 0.7, 0.2)],
+      1,
+      order,
+      { A: { x: [0, 5], y: [1, 3] }, B: { x: [5, 6], y: [1, 2] } },
+      [['A:east', 'B:west']],
+    );
+  });
+
+  it.each(orders.map((o) => o))('a 0.5 m closet on a 0.5 m grid, order %s,%s,%s', (...order) => {
+    check(
+      [box('A', 0.1, 3.1), box('B', 3.2, 0.5), box('C', 3.7, 3)],
+      0.5,
+      order,
+      {
+        A: { x: [0, 3], y: [0, 3] },
+        B: { x: [3, 3.5], y: [0, 3] },
+        C: { x: [3.5, 6.5], y: [0, 3] },
+      },
+      [
+        ['A:east', 'B:west'],
+        ['B:east', 'C:west'],
+      ],
+    );
+  });
+
+  it('a room that clamped nothing is not named; the unselected thin room is', () => {
+    start([box('A', 0, 4.6), box('B', 4.6, 1), box('Thin', 5.6, 1.2)], true, 1);
+    createContext().setSelection([R('B'), R('A')]);
+    run('selection.snapToGrid');
+    expect(notify).toHaveBeenCalledTimes(1);
+    const text = String(notify.mock.calls[0]![0]);
+    expect(text).toContain('Thin');
+    expect(text).not.toMatch(/\bA\b/);
+  });
+});
+
 describe('default binding (D63, Q31)', () => {
   it('maps Ctrl+Shift+G to selection.snapToGrid with no conflict and no reserved chord', () => {
     expect(registry.get('selection.snapToGrid')?.defaultKeys).toEqual(['Ctrl+Shift+G']);

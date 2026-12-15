@@ -74,3 +74,36 @@ Also pass: `e2e/edit-surface.spec.ts`, `e2e/keyboard.spec.ts`, `e2e/commands.spe
 - Nothing to move: no undo step, no message. Empty selection: command disabled.
 - Thin room (< half a step): ends exactly one step thick.
 - Clamp (neighbour too thin): face stops short, status message names the neighbour.
+
+## Round 1
+
+Fixes the architect's round-0 findings (PR #47 comment). Setup as before: `npm ci` inside your scratch copy only.
+
+### 1. `snapRoomsToGrid` does not depend on selection order (D58, AC3, Q25)
+
+Targets and partner sets come from the original model; moves run per axis (planes going up from the highest down, planes going down from the lowest up), then settle in a few more passes. Blockers are judged on the final model. Unit tests: `src/features/gridSnap/commands.test.ts`, describe "selection order does not matter" (run it with `npx vitest run src/features/gridSnap`).
+
+Probe through the registered `selection.snapToGrid` command, each in BOTH selection orders (also B,A,C and B,C,A for the chain). Expected in every order: no notice, `history.undoDepth()` = 1, partners kept, a second run is a no-op with no new undo step.
+
+| Case | Grid | Rooms (x, or x and y) | Expected |
+| --- | --- | --- | --- |
+| Chain | 1 m | A [0,4.6], B [4.6,5.6], C [5.6,6.6] | A [0,5], B [5,6], C [6,7]; A:east-B:west and B:east-C:west partners |
+| Overlapping y | 1 m | A x [0,4.6] y [0.6,2.6]; B x [4.6,5.8] y [0.7,0.9] | A x [0,5] y [1,3]; B x [5,6] y [1,2]; A:east-B:west partners |
+| Closet | 0.5 m | A [0.1,3.2], B [3.2,3.7], C [3.7,6.7] | A [0,3], B [3,3.5], C [3.5,6.5]; both walls shared |
+
+Also: the Q25 unselected-blocker test ("the clamp case ...") still passes; a thin unselected room still produces the notice naming it, and a room that clamped nothing (A) is not named.
+
+Mutation checks (the developer did not run these; the tester records them): (a) read targets from the partially updated model, room by room: the chain and y-overlap regressions fail in the A,B,C order; (b) add every selected room to the blocker list: the "no notice" assertions fail; (c) rooms moved in selection order without the up/down ordering: expect the chain case to fail.
+
+### 2. AC6 e2e "off-grid room" starts from an off-grid corner
+
+`e2e/grid-snap.spec.ts` "an off-grid room comes back onto the grid with one arrow press": snap-off nudges put the corner at 0.3048 m, `prefs.apply` sets the grid to 0.5 m, the test asserts `!onGrid(x)` and `!onGrid(y)` (the precondition), then one `ArrowRight` gives x exactly 0.5, one `ArrowUp` gives y exactly 0.5 in that direction, a second `ArrowRight` gives 1.0.
+Run: `npx playwright test --project=chromium e2e/grid-snap.spec.ts` (4 passed). Mutation: start the room on-grid (skip the snap-off nudges): the precondition assertion fails with "precondition: x=... must be off the grid".
+
+### 3. Extras
+
+- `src/model/gridSnap.test.ts`: D56 boundary (1e-6 on, 2e-6 off).
+- `src/model/p2.random.test.ts`: the checks now also run for steps that record no undo step. Run `P2_RANDOM_SEEDS=500 npx vitest run src/model/p2.random.test.ts` (1001 tests pass).
+- Run in a sandbox with little free memory the browser may crash ("Target crashed"); rerun the spec.
+
+Full suite: `npm test`; expected: 120 files, 2029 tests pass.

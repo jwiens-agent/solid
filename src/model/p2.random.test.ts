@@ -290,12 +290,13 @@ function runCase(startName: keyof typeof STARTS, seed: number): void {
       fail(label, seed, steps, i, `threw ${(e as Error).message}`);
     }
     const now = getState().project.model;
+    // A step that records no undo step must not change the model, but its checks still run below.
     if (history.undoDepth() === depth) {
       if (now !== model) fail(label, seed, steps, i, 'no undo step recorded but the model changed');
-      continue;
+    } else {
+      if (history.undoDepth() !== depth + 1) fail(label, seed, steps, i, 'more than one undo step');
+      recorded.push({ before, after: derived(), model });
     }
-    if (history.undoDepth() !== depth + 1) fail(label, seed, steps, i, 'more than one undo step');
-    recorded.push({ before, after: derived(), model });
     const violations = checkSurfaceInvariants(now);
     if (violations.length > 0) fail(label, seed, steps, i, violations.join('; '));
 

@@ -186,3 +186,13 @@ describe('a surface drag already ends on absolute grid lines (T32 build step 5, 
     }
   });
 });
+
+describe('D56 tolerance boundary', () => {
+  it('counts a value exactly 1e-6 m from a line as on the grid, and 2e-6 m as off', () => {
+    expect(isOnGrid(3.000001, 1)).toBe(true);
+    expect(isOnGrid(2.999999, 1)).toBe(true);
+    expect(isOnGrid(3.000002, 1)).toBe(false);
+    expect(isOnGrid(2.999998, 1)).toBe(false);
+    expect(isOnGrid(0.304802, 0.304801)).toBe(true);
+  });
+});

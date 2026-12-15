@@ -10,12 +10,13 @@ With snapping on, arrow keys now move things **onto the next grid line**, not ju
 npm run dev
 ```
 
-1. Draw a room, then set its width to 4.1 m in the Inspector. Select the room, press `→` with snapping on: it moves to the next grid line.
+1. Draw a room. Press `g` then `s` to turn snapping off, select the room, press `→` and `↑` once each: it moves exactly one step (0.3048 m, a corner off the 0.5 m lines). Open Preferences and set the grid size to 0.5 m with snapping on. Press `→` once: x goes exactly to 0.5. Press `↑` once: y goes to the next 0.5 m line in that direction. The next `→` moves a full 0.5 m.
 2. Select the room's east wall, press `→`: the wall goes to the next line, then a full step each press. `Shift+→` goes ten lines.
 3. Draw two rooms touching at an off-grid wall, select both (`Ctrl+A`), press `Ctrl+Shift+G`: every face is on a line, and the wall is still shared (select it: the Inspector shows the partner).
 4. Press `Ctrl+Z`: both rooms go back in one step.
 5. Press `g s` to turn snapping off, select a room, press `→`: it moves exactly one step. Snap selection to grid still works with snapping off.
 6. If a neighbour is too thin to give way, the face stops short and the status bar names that room.
+7. Select several rooms in a row that share walls at off-grid positions (for example three side by side, 4.6 / 1 / 1 m wide, grid 1 m) and press `Ctrl+Shift+G`: all land on lines whatever order you selected them in, walls stay shared, no message, one `Ctrl+Z` undoes it.
 
 ## Files worth reading, in order
 
@@ -30,4 +31,4 @@ npm run dev
 
 - The drag code (`src/canvas/**`) was not changed (T33 owns it); it already ends on lines.
 - Firefox e2e is covered only by CI, not run in my sandbox.
-- A multi-room group snap uses one delta for the whole group (Q21), so rooms that were off-grid relative to each other stay that way when nudging. Snap selection to grid fixes each room.
+- A multi-room group nudge uses one delta for the whole group (Q21), so rooms that were off-grid relative to each other stay that way when nudging. Snap selection to grid fixes each room.

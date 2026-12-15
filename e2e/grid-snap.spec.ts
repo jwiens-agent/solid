@@ -87,25 +87,34 @@ test.describe('nudge and drag land on grid lines (P2-R6)', () => {
 
   test('an off-grid room comes back onto the grid with one arrow press', async () => {
     const g = (await settings(page)).gridSize;
-    // Make it off-grid the way the plan says: a size change, then a nudge with snapping off.
-    await runCommand(page, 'room.setSize', { roomId: A, width: 4.1 });
+    // Snapping off: one press moves exactly one step (P2-7), so the corner leaves 0 by one g.
     await setSnap(page, false);
     await pickRoom(page, A);
+    const y0 = (await room(page, A)).y;
     await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await room(page, A)).x).toBeCloseTo(g, 6);
-    // Snapping off moved exactly one step (P2-7). Now push it off the lines and snap back.
-    await runCommand(page, 'room.setSize', { roomId: A, width: 4.1 });
-    await setSnap(page, true);
-    await runCommand(page, 'selection.snapToGrid');
-    const before = await room(page, A);
-    expect(onGrid(before.x, g)).toBe(true);
-    await runCommand(page, 'room.setSize', { roomId: A, depth: 3.1 });
-    // A room whose corner is off a line: one press lands it on one.
-    await runCommand(page, 'selection.selectRoom');
     await page.keyboard.press('ArrowUp');
-    await expect.poll(async () => onGrid((await room(page, A)).y, g)).toBe(true);
+    await expect.poll(async () => (await room(page, A)).x).toBeCloseTo(g, 6);
+    await expect.poll(async () => Math.abs((await room(page, A)).y - y0)).toBeCloseTo(g, 6);
+    const dir = (await room(page, A)).y > y0 ? 1 : -1;
+    // A grid-size change makes that corner genuinely off the lines (a size change or a snap-off
+    // nudge from 0 never can). With 0.5 m lines the corner sits about 0.2 m from the nearest one.
+    const g2 = 0.5;
+    await runCommand(page, 'prefs.apply', { gridSize: g2, snap: true });
+    await expect.poll(async () => (await settings(page)).gridSize).toBe(g2);
+    expect((await settings(page)).snap).toBe(true);
+    const before = await room(page, A);
+    expect(onGrid(before.x, g2), `precondition: x=${before.x} must be off the grid`).toBe(false);
+    expect(onGrid(before.y, g2), `precondition: y=${before.y} must be off the grid`).toBe(false);
+    // One real press per axis lands exactly on the next line in that direction (D56).
     await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await room(page, A)).x).toBeCloseTo(before.x + g, 6);
+    await expect.poll(async () => (await room(page, A)).x).toBeCloseTo(0.5, 6);
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(async () => (await room(page, A)).y).toBeCloseTo(dir * 0.5, 6);
+    // From a line, the next press is a full step (D56).
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await room(page, A)).x).toBeCloseTo(1, 6);
+    await runCommand(page, 'prefs.apply', { gridSize: g });
+    await expect.poll(async () => (await settings(page)).gridSize).toBe(g);
   });
 
   test('with snapping off (g s) a nudge moves exactly one step', async () => {
