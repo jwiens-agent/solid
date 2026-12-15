@@ -49,3 +49,4 @@ E2E (`npx playwright test --project=chromium e2e/room-first.spec.ts`; Firefox vi
 Mutations to record: (a) in `dropShadowedDefaults` change `filter((x) => !hasStored(x))` to all commands: cases 5 and 2 fail; (b) make the build call `stored.save(...)` after dropping: case 1 (setItem count) fails.
 
 Also in this round: the AC7 pick-time bound is 10 ms only for the `firefox` project (2 ms elsewhere), and the check prints "whole-handler median". Mutation 3 above now says the SECOND `clickAt`.
+Pick-time bound by project: chromium 2 ms (local), chrome 4 ms (the CI runner measured a whole-handler median of 2.00 ms on head 050ee5b, so a strict 2 ms failed there), firefox 10 ms (whole-millisecond timer). The 2 ms raycast bound is asserted by the unit test.
