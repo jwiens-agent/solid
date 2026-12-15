@@ -1,0 +1,84 @@
+// PartsList (PLAN T35 AC 3, D64): rows, total, the overlap note, and display sums in IP and SI.
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { surfaceParts } from '../../model/parts';
+import { box, modelOf } from '../../model/testFixtures';
+import { deriveSurfaces } from '../../model/surfaces';
+import type { FaceKey, Room } from '../../model/types';
+import type { UnitSystem } from '../../model/units';
+import { OVERLAP_NOTE, PartsList, displayAreas } from './PartsList';
+
+afterEach(cleanup);
+
+function show(rooms: Room[], roomId: string, face: FaceKey, system: UnitSystem) {
+  const set = deriveSurfaces(modelOf(...rooms));
+  const surface = set.get(`${roomId}:${face}`)!;
+  render(<PartsList surface={surface} set={set} rooms={rooms} system={system} />);
+  return { surface, set };
+}
+const num = (t: string | null) => parseFloat((t ?? '').replace(/[^\d.-]/g, ''));
+const areas = () => screen.getAllByTestId('part-area').map((e) => e.textContent);
+
+describe('PartsList', () => {
+  const rooms = [box(0, 0, 4, 3, 0, 3, 'A'), box(4, 1, 4, 1, 0, 3, 'B')];
+
+  it('lists a Surface part naming the partner and an Outdoors part, with the total', () => {
+    show(rooms, 'A', 'east', 'si');
+    const rows = screen.getAllByTestId('part-row');
+    expect(rows.map((r) => r.getAttribute('data-part-index'))).toEqual(['0', '1']);
+    expect(within(rows[0]!).getByTestId('part-boundary').textContent).toBe('Surface');
+    expect(within(rows[0]!).getByTestId('part-partner').textContent).toBe('B · Wall 4');
+    expect(areas()).toEqual(['3.00 m²', '6.00 m²']);
+    expect(within(rows[1]!).getByTestId('part-boundary').textContent).toBe('Outdoors');
+    expect(screen.getByTestId('parts-total-value').textContent).toBe('9.00 m²');
+    expect(screen.queryByTestId('parts-note')).toBeNull();
+  });
+
+  it('shows one part for a lone surface', () => {
+    show([box(0, 0, 4, 3, 0, 3, 'A')], 'A', 'bottom', 'si');
+    expect(screen.getAllByTestId('part-row')).toHaveLength(1);
+    expect(screen.getByTestId('part-boundary').textContent).toBe('Ground');
+  });
+
+  it('shows the overlap note instead of the total when partners overlap', () => {
+    show(
+      [box(0, 0, 4, 6, 0, 3, 'A'), box(4, 0, 4, 3, 0, 3, 'B'), box(4, 2, 4, 3, 0, 3, 'C')],
+      'A',
+      'east',
+      'si',
+    );
+    expect(screen.getByTestId('parts-note').textContent).toBe(OVERLAP_NOTE);
+    expect(screen.queryByTestId('parts-total')).toBeNull();
+    expect(areas()).toEqual(['9.00 m²', '9.00 m²', '3.00 m²']);
+  });
+
+  it.each(['ip', 'si'] as const)(
+    'displayed parts sum to the displayed area within one last digit (%s)',
+    (system) => {
+      // Awkward sizes so each part rounds the wrong way when rounded on its own.
+      for (let i = 1; i <= 40; i++) {
+        const w = 0.3048 * (1 + i * 0.137);
+        const set = deriveSurfaces(
+          modelOf(
+            box(0, 0, 4, 3 + i * 0.0173, 0, 3.111, 'A'),
+            box(4, 0.4 + i * 0.0031, 4, w, 0, 3.111, 'B'),
+            box(4, 2 + i * 0.0021, 4, 0.37 + i * 0.011, 0, 3.111, 'C'),
+          ),
+        );
+        const surface = set.get('A:east')!;
+        const result = surfaceParts(surface, set);
+        if (result.overlapping) continue;
+        const shown = displayAreas(result, surface.area, system);
+        const total = num(shown.total);
+        const sumShown = shown.parts.reduce((a, t) => a + num(t), 0);
+        expect(Math.abs(sumShown - total)).toBeLessThanOrEqual(0.01 + 1e-9);
+      }
+    },
+  );
+
+  it('IP areas are in ft²', () => {
+    show(rooms, 'A', 'east', 'ip');
+    expect(areas().every((t) => t!.endsWith('ft²'))).toBe(true);
+    expect(screen.getByTestId('parts-total-value').textContent).toMatch(/ft²$/);
+  });
+});

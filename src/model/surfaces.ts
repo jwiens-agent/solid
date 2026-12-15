@@ -115,6 +115,15 @@ interface MutablePartner {
   partner: Partner;
 }
 
+/**
+ * The boundary a surface has where no partner covers it (D64): Ground for a floor at or below base
+ * 0, Outdoors otherwise. deriveSurfaces uses it for a surface with no partner; parts use it for
+ * the exposed remainder of a partly shared surface.
+ */
+export function exposedBoundary(room: Pick<Room, 'base'>, face: FaceKey): BoundaryCondition {
+  return face === 'bottom' && round6(room.base) <= EPS ? 'ground' : 'outdoors';
+}
+
 function overlapIsFull(
   own: FaceBounds,
   u: readonly [number, number],
@@ -197,11 +206,7 @@ function compute(rooms: readonly Room[]): SurfaceSet {
       const hasPartner = partners.length > 0;
       const auto = autoType(face, hasPartner);
       const override = overrideOf(room, face);
-      const boundary: BoundaryCondition = hasPartner
-        ? 'surface'
-        : face === 'bottom' && round6(room.base) <= EPS
-          ? 'ground'
-          : 'outdoors';
+      const boundary: BoundaryCondition = hasPartner ? 'surface' : exposedBoundary(room, face);
       all.push({
         id: surfaceId(room.id, face),
         roomId: room.id,
