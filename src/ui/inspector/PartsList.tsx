@@ -1,7 +1,8 @@
 // The parts of a partly shared surface (PLAN T35, D64, P2-R4): one row per part with its boundary,
 // partner and area, and a total that equals the surface area. Display only. Each row carries
 // data-part-index (the index into surfaceParts(...).parts) for the hover highlight (T36).
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { setPartHighlight } from '../../canvas/partHighlight';
 import { surfaceParts } from '../../model/parts';
 import type { SurfaceParts } from '../../model/parts';
 import type { Surface, SurfaceSet } from '../../model/surfaces';
@@ -59,6 +60,9 @@ interface Props {
 export function PartsList({ surface, set, rooms, system }: Props) {
   const result = useMemo(() => surfaceParts(surface, set, rooms), [surface, set, rooms]);
   const shown = displayAreas(result, surface.area, system);
+  // The hover highlight is view state (D65); leaving the list (selection change) clears it.
+  useEffect(() => () => setPartHighlight(null), []);
+  const hover = (i: number) => setPartHighlight(result.parts[i]!.rects, surface.normal);
   return (
     <div data-testid="parts">
       <p className={styles.subheading} data-testid="parts-heading">
@@ -66,7 +70,13 @@ export function PartsList({ surface, set, rooms, system }: Props) {
       </p>
       <ul className={styles.list}>
         {result.parts.map((p, i) => (
-          <li key={i} data-testid="part-row" data-part-index={i}>
+          <li
+            key={i}
+            data-testid="part-row"
+            data-part-index={i}
+            onPointerEnter={() => hover(i)}
+            onPointerLeave={() => setPartHighlight(null)}
+          >
             <span data-testid="part-boundary">{BOUNDARY_WORD[p.boundary]}</span>
             {p.partner && (
               <>

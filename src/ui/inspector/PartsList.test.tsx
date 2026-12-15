@@ -1,6 +1,11 @@
 // PartsList (PLAN T35 AC 3, D64): rows, total, the overlap note, and display sums in IP and SI.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  getPartHighlight,
+  getPartHighlightState,
+  setPartHighlight,
+} from '../../canvas/partHighlight';
 import { surfaceParts } from '../../model/parts';
 import { box, modelOf } from '../../model/testFixtures';
 import { deriveSurfaces } from '../../model/surfaces';
@@ -8,7 +13,10 @@ import type { FaceKey, Room } from '../../model/types';
 import type { UnitSystem } from '../../model/units';
 import { OVERLAP_NOTE, PartsList, displayAreas } from './PartsList';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setPartHighlight(null);
+});
 
 function show(rooms: Room[], roomId: string, face: FaceKey, system: UnitSystem) {
   const set = deriveSurfaces(modelOf(...rooms));
@@ -171,5 +179,31 @@ describe('PartsList', () => {
     show(rooms, 'A', 'east', 'ip');
     expect(areas().every((t) => t!.endsWith('ft²'))).toBe(true);
     expect(screen.getByTestId('parts-total-value').textContent).toMatch(/ft²$/);
+  });
+});
+
+describe('PartsList hover highlight (T36)', () => {
+  const rooms = [box(0, 0, 4, 3, 0, 3, 'A'), box(4, 1, 4, 1, 0, 3, 'B')];
+
+  it("entering a row sets that part's rectangles and the normal; leaving clears them", () => {
+    const { surface, set } = show(rooms, 'A', 'east', 'si');
+    const parts = surfaceParts(surface, set, rooms).parts;
+    const rows = screen.getAllByTestId('part-row');
+    fireEvent.pointerEnter(rows[0]!);
+    expect(getPartHighlight()).toEqual(parts[0]!.rects);
+    expect(getPartHighlightState()!.normal).toEqual(surface.normal);
+    fireEvent.pointerLeave(rows[0]!);
+    expect(getPartHighlight()).toBeNull();
+    fireEvent.pointerEnter(rows[1]!);
+    expect(getPartHighlight()).toEqual(parts[1]!.rects);
+    expect(getPartHighlight()).not.toEqual(parts[0]!.rects);
+  });
+
+  it('clears the highlight when the list goes away (selection change)', () => {
+    show(rooms, 'A', 'east', 'si');
+    fireEvent.pointerEnter(screen.getAllByTestId('part-row')[1]!);
+    expect(getPartHighlight()).not.toBeNull();
+    cleanup();
+    expect(getPartHighlight()).toBeNull();
   });
 });
