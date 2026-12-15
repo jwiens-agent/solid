@@ -528,7 +528,7 @@ interface Model {
 - `paths-ignore: ['**/*.md', 'docs/**']`.
 - `concurrency: { group: "ci-${{ github.event.pull_request.number || github.ref }}", cancel-in-progress: true }`.
 - `permissions: contents: read`.
-- **Exactly one job, `ci`, on `ubuntu-latest`, `timeout-minutes: 10`.** There is no matrix and no macOS or Windows runner. Firefox and Chrome behave the same across operating systems for what we test. The OS-specific parts (Option-key characters on macOS, the Mac delete key) are pure key-normalization logic, covered by unit tests with synthetic events. The owner's Mac covers them by hand in the acceptance walk.
+- **Exactly one job, `ci`, on `ubuntu-latest`, `timeout-minutes: 15`** (raised from 10 on 2026-12-15, owner decision Q26)**.** There is no matrix and no macOS or Windows runner. Firefox and Chrome behave the same across operating systems for what we test. The OS-specific parts (Option-key characters on macOS, the Mac delete key) are pure key-normalization logic, covered by unit tests with synthetic events. The owner's Mac covers them by hand in the acceptance walk.
 - Steps:
   1. checkout
   2. `actions/setup-node` (Node 24, `cache: npm`)
@@ -968,7 +968,7 @@ area = (u1 − u0)(v1 − v0); full = the overlap's bounds equal that surface's 
 - `README.md`: one paragraph on what solid is, plus how to install, run, test and run e2e (the owner guide comes in T19).
 
 **Acceptance criteria:**
-1. `ci.yml` matches every bullet in §3.7: the trigger is `pull_request` only, plus `paths-ignore`, `concurrency`, a single `ci` job on `ubuntu-latest`, `timeout-minutes: 10`, the npm cache and the Playwright cache. The reviewer checks it line by line (R1.3).
+1. `ci.yml` matches every bullet in §3.7: the trigger is `pull_request` only, plus `paths-ignore`, `concurrency`, a single `ci` job on `ubuntu-latest`, `timeout-minutes: 15`, the npm cache and the Playwright cache. The reviewer checks it line by line (R1.3).
 2. The T1 PR's CI run is green at its exact head. The log shows typecheck, lint, unit tests (both projects), the build, `check:keymap`, Firefox e2e and Chrome e2e. Both e2e steps print a WebGL renderer string. The PR body states the job time and the Firefox and Chrome versions.
 3. `npm run build -w @solid/keymap && npm test -w @solid/keymap` works on its own. `npm run check:keymap` passes. Adding `import '../../../src/App'` to a keymap file makes `npm run lint` fail, and the PR shows this once (A11).
 4. In the sandbox, `npm run e2e:firefox` and `npm run e2e:chromium` pass with the recipe in §3.7.
@@ -2047,7 +2047,7 @@ No two tasks in the same step edit the same file. These are the shared files and
 
 **What CI runs.** The one `ci` job, unchanged: `npm ci`, typecheck, lint, the unit tests (`npm test`, which includes `packages/keymap`'s own tests), build, `check:keymap`, e2e in Firefox (headed under xvfb) and e2e in Chrome. It runs on pull requests only, and skips docs-only changes. Phase 2 does not touch the workflow.
 
-**CI time (risk R-P2-1, Q26).** Recent `ci` runs take 6 to 7.5 minutes (the last four green runs took 6.3, 7.5, 6.1 and 6.8 minutes) against the 10-minute timeout. Each Phase 2 task adds at most one new e2e spec file of about ten tests and reuses one page load per `describe` where it can. Each developer handoff reports the `ci` run time. If a run passes 8.5 minutes, the next task first moves pure-logic e2e checks to unit tests, and the PM raises the timeout question with the owner before more e2e is added.
+**CI time (risk R-P2-1, Q26).** Recent `ci` runs take 6 to 7.5 minutes (the last four green runs took 6.3, 7.5, 6.1 and 6.8 minutes) against the 10-minute timeout (the owner raised it to 15 minutes on 2026-12-15, see Q26). Each Phase 2 task adds at most one new e2e spec file of about ten tests and reuses one page load per `describe` where it can. Each developer handoff reports the `ci` run time. If a run passes 13 minutes, the next task first moves pure-logic e2e checks to unit tests, and the PM raises the timeout question with the owner before more e2e is added.
 
 **How the tester checks real-browser behaviour.** In a fresh scratch copy under `$HOME`, never `/tmp` (§3.7), with the Playwright config as on `main` (preview server on port 4173). Firefox runs headed under `xvfb-run -a`; Chromium runs in the `chromium` project. Canvas reads follow the §3.7 poll rule (D48).
 - **Orthographic picking:** in ortho, for each of the six named views and one oblique view, the tester clicks at `__solid.screenPoint(roomId, face)` (which uses `activeCamera`) and checks the selection; one case has a nearer room in front, so the nearest hit must win. The tester also checks that zoom to cursor keeps the world point under the cursor within 1 px, and that zoom extents keeps all 8 corners on screen, in both projections. One screenshot per projection goes to `docs/tasks/<card-id>/` as evidence; CI does not compare screenshots (the sandbox's Chromium headless shell is unreliable in screenshot-heavy runs).
@@ -2285,7 +2285,7 @@ T37 copies this list into `docs/ACCEPTANCE.md` as the Phase 2 owner checklist. C
 
 | Id | Risk | Mitigation |
 | --- | --- | --- |
-| R-P2-1 | CI passes the 10-minute timeout as e2e grows | P2-§5 budget rule; Q26 |
+| R-P2-1 | CI passes the 15-minute timeout (raised from 10 on 2026-12-15) as e2e grows; flag at 13 minutes | P2-§5 budget rule; Q26 |
 | R-P2-2 | Moving the click rule breaks many Phase 1 e2e specs at once | T29 moves them onto `pickSurface` first, which works under both rules |
 | R-P2-3 | Ortho clipping or depth artefacts with the 2000 m standoff | near 1 m, far 4000 m; T33 checks the 50-room fixture and a 0.3 m room in ortho; the owner looks in O-P2-4 |
 | R-P2-4 | The ortho toggle misses a Phase 1 path that assumed perspective | every camera user takes the `Camera` type, so typecheck lists them; the ortho e2e covers every navigation and edit path |
@@ -2312,7 +2312,7 @@ Every question has a proposed default. The plan follows the default unless the o
 | Q23 | **(owner)** Paste side labels say "left (west)". Drop the compass word? | **Yes:** "left (−x)", "right (+x)", "back (+y)", "front (−y)", so no compass words remain in the UI except site settings | D55, T31 |
 | Q24 | **(owner)** If rooms overlap, partner parts on one wall can overlap and their sum can exceed the wall area. What should the list show? | **Each partner part with its own area, the exposed part from the union, and the note "Parts overlap because rooms overlap"** instead of the sum line | D64, T35 |
 | Q25 | Snap selection to grid would shrink an unselected neighbour below one grid step. What then? | **Clamp as `pushFace` does (R5.9), keep the rest of the snap as one undo step, and name the blocking room in the status bar** | D58, T32 |
-| Q26 | CI is near its 10-minute timeout. Raise it if Phase 2 e2e pushes it over? | **Keep 10 minutes and the budget rule in P2-§5.** If a run passes 8.5 minutes, the PM brings the owner the choice: raise the timeout (more Actions minutes per run) or move e2e checks to unit tests | P2-§5 |
+| Q26 | CI is near its 10-minute timeout. Raise it if Phase 2 e2e pushes it over? | **Keep 10 minutes and the budget rule in P2-§5.** If a run passes 8.5 minutes, the PM brings the owner the choice: raise the timeout (more Actions minutes per run) or move e2e checks to unit tests. Owner decision 2026-12-15: raised to 15 minutes; flag at 13. | P2-§5 |
 | Q27 | **(owner)** Should the projection toggle animate? | **No, it switches at once.** The visible scale at the target stays the same, so there is no jump | D61, T33 |
 | Q28 | **(owner)** Esc moves to the new `selection.stepUp`. `selection.clear` keeps no default key. Fine? | **Yes.** Saved overrides keep working because ids do not change | D53, T30 |
 | Q29 | **(owner)** Wall 1 is the wall the Front view looks at (the −y wall), then counter-clockwise from above. Fine? | **Yes** (D55's reason: EnergyPlus order and later polygon rooms) | D55, T31 |
