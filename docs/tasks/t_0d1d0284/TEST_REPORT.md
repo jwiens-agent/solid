@@ -88,3 +88,33 @@ Mutation: restored the old `PartsList.tsx` (from 73b49b8) in the scratch clone. 
 Commands (scratch clone): `npx tsc --noEmit -p .` clean; `npx eslint src/ui/inspector` clean; `npx vitest run --maxWorkers=2`: 139 files, 2213 tests pass; `npx playwright test e2e/parts.spec.ts e2e/parts.tester.spec.ts --project=chromium`: 4 passed, twice. The very first Chromium run after install failed `parts.spec.ts:98` (cold start; no repro on 3 later runs, same flake the developer saw). Firefox: via exact-head CI only.
 
 Handoff: clear and correct; the stated old-code failures reproduce. No uncovered acceptance criteria (rows floor/ceil, sum, single part, Q24, part order, GUIDE_NOTES line present).
+
+# Round 2 (tester, head under test 11d37ba, Q24 any positive-area overlap)
+
+Scratch clone under $HOME, `npm ci`, Linux sandbox, Chromium only (Firefox via exact-head CI). Head contains origin/main 1a56122 (`git merge-base --is-ancestor`). Developer's diff touches only parts.ts, parts.test.ts, PartsList.test.tsx and docs/tasks/t_0d1d0284/ (PartsList.tsx untouched).
+
+## Cases (new file `src/ui/inspector/t35.round2.tester.test.tsx`, deriveSurfaces -> surfaceParts -> displayAreas -> rendered PartsList)
+| Case | System | Result |
+|---|---|---|
+| (a) five partners depth 0.929032: overlapping true, each partner part keeps own area, note "Parts overlap because rooms overlap", no Total | IP, SI | PASS |
+| (a) IP rows are own areas (30.00 ft² x5) | IP | PASS |
+| (b) touching depth 0.928632: overlapping false, Total 161.46 ft², rows 29.99 x4, 29.98, 11.52 in data-part-index order = 16146 cents | IP | PASS |
+| (b) touching: total 15.00 m², rows sum 1500 cents, no note | SI | PASS |
+| (c) corner-only box(4,0,4,1,0,1.5)+box(4,1,4,1,1.5,1.5): not flagged, no note, total shown | IP, SI | PASS |
+Developer's own tests (parts.test.ts cases a/b/c, PartsList.test.tsx round 2 a/b) also pass.
+
+## Mutation checks (parts.ts constant, 33 tests in the three files)
+- `> EPS` (0.0005): 4 fail, all case (a) (developer's parts.test, PartsList.test, my IP and SI). PASS as expected.
+- `> 0` (no tolerance): 33 pass. (b)/(c) do NOT fail, because rects are round6-rounded so touching contact is exactly 0. Same as the developer's finding; 1e-9 is only a float-noise guard.
+- `> -1e-9` (touching counted as overlap): 14 fail, including (b), (c) and the older touching and tiling tests. So (b)/(c) do guard against counting contact.
+
+## Commands and results
+- `npm run typecheck`: clean. `npm run lint`: clean (after prettier on my new file).
+- `npx vitest run --maxWorkers=1`: 141 files, 2231 tests, all pass (includes round-0 regressions and Phase 1 surface tests, untouched).
+- `npx playwright test e2e/parts.spec.ts --project=chromium --workers=1`: 3 passed.
+
+## Criteria coverage
+Architect items 1 (crosses, constant, comment), 2 (a/b/c unit), 3 (rendered IP a/b), 4 (GUIDE_NOTES line present), 5 (main merged, ready) are covered. No uncovered criteria.
+
+## Handoff notes
+Nothing wrong. The "> 0 would fail (b)/(c)" request does not apply, as the developer said.
