@@ -1,13 +1,13 @@
 // The selected surface: type, boundary condition, partners and geometry (PLAN T14, R5.3, R5.13).
 import { useState } from 'react';
+import { surfaceName } from '../../model/names';
 import { SURFACE_TYPES } from '../../model/room';
-import type { Surface } from '../../model/surfaces';
+import type { Partner, Surface } from '../../model/surfaces';
 import { formatArea, type UnitSystem } from '../../model/units';
 import type { Room, SurfaceType } from '../../model/types';
 import styles from '../Inspector.module.css';
 import { runFromInspector } from './run';
 import {
-  FACE_LABEL,
   TYPE_LABEL,
   TYPE_NOTE,
   boundaryLabel,
@@ -27,7 +27,17 @@ interface Props {
 export function SurfacePanel({ surface: s, rooms, system }: Props) {
   const [error, setError] = useState<string | null>(null);
   const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name ?? id;
+  const room = rooms.find((r) => r.id === s.roomId);
   const AUTO = '';
+  // A partner's top is a ceiling unless its owner retyped it (the partner is this surface).
+  const partnerLabel = (p: Partner) =>
+    partnerName(
+      nameOf(p.roomId),
+      p.face,
+      p.face === 'top'
+        ? (rooms.find((r) => r.id === p.roomId)?.typeOverrides?.top ?? 'ceiling')
+        : undefined,
+    );
 
   const onType = (value: string) => {
     const base = { roomId: s.roomId, face: s.face };
@@ -42,7 +52,7 @@ export function SurfacePanel({ surface: s, rooms, system }: Props) {
   return (
     <section aria-label="Surface" data-testid="inspector-surface">
       <h3 className={styles.heading}>
-        Surface: {nameOf(s.roomId)} · {FACE_LABEL[s.face]}
+        Surface: {nameOf(s.roomId)} · {surfaceName(room, s.face, s.type.effective)}
       </h3>
       <div className={styles.row}>
         <label className={styles.field}>
@@ -107,7 +117,7 @@ export function SurfacePanel({ surface: s, rooms, system }: Props) {
                     })
                   }
                 >
-                  <span data-testid="partner-name">{partnerName(nameOf(p.roomId), p.face)}</span>
+                  <span data-testid="partner-name">{partnerLabel(p)}</span>
                   {' — '}
                   <span data-testid="partner-overlap">{overlapText(p, system)}</span>{' '}
                   <span data-testid="partner-tag">{p.full ? 'full' : 'partial'}</span>
@@ -131,7 +141,7 @@ export function SurfacePanel({ surface: s, rooms, system }: Props) {
         </ol>
         {s.partners.map((p) => (
           <div key={p.surfaceId} data-testid="geometry-overlap">
-            <p className={styles.label}>Overlap with {partnerName(nameOf(p.roomId), p.face)}</p>
+            <p className={styles.label}>Overlap with {partnerLabel(p)}</p>
             <ol className={styles.list}>
               {p.overlap.map((v, i) => (
                 <li key={i} data-vertex={`${v.x},${v.y},${v.z}`}>

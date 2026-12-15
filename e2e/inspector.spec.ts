@@ -268,7 +268,7 @@ test.describe('Inspector (T14)', () => {
       `6' 6 3/4" × 9' 10 1/8" · 64.58 ft²`,
     );
     await page.getByTestId('geometry').locator('summary').click();
-    await expect(page.getByTestId('geometry-normal')).toContainText('+x, east');
+    await expect(page.getByTestId('geometry-normal')).toContainText('+x');
     await expect(page.getByTestId('geometry-vertices').locator('li')).toHaveCount(4);
     await page.getByTestId('partner-row').click();
     expect(await selection(page)).toEqual([{ kind: 'surface', roomId: 'B', face: 'west' }]);

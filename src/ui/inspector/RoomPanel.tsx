@@ -5,7 +5,8 @@ import { formatLength, parseLength, type UnitSystem } from '../../model/units';
 import type { Room } from '../../model/types';
 import styles from '../Inspector.module.css';
 import { Field, type Commit } from './Field';
-import { FACE_LABEL, TYPE_LABEL, boundaryLabel } from './format';
+import { surfaceName } from '../../model/names';
+import { TYPE_LABEL, boundaryLabel } from './format';
 import { runFromInspector } from './run';
 
 /** Parses a length typed in the project's units, then runs `make(metres)`. */
@@ -110,7 +111,7 @@ export function SurfacesTable({ room, surfaces }: { room: Room; surfaces: Surfac
                       })
                     }
                   >
-                    {FACE_LABEL[face]}
+                    {surfaceName(room, face, s.type.effective)}
                   </button>
                 </td>
                 <td data-testid={`surface-row-${face}-type`}>

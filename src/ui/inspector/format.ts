@@ -2,22 +2,13 @@
 // Pure functions, so the formats are unit tested in IP and SI (AC 9).
 import type { ProjectSettings } from '../../core/state';
 import { EPS } from '../../model/geometry';
+import { surfaceName } from '../../model/names';
 import type { BoundaryCondition, Partner, Surface } from '../../model/surfaces';
 import { formatArea, formatLength, type UnitSystem } from '../../model/units';
 import type { FaceKey, SurfaceType, Vec3 } from '../../model/types';
 
 export const unitSystem = (units: ProjectSettings['units']): UnitSystem =>
   units === 'SI' ? 'si' : 'ip';
-
-/** Plan directions: north is +y, east is +x (§3.5). */
-export const FACE_LABEL: Record<FaceKey, string> = {
-  bottom: 'Bottom',
-  top: 'Top',
-  north: 'North wall',
-  south: 'South wall',
-  east: 'East wall',
-  west: 'West wall',
-};
 
 export const TYPE_LABEL: Record<SurfaceType, string> = {
   floor: 'Floor',
@@ -38,17 +29,17 @@ export const boundaryLabel = (b: BoundaryCondition): string => BOUNDARY_LABEL[b]
 const NORMAL_LABEL: Record<FaceKey, string> = {
   bottom: '-z, down',
   top: '+z, up',
-  north: '+y, north',
-  south: '-y, south',
-  east: '+x, east',
-  west: '-x, west',
+  north: '+y',
+  south: '-y',
+  east: '+x',
+  west: '-x',
 };
 
 export const normalLabel = (face: FaceKey): string => NORMAL_LABEL[face];
 
-/** "Room 2 · West wall". */
-export const partnerName = (roomName: string, face: FaceKey): string =>
-  `${roomName} · ${FACE_LABEL[face]}`;
+/** "Room 2 · Wall 4" (D55). The effective type only matters for a top (Roof or Ceiling). */
+export const partnerName = (roomName: string, face: FaceKey, type?: SurfaceType): string =>
+  `${roomName} · ${surfaceName(null, face, type ?? 'roof')}`;
 
 /** The two non-zero extents of a vertex loop: across then up for walls, x then y for flats. */
 export function extents(vertices: readonly Vec3[]): [number, number] {

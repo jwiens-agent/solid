@@ -214,12 +214,12 @@ describe('Inspector surfaces', () => {
     );
     const cells = rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent));
     expect(cells).toEqual([
-      ['Bottom', 'Floor', 'Ground', '0'],
-      ['Top', 'Roof', 'Outdoors', '0'],
-      ['North wall', 'External wall', 'Outdoors', '0'],
-      ['South wall', 'External wall', 'Outdoors', '0'],
-      ['East wall', 'Internal wall', 'Surface', '1'],
-      ['West wall', 'External wall', 'Outdoors', '0'],
+      ['Floor 1', 'Floor', 'Ground', '0'],
+      ['Roof 1', 'Roof', 'Outdoors', '0'],
+      ['Wall 3', 'External wall', 'Outdoors', '0'],
+      ['Wall 1', 'External wall', 'Outdoors', '0'],
+      ['Wall 2', 'Internal wall', 'Surface', '1'],
+      ['Wall 4', 'External wall', 'Outdoors', '0'],
     ]);
   });
 
@@ -228,10 +228,10 @@ describe('Inspector surfaces', () => {
     fireEvent.click(within(screen.getByTestId('surface-row-east')).getByRole('button'));
     expect(getState().selection).toEqual([{ kind: 'surface', roomId: 'a', face: 'east' }]);
     expect(screen.getByTestId('boundary-value').textContent).toBe('Surface (faces another room)');
-    expect(screen.getByTestId('partner-name').textContent).toBe('B · West wall');
+    expect(screen.getByTestId('partner-name').textContent).toBe('B · Wall 4');
     expect(screen.getByTestId('partner-overlap').textContent).toBe("6' × 10' · 60.00 ft²");
     expect(screen.getByTestId('partner-tag').textContent).toBe('partial');
-    expect(screen.getByTestId('geometry-normal').textContent).toContain('+x, east');
+    expect(screen.getByTestId('geometry-normal').textContent).toContain('+x');
     expect((screen.getByTestId('geometry') as HTMLDetailsElement).open).toBe(false);
     expect(screen.getByTestId('geometry-vertices').children).toHaveLength(4);
     fireEvent.click(screen.getByTestId('partner-row'));
@@ -265,5 +265,59 @@ describe('Inspector surfaces', () => {
     cleanup();
     start([{ kind: 'surface', roomId: 'a', face: 'top' }]);
     expect(screen.getByTestId('boundary-value').textContent).toBe('Outdoors');
+  });
+});
+
+describe('Inspector has no compass names (D55, AC 2)', () => {
+  const COMPASS = /\b(north|south|east|west)\b/i;
+  const faces = ['bottom', 'top', 'north', 'south', 'east', 'west'] as const;
+
+  it('room panel, every surface panel, partner row and overlap read without a compass word', () => {
+    const view = start([{ kind: 'room', roomId: 'a' }]);
+    expect(view.container.textContent).not.toMatch(COMPASS);
+    for (const roomId of ['a', 'b']) {
+      for (const face of faces) {
+        act(() => {
+          registry.run('selection.selectSurface', { roomId, face, toggle: false });
+        });
+        expect(view.container.textContent, `${roomId}:${face}`).not.toMatch(COMPASS);
+      }
+    }
+  });
+
+  it('a partner top reads Ceiling 1', () => {
+    const s = createInitialState();
+    const lower = createRoom({
+      id: 'l',
+      name: 'L',
+      x: 0,
+      y: 0,
+      width: 3,
+      depth: 3,
+      base: 0,
+      height: 3,
+    });
+    const upper = createRoom({
+      id: 'u',
+      name: 'U',
+      x: 0,
+      y: 0,
+      width: 3,
+      depth: 3,
+      base: 3,
+      height: 3,
+    });
+    initStore({
+      ...s,
+      selection: [{ kind: 'surface', roomId: 'u', face: 'bottom' }],
+      project: {
+        settings: s.project.settings,
+        model: { ...s.project.model, rooms: [lower, upper] },
+      },
+    });
+    history.clear();
+    installUiPort(createNullUiPort());
+    render(<Inspector />);
+    expect(screen.getByTestId('partner-name').textContent).toBe('L · Ceiling 1');
   });
 });

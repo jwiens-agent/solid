@@ -81,14 +81,15 @@ test.describe('shared e2e helpers (T29)', () => {
     expect(bad.ran).toBe(false);
   });
 
-  test('surfaceLabel accepts the compass label and the D55 name, and nothing else', () => {
-    expect(surfaceLabels('west')).toEqual(['West wall', 'Wall 4']);
+  test('surfaceLabel accepts the D55 name and nothing else (T31)', () => {
+    expect(surfaceLabels('west')).toEqual(['Wall 4']);
     const re = surfaceLabel('west', 'B');
-    expect(re.test('B · West wall')).toBe(true);
     expect(re.test('B · Wall 4')).toBe(true);
+    expect(re.test('B · West wall')).toBe(false);
     expect(re.test('B · Wall 2')).toBe(false);
-    expect(re.test('A · West wall')).toBe(false);
-    expect(surfaceLabel('top', 'A').test('A · Top')).toBe(true);
+    expect(re.test('A · Wall 4')).toBe(false);
+    expect(surfaceLabel('top', 'A').test('A · Top')).toBe(false);
+    expect(surfaceLabel('top', 'A').test('A · Roof 1')).toBe(true);
     expect(surfaceLabel('top', 'A').test('A · Ceiling 1')).toBe(true);
   });
 });
