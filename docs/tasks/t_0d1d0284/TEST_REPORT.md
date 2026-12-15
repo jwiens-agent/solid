@@ -49,3 +49,18 @@ AC1 parts.test.ts; AC2 Phase 1 surface tests unchanged and passing; AC3 PartsLis
 - "total that sums exactly in IP and SI" is true only when an exposed part exists (see T4).
 - Handoff says Inspector.tsx got a one-prop change outside the Files list; accepted as a noted D68 hotspot.
 - TEST_HANDOFF mentions no Firefox run; not run here either.
+
+# Round 2 (head b2f8c78, developer fix for AC3 tiling drift)
+
+## Local (sandbox, Linux)
+- `npx vitest run src/model src/ui/inspector`: 23 files, 505 tests passed, including my `parts.display.tester.test.ts` tiling case (now passes).
+- `npm run typecheck` and eslint on `src`: clean.
+- Phase 1 surface test files: no diff against c51ffc2; they pass.
+- Mutation re-check: disabling both rounding-adjustment branches (independent rounding) makes 5 tests fail: two tester display tests and three PartsList.test.tsx sum tests (ip, si, tiling). The tightened developer test now catches it. Source restored afterwards.
+- e2e unchanged since round 1 (passed in Chromium); only PartsList rounding changed. Firefox and the full suite are covered by exact-head CI.
+
+## Exact-head CI
+b2f8c78: run 49496045069, job `ci` completed success in 7m39s. The final report commit's CI result is in the card summary.
+
+## Verdict
+AC1-4 covered and passing. PASS.
