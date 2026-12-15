@@ -77,4 +77,5 @@ All four required changes are covered: rule and message (unit + e2e), no write o
 - The handoff's mutation steps were followable as written.
 
 ### CI
-See the section below after the exact-head run.
+Developer head 06f5402: run 49456997813, `ci` success in 6m31s (Chromium and Firefox).
+My head 42f37fa (adds saved-shortcut.tester.spec.ts and this report): run 49458638559, `ci` success in 6m6s, under the 8.5 min budget; Firefox covered, including the new e2e. The final head is the report-only commit after 42f37fa; its run is quoted in the card summary.
