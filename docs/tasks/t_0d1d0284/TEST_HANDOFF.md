@@ -53,3 +53,19 @@ Expected rows: 14 m SI `7.01, 7.01, 7.01, 7.00, 7.00, 6.97` (42.00 m²); 14 m IP
 Old code check: `git stash push src/ui/inspector/PartsList.tsx && npx vitest run src/ui/inspector/PartsList.test.tsx; git stash pop` fails 4 of 12 (exposed row 6.95 / 75.08 / −0.01 / 0.18 instead). With the fix: 12 pass.
 Run: `npm test --silent`, `npx playwright test e2e/parts.spec.ts --project=chromium`.
 The tester spec now writes screenshots to the test output folder, not docs/.
+
+## Round 2 (Q24: any real partner overlap shows the note)
+
+Setup: `cd <worktree>; npm ci`. Full suite: `npm test` → 140 files, 2224 tests pass. Also `npm run typecheck`, `npm run lint`, `npx playwright test --project=chromium e2e/parts.spec.ts` (3 pass).
+
+Change: `crosses()` in src/model/parts.ts now uses `OVERLAP_MIN = 1e-9` m (both axes) instead of `EPS`. Partner discovery, stored `Partner.area`, union and exposed area are untouched.
+
+Cases, A = `box(0,0,4,5,0,3)`, wall `east`, partners `box(4, i*d0, 4, depth, 0, 3)`, d0 = 0.928632, i = 0..4:
+- (a) depth 0.929032 (0.4 mm overlaps): `overlapping === true`; each part keeps its own partner area; rendered IP shows "Parts overlap because rooms overlap" and no Total. Tests: parts.test.ts "case a", PartsList.test.tsx "round 2 case a".
+- (b) depth 0.928632 (touching): `overlapping === false`; IP Total 161.46 ft², rows 29.99 ×4, 29.98, 11.52 in data-part-index order (sum 16146 cents). Tests: "case b" in both files.
+- (c) `box(4,0,4,1,0,1.5)` + `box(4,1,4,1,1.5,1.5)` (corner only): `overlapping === false`. Test: parts.test.ts "case c".
+
+Measured by me:
+- With the old `> EPS` crosses(), parts.test.ts case (a) FAILED ("expected false to be true"); with the fix, 12/12 pass.
+- Mutation `> 0` (no tolerance): all 12 still pass. (b) and (c) do not fail on it, because the rects are rounded with `round6`, so touching and corner contacts intersect by exactly 0. So `> 0` is equivalent in tests; 1e-9 only guards float noise.
+- Round-0 regressions and Phase 1 surface tests are unchanged and pass.

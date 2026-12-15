@@ -105,6 +105,34 @@ describe('surfaceParts', () => {
     expect(r.overlapping).toBe(false);
     expect(r.parts).toHaveLength(2);
   });
+
+  // Round 2 (Q24): any real overlap between partners flags the note, however thin.
+  const fiveOn = (depth: number) => [
+    box(0, 0, 4, 5, 0, 3, 'A'),
+    ...[0, 1, 2, 3, 4].map((i) => box(4, i * 0.928632, 4, depth, 0, 3, `P${i}`)),
+  ];
+
+  it('flags partners that overlap by 0.4 mm (round 2 case a)', () => {
+    const r = partsOf(fiveOn(0.929032), 'A', 'east');
+    expect(r.overlapping).toBe(true);
+    expect(r.parts).toHaveLength(6);
+    r.parts.slice(0, 5).forEach((p, i) => {
+      expect(p.area).toBe(r.s.partners[i]!.area);
+    });
+  });
+
+  it('does not flag partners that only touch (round 2 case b)', () => {
+    expect(partsOf(fiveOn(0.928632), 'A', 'east').overlapping).toBe(false);
+  });
+
+  it('does not flag partners that meet only at a corner (round 2 case c)', () => {
+    const r = partsOf(
+      [box(0, 0, 4, 5, 0, 3, 'A'), box(4, 0, 4, 1, 0, 1.5, 'B'), box(4, 1, 4, 1, 1.5, 1.5, 'C')],
+      'A',
+      'east',
+    );
+    expect(r.overlapping).toBe(false);
+  });
 });
 
 describe('exposedBoundary', () => {

@@ -5,7 +5,7 @@
 // WORLD coordinates (each a 4-vertex loop in the surface's plane, like Surface.vertices). The
 // PartsList row for part i carries data-part-index={i}.
 
-import { EPS, rectPolygon, round6 } from './geometry';
+import { rectPolygon, round6 } from './geometry';
 import { surfaceName } from './names';
 import { exposedBoundary } from './surfaces';
 import type { BoundaryCondition, Surface, SurfaceSet } from './surfaces';
@@ -104,11 +104,18 @@ function uncovered(bounds: Rect, rects: readonly Rect[]): { cells: Rect[]; cover
   return { cells, covered };
 }
 
-/** True when two rects share more than a boundary (an extent above EPS in both axes). */
+/**
+ * Smallest intersection extent (m) that counts as a real overlap in `crosses`. The stored rects
+ * are rounded to 1e-6 m, so touching or corner-only partners intersect by exactly 0 and real
+ * overlaps are at least 1e-6; this only guards against float noise. Not the Phase 1 EPS.
+ */
+const OVERLAP_MIN = 1e-9;
+
+/** True when two rects intersect with positive area (an extent above OVERLAP_MIN in both axes). */
 function crosses(a: Rect, b: Rect): boolean {
   return (
-    Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > EPS &&
-    Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > EPS
+    Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > OVERLAP_MIN &&
+    Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > OVERLAP_MIN
   );
 }
 

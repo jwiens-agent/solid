@@ -128,6 +128,45 @@ describe('PartsList', () => {
     },
   );
 
+  // Round 2 (Q24): a 0.4 mm overlap between partners shows the note; touching partners do not.
+  const fiveOn = (depth: number) => [
+    box(0, 0, 4, 5, 0, 3, 'A'),
+    ...[0, 1, 2, 3, 4].map((i) => box(4, i * 0.928632, 4, depth, 0, 3, `P${i}`)),
+  ];
+
+  it('round 2 case a: 0.4 mm partner overlap shows the note and no Total (IP)', () => {
+    show(fiveOn(0.929032), 'A', 'east', 'ip');
+    expect(screen.getByTestId('parts-note').textContent).toBe(OVERLAP_NOTE);
+    expect(OVERLAP_NOTE).toBe('Parts overlap because rooms overlap');
+    expect(screen.queryByTestId('parts-total')).toBeNull();
+    expect(screen.queryByTestId('parts-total-value')).toBeNull();
+  });
+
+  it('round 2 case b: touching partners show Total 161.46 ft² that the rows sum to (IP)', () => {
+    show(fiveOn(0.928632), 'A', 'east', 'ip');
+    expect(screen.queryByTestId('parts-note')).toBeNull();
+    expect(screen.getByTestId('parts-total-value').textContent).toBe('161.46 ft²');
+    const rows = screen.getAllByTestId('part-row');
+    expect(rows.map((r) => r.getAttribute('data-part-index'))).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+    expect(areas()).toEqual([
+      '29.99 ft²',
+      '29.99 ft²',
+      '29.99 ft²',
+      '29.99 ft²',
+      '29.98 ft²',
+      '11.52 ft²',
+    ]);
+    const cents = areas().reduce((a, t) => a + Math.round(num(t) * 100), 0);
+    expect(cents).toBe(16146);
+  });
+
   it('IP areas are in ft²', () => {
     show(rooms, 'A', 'east', 'ip');
     expect(areas().every((t) => t!.endsWith('ft²'))).toBe(true);
