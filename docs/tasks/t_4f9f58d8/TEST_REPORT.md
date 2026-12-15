@@ -1,4 +1,6 @@
-# T37 test report (round 1): PASS
+# T37 test report
+
+## Round 0: PASS
 
 Head tested: 7b0dd6b (PR #54, draft). Fresh clone under ~/scratch, `npm ci`. Docs-only PR: CI is skipped by design (paths-ignore), so no run exists for this head. I added no spec.
 

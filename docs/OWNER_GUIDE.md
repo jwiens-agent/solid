@@ -165,9 +165,10 @@ Select a wall, floor or roof that is shared with another room, fully or partly. 
 
 - **A:** 12 ft wide (x), 9 ft deep (y), 9 ft high, corner at the origin.
 - **B:** 12 ft wide, 6 ft deep, 9 ft high, with its -x wall against A's +x wall and its y range 6 to 12 ft, so it stands against the back third of A's +x wall and sticks out past A.
-- **C** (optional): on top of A, same footprint, base 9 ft.
 
-Select A (click it). In the Top view a second click lands on A's roof (Roof 1), not on the wall, so do not click the wall there. Instead pick **Wall 2** in A's surface list in the Inspector, or press `v r` first (view from the right, outside) and click the visible wall of A. Either way A's Wall 2 is selected (the Inspector title reads "Surface: Room 1 · Wall 2"). Expected Parts: "Surface — Room 2 · Wall 4: 27.00 ft²", "Outdoors: 54.00 ft²", Total 81.00 ft². Partners: "Room 2 · Wall 4 — 3' × 9' · 27.00 ft² partial". With C on A, A's roof is a Ceiling and C's floor shows one part, "Surface — Room 1 · Ceiling 1"; A's floor shows one part, Ground.
+Draw only A and B at first. Select A (click it). In the Top view a second click lands on A's roof (Roof 1), not on the wall, so do not click the wall there. Instead pick **Wall 2** in A's surface list in the Inspector, or press `v r` first (view from the right, outside) and click the visible wall of A. Either way A's Wall 2 is selected (the Inspector title reads "Surface: Room 1 · Wall 2"). Expected Parts: "Surface — Room 2 · Wall 4: 27.00 ft²", "Outdoors: 54.00 ft²", Total 81.00 ft². Partners: "Room 2 · Wall 4 — 3' × 9' · 27.00 ft² partial".
+
+**Optional, only after the Wall 2 check:** add **C** on top of A: same footprint (12 ft wide, 9 ft deep), 9 ft high, base 9 ft. A's roof becomes a Ceiling (Ceiling 1). C's floor shows one part, "Surface — Room 1 · Ceiling 1"; A's floor shows one part, Ground. Once C exists, a Top click on A's footprint selects C, not A. To select A again, press `v r` and click A's lower wall.
 
 ### 6.2 Hover a part: the highlight
 
