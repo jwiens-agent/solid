@@ -76,3 +76,39 @@ Developer head 8061b18. Local checks ran in a fresh clone under `$HOME/scratch` 
 
 ### CI
 Exact-head CI on e703c82 (developer 8061b18 plus my tests and report): run 49473716663, job `ci` completed success in 7 min 07 s (under the 8.5 min budget), Chromium and Firefox. A later report-only commit adds only this paragraph; its own CI run result is quoted in the kanban handoff.
+
+## Round 2
+
+Developer head 21aee62 (PR #47). Local checks ran in a fresh clone under `$HOME/scratch` (`node_modules` symlinked to the worktree's install; lockfiles identical).
+
+### Local
+New tester file `src/features/gridSnap/t32.round2.tester.test.ts` (19 tests): the architect's three table cases plus the three round-0 cases through the registered `selection.snapToGrid`, in every selection order (F1 has one order, Q25 and thin room two, chain and closet six, overlap two). Each asserts planes, partners, notice text, undo depth 1, a no-op second run (same model object, undo still 1) and no surface-invariant errors. All pass.
+
+| Case | Order | Planes | Partners | Notice | Undo | Expected? |
+|---|---|---|---|---|---|---|
+| F1 (A selected only; C x[2.7,4] y[4.4,6.4] unselected) | A | A x[1,3] y[0,4]; C unchanged | none | none | 1 | yes |
+| Q25 (A,B selected; Thin unselected) | A,B and B,A | A[0,4.8] B[4.8,5.8] Thin[5.8,6.8] | A:east-B:west, B:east-Thin:west | exactly "Snap to grid: Thin stopped a face short of its grid line (a room keeps at least one grid step)." (once) | 1 | yes |
+| Thin room A[0.1,0.3], B[0.3,2.1] | A,B and B,A | A[0,1] B[1,2] | A:east-B:west | none | 1 | yes |
+| Round 0 chain 1 m | all 6 | A[0,5] B[5,6] C[6,7] | A-B, B-C | none | 1 | yes |
+| Round 0 overlap | A,B and B,A | A x[0,5] y[1,3]; B x[5,6] y[1,2] | A:east-B:west | none | 1 | yes |
+| Round 0 closet 0.5 m | all 6 | A[0,3] B[3,3.5] C[3.5,6.5] | A-B, B-C | none | 1 | yes |
+
+Commands and results:
+- `npx vitest run src/features/gridSnap`: 3 files, 62 tests pass (developer's 6 new round-2 tests, round-0 and round-1 tests, my 19).
+- `npx vitest run --maxWorkers=2` (full): 122 files, 2069 tests. The first run had 2 failures in `src/scaffold.tester.test.ts` and two workers killed by SIGKILL (`ops.surfaces.test.ts`, `t7.tester.test.ts`); all four files pass alone (15, 17, 25 tests, plus `ops.test.ts` 46). Cause: sandbox memory, not the code.
+- `P2_RANDOM_SEEDS=500 npx vitest run src/model/p2.random.test.ts`: 1001 tests pass.
+- `npx eslint src/features/gridSnap src/model`: clean. `npx prettier --check src/features/gridSnap src/model`: clean. `npm run build`: succeeds.
+- `npx tsc -b` was killed by sandbox memory (as in round 1); CI's typecheck step is the evidence.
+- pushFace's own tests: `git diff origin/main -- src/model/ops*.test.ts` is empty (untouched); `ops.test.ts` 46 and `ops.surfaces.test.ts` 17 pass.
+- Chromium per file, `--workers=1`: grid-snap 4 pass, inspector 8 pass, edit-surface 8 pass, perf 5 pass. The first pass had "Target crashed" in grid-snap, inspector and perf (sandbox memory); each passed on rerun (grid-snap twice, inspector twice, perf once; a second perf rerun produced no result line and I did not chase it). Firefox is closed through exact-head CI.
+
+### Mutation checks (each reverted with `git checkout`)
+1. Move with pushFace's re-derived set (`pushFace` on the representative face instead of `pushMembers` with the original set): F1 fails in the developer's `commands.test.ts` and in my F1 test (the only failures in the gridSnap folder).
+2. Restore the `members[0]` fallback in the notice: Q25 fails in both orders in the developer's test and in mine (4 failures, nothing else).
+3. Resolve targets per face (set key made unique per face): NOT caught. The thin-room tests still pass because the R5.9 clamp stops the second face from moving back. Removing only the resolution-time thin-room rule (the part that gives the shared plane one target): 10 tests fail, including both thin-room tests (developer's and mine) and both overlap cases. So the thin-room test guards the thin rule at resolution, but there is no test that fails on per-face keys alone. Not a defect in the result (behaviour is correct for every case in the table); noted as a coverage gap.
+
+### Criteria
+- R1 original partner sets only (F1): covered, passes. R2 one target per plane, exact Q25 notice, thin room, one undo, second run no-op, both orders: covered, passes. Round-0 regressions and permutation tests: pass. Uncovered criteria: none.
+
+### Notes on the handoff
+Followable as written. The handoff table says the Q25 partners include B:east-Thin:west; confirmed. Thin ends at [5.8,6.8] (its east face keeps 6.8).
