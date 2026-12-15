@@ -76,6 +76,15 @@ function parseGestures(value: unknown, problems: string[]): Record<string, strin
 }
 
 /**
+ * Brings a stored v1 record up to the current fields (D62). `projection` was added after the
+ * first release without a version bump, so a Phase 1 record lacks it: it gets `perspective`,
+ * with no problem message. Returns a copy; the input is not changed.
+ */
+export function migratePrefs(raw: Record<string, unknown>): Record<string, unknown> {
+  return has(raw, 'projection') ? { ...raw } : { ...raw, projection: 'perspective' };
+}
+
+/**
  * Reads the stored text. `null` (nothing stored) gives the defaults with no problem. Missing
  * fields take their defaults silently, unknown keys are ignored, invalid fields take their
  * default with a message. A wrong format, a version other than 1 or bad JSON gives all defaults.
@@ -102,22 +111,30 @@ export function parsePrefs(text: string | null): ParsedPrefs {
         : 'Preferences have an unsupported version; using the defaults.',
     );
   }
+  const rec = migratePrefs(raw);
   const prefs = builtInPrefs();
   const problems: string[] = [];
-  if (has(raw, 'units')) {
-    if (raw.units === 'IP' || raw.units === 'SI') prefs.units = raw.units;
+  if (has(rec, 'units')) {
+    if (rec.units === 'IP' || rec.units === 'SI') prefs.units = rec.units;
     else problems.push('Preferences: units must be "IP" or "SI"; using the default.');
   }
-  if (has(raw, 'gridSize')) {
-    const g = raw.gridSize;
+  if (has(rec, 'gridSize')) {
+    const g = rec.gridSize;
     if (isValidGridSize(g)) prefs.gridSize = g;
     else problems.push('Preferences: grid size must be a number above 0; using the default.');
   }
-  if (has(raw, 'snap')) {
-    if (typeof raw.snap === 'boolean') prefs.snap = raw.snap;
+  if (has(rec, 'snap')) {
+    if (typeof rec.snap === 'boolean') prefs.snap = rec.snap;
     else problems.push('Preferences: snap must be true or false; using the default.');
   }
-  if (has(raw, 'gestures')) prefs.gestures = parseGestures(raw.gestures, problems);
+  if (rec.projection === 'perspective' || rec.projection === 'orthographic') {
+    prefs.projection = rec.projection;
+  } else {
+    problems.push(
+      'Preferences: projection must be "perspective" or "orthographic"; using the default.',
+    );
+  }
+  if (has(rec, 'gestures')) prefs.gestures = parseGestures(rec.gestures, problems);
   return { prefs, problems };
 }
 
@@ -129,6 +146,7 @@ export function serializePrefs(prefs: UserPrefs): string {
     units: prefs.units,
     gridSize: prefs.gridSize,
     snap: prefs.snap,
+    projection: prefs.projection,
     gestures: Object.fromEntries(
       Object.entries(prefs.gestures).map(([id, chords]) => [id, [...chords]]),
     ),

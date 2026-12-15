@@ -226,6 +226,7 @@ describe('prefs.apply', () => {
       units: 'SI',
       gridSize: 0.5,
       snap: false,
+      projection: 'perspective',
       gestures: { orbit: ['Alt+Right'] },
     });
     expect(history.canUndo()).toBe(false);

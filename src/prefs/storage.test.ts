@@ -182,7 +182,13 @@ describe('startPrefsSaver', () => {
 
 describe('initial state (T21 AC4)', () => {
   it('stored { SI, 0.5, snap off } becomes the project settings', () => {
-    const stored: UserPrefs = { units: 'SI', gridSize: 0.5, snap: false, gestures: {} };
+    const stored: UserPrefs = {
+      units: 'SI',
+      gridSize: 0.5,
+      snap: false,
+      projection: 'perspective',
+      gestures: {},
+    };
     const { prefs } = loadPrefs(memoryStore({ [PREFS_KEY]: serializePrefs(stored) }));
     const s = initialStateFromPrefs(prefs);
     expect(s.project.settings).toEqual({ units: 'SI', gridSize: 0.5, snap: false });

@@ -16,7 +16,11 @@ export interface ProjectSettings {
   snap: boolean;
 }
 
+export type Projection = 'perspective' | 'orthographic';
+
 export interface UserPrefs extends ProjectSettings {
+  /** The 3D view's projection (D61, D62). A preference, not part of the project file. */
+  projection: Projection;
   /** Overrides only, gesture string form (§3.9). */
   gestures: Record<string, string[]>;
 }
@@ -60,7 +64,7 @@ export function emptyModel(): Model {
 }
 
 export function defaultPrefs(): UserPrefs {
-  return { ...DEFAULT_SETTINGS, gestures: {} };
+  return { ...DEFAULT_SETTINGS, projection: 'perspective', gestures: {} };
 }
 
 /** Built-in initial state, used when there are no stored preferences. */

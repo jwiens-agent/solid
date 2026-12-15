@@ -13,7 +13,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   type Object3D,
-  type PerspectiveCamera,
+  type Camera,
   type Scene,
   Vector3,
 } from 'three';
@@ -393,7 +393,7 @@ const scratch = new Vector3();
  */
 export function projectToRect(
   p: Vec3,
-  camera: PerspectiveCamera,
+  camera: Camera,
   rect: { left: number; top: number; width: number; height: number },
 ): ScreenPoint | null {
   scratch.set(p.x, p.y, p.z).project(camera);

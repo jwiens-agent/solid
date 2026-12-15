@@ -6,7 +6,12 @@ import { registry } from '../../core/registry';
 import { createInitialState } from '../../core/state';
 import { getState, initStore } from '../../core/store';
 import { box, modelOf } from '../../model/testFixtures';
+import { formatSequence, parseSequence, serializeOverrides } from '@solid/keymap';
+import { KEYMAP_KEY, createBindingsStore } from '../../keyboard/bindings';
+import { registerAll } from '../../core/registerAll';
 import './commands';
+
+registerAll();
 
 describe('view commands', () => {
   beforeEach(() => {
@@ -100,5 +105,34 @@ describe('view commands', () => {
     expect(registry.run('view.zoomExtents')).toEqual({ ran: true });
     expect(cameraController.target.toArray()).toEqual([0, 0, 0]);
     expect(getState().project.model.rooms).toEqual([]);
+  });
+});
+
+describe('view.toggleProjection and a saved key (Q19/D46, T33)', () => {
+  it('a saved override already using Ctrl+Shift+O keeps it; the command loads unbound, one message (Q19/D46)', () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+    data.set(KEYMAP_KEY, serializeOverrides({ 'edit.undo': ['Ctrl+Shift+O'] }));
+    expect(data.has(KEYMAP_KEY)).toBe(true);
+    const saved = data.get(KEYMAP_KEY);
+
+    const store = createBindingsStore({ storage });
+    const keys = (id: string) =>
+      store
+        .bindings()
+        .filter((b) => b.command === id)
+        .map((b) => formatSequence(b.keys));
+    expect(keys('edit.undo')).toEqual([formatSequence(parseSequence('Ctrl+Shift+O'))]);
+    expect(keys('view.toggleProjection')).toEqual([]);
+    const notices = store.loadNotices();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain('Toggle perspective / orthographic');
+    expect(notices[0]).toContain('Ctrl+Shift');
+    // Loading writes nothing.
+    expect(data.get(KEYMAP_KEY)).toBe(saved);
   });
 });

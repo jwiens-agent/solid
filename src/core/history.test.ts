@@ -218,7 +218,13 @@ describe('initial state and model (rev 2, D31)', () => {
   it('built-in defaults: IP, 1 ft grid, snap on, idle, select tool, no dialog', () => {
     const s = getState();
     expect(s.project.settings).toEqual({ units: 'IP', gridSize: 0.3048, snap: true });
-    expect(s.prefs).toEqual({ units: 'IP', gridSize: 0.3048, snap: true, gestures: {} });
+    expect(s.prefs).toEqual({
+      units: 'IP',
+      gridSize: 0.3048,
+      snap: true,
+      projection: 'perspective',
+      gestures: {},
+    });
     expect(s.mode).toEqual({ kind: 'idle' });
     expect(s.tool).toBe('select');
     expect(s.dialog).toBeNull();

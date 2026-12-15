@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
-import { PerspectiveCamera, Scene, Vector3 } from 'three';
+import { OrthographicCamera, PerspectiveCamera, Scene, Vector3, type Camera } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registry } from '../core/registry';
 import { createInitialState } from '../core/state';
@@ -15,20 +15,29 @@ import { Viewport } from './Viewport';
 vi.mock('./renderer', async (importOriginal) => {
   const real = await importOriginal<typeof import('./renderer')>();
   class StubRenderer {
-    readonly camera = new PerspectiveCamera(45, 800 / 600, 0.05, 5000);
+    readonly perspectiveCamera = new PerspectiveCamera(45, 800 / 600, 0.05, 5000);
+    readonly orthoCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 4000);
     readonly scene = new Scene();
     readonly cube = new OrbitCube();
     private grid = 0;
     constructor(
       _canvas: HTMLCanvasElement,
-      private readonly controller: { apply(c: PerspectiveCamera): void },
+      private readonly controller: {
+        projection: string;
+        apply(c: Camera, aspect?: number): void;
+      },
     ) {
       this.cube.layout(800);
     }
+    get activeCamera() {
+      return this.controller.projection === 'orthographic'
+        ? this.orthoCamera
+        : this.perspectiveCamera;
+    }
     syncCamera() {
-      this.controller.apply(this.camera);
-      this.camera.updateMatrixWorld();
-      this.camera.updateProjectionMatrix();
+      this.controller.apply(this.activeCamera, 800 / 600);
+      this.activeCamera.updateMatrixWorld();
+      this.activeCamera.updateProjectionMatrix();
     }
     setGridSize(n: number) {
       this.grid = n;

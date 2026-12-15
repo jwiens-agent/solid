@@ -1,7 +1,7 @@
 // Pointer handling for the viewport (PLAN §3.6): the cursor's ground point, and the router that
 // decides whether a press is a camera gesture (from the user's gesture bindings, R4.4) or goes
 // to the active tool. Nothing here is bound to a button or modifier; the table decides.
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Raycaster, Vector2, Vector3, type Camera } from 'three';
 import type { GroundPoint } from '../core/command';
 import type { Vec3 } from '../model/types';
 import type { CameraController } from './camera';
@@ -11,26 +11,39 @@ import type { Tool, ToolPointerEvent } from './tools/types';
 /** A left press with a gesture bound to it starts the gesture only after this many pixels. */
 export const DRAG_THRESHOLD_PX = 4;
 
-const scratchNear = new Vector3();
 const scratchDir = new Vector3();
 const scratchView = new Vector3();
+const raycaster = new Raycaster();
+const scratchNdc = new Vector2();
 
-/** The ground plane (z = 0) point under normalised device coordinates, or null on a miss. */
-export function groundPointAt(
-  camera: PerspectiveCamera,
+/**
+ * The ray through normalised device coordinates, for any three.js camera whose matrices are
+ * current (D61). A perspective ray starts at the camera; an orthographic ray starts on the near
+ * plane under the pointer and runs parallel to the view. `out.dir` has length 1.
+ */
+export function cameraRay(
+  camera: Camera,
   ndcX: number,
   ndcY: number,
-  z = 0,
-): Vec3 | null {
+  out: { origin: Vec3; dir: Vec3 },
+): void {
+  raycaster.setFromCamera(scratchNdc.set(ndcX, ndcY), camera);
+  const { origin, direction } = raycaster.ray;
+  out.origin = { x: origin.x, y: origin.y, z: origin.z };
+  out.dir = { x: direction.x, y: direction.y, z: direction.z };
+}
+
+/** The ground plane (z = 0) point under normalised device coordinates, or null on a miss. */
+export function groundPointAt(camera: Camera, ndcX: number, ndcY: number, z = 0): Vec3 | null {
   // The caller keeps the camera's matrices current.
-  scratchNear.set(ndcX, ndcY, 0.5).unproject(camera);
-  scratchDir.subVectors(scratchNear, camera.position);
-  if (Math.abs(scratchDir.z) < 1e-9) return null;
-  const t = (z - camera.position.z) / scratchDir.z;
+  const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+  cameraRay(camera, ndcX, ndcY, ray);
+  if (Math.abs(ray.dir.z) < 1e-9) return null;
+  const t = (z - ray.origin.z) / ray.dir.z;
   if (!(t > 0) || !Number.isFinite(t)) return null;
   return {
-    x: camera.position.x + scratchDir.x * t,
-    y: camera.position.y + scratchDir.y * t,
+    x: ray.origin.x + ray.dir.x * t,
+    y: ray.origin.y + ray.dir.y * t,
     z,
   };
 }
@@ -40,7 +53,7 @@ export function groundPointAt(
  * and not absurdly far, else the point under the cursor on the plane through the target.
  */
 export function zoomAnchor(
-  camera: PerspectiveCamera,
+  camera: Camera,
   controller: CameraController,
   ndcX: number,
   ndcY: number,
@@ -48,23 +61,31 @@ export function zoomAnchor(
   const dist = controller.distance();
   const hit = groundPointAt(camera, ndcX, ndcY);
   if (hit) {
+    // Measured from the controller's eye, which is the camera itself in perspective and the
+    // point `distance` before the target in orthographic.
     const away = Math.hypot(
-      hit.x - camera.position.x,
-      hit.y - camera.position.y,
-      hit.z - camera.position.z,
+      hit.x - controller.position.x,
+      hit.y - controller.position.y,
+      hit.z - controller.position.z,
     );
     if (away < dist * 50) return hit;
   }
   // Plane through the target, facing the camera.
-  scratchNear.set(ndcX, ndcY, 0.5).unproject(camera);
-  scratchDir.subVectors(scratchNear, camera.position).normalize();
+  const ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+  cameraRay(camera, ndcX, ndcY, ray);
+  scratchDir.set(ray.dir.x, ray.dir.y, ray.dir.z);
   controller.direction(scratchView);
+  // Distance along the ray from its origin to the plane through the target.
   const denom = scratchDir.dot(scratchView);
-  const t = denom > 1e-9 ? dist / denom : dist;
+  const toTarget =
+    (controller.target.x - ray.origin.x) * scratchView.x +
+    (controller.target.y - ray.origin.y) * scratchView.y +
+    (controller.target.z - ray.origin.z) * scratchView.z;
+  const t = denom > 1e-9 ? toTarget / denom : dist;
   return {
-    x: camera.position.x + scratchDir.x * t,
-    y: camera.position.y + scratchDir.y * t,
-    z: camera.position.z + scratchDir.z * t,
+    x: ray.origin.x + scratchDir.x * t,
+    y: ray.origin.y + scratchDir.y * t,
+    z: ray.origin.z + scratchDir.z * t,
   };
 }
 
@@ -83,7 +104,7 @@ export function viewportNdc(
 export interface GroundSource {
   /** Brings `camera` up to date with the camera controller and viewport size. */
   sync(): void;
-  camera: PerspectiveCamera;
+  camera: Camera;
   /** Viewport size in CSS pixels. */
   size(): { width: number; height: number };
   settings(): SnapSettings;

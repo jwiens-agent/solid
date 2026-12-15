@@ -1,6 +1,6 @@
 // The WebGL renderer (PLAN §3.6): one renderer, drawn on demand. Nothing runs while idle.
-import { Color, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { FOV_DEGREES, type CameraController } from './camera';
+import { Color, OrthographicCamera, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { FOV_DEGREES, ORTHO_FAR, ORTHO_NEAR, type CameraController } from './camera';
 import { createGrid, type GridHandle } from './grid';
 import { OrbitCube, type CubeInfo } from './orbitCube';
 import type { ToolEventCounts } from './pointer';
@@ -80,7 +80,9 @@ export function viewportAspect(): number {
 
 export class SceneRenderer {
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.05, 5000);
+  /** Both cameras exist for the renderer's life; `activeCamera` is the one in use (D61). */
+  readonly perspectiveCamera = new PerspectiveCamera(FOV_DEGREES, 1, 0.05, 5000);
+  readonly orthoCamera = new OrthographicCamera(-1, 1, 1, -1, ORTHO_NEAR, ORTHO_FAR);
   private readonly gl: WebGLRenderer;
   private readonly loop: FrameLoop;
   private readonly observer: ResizeObserver;
@@ -139,11 +141,24 @@ export class SceneRenderer {
     this.loop.invalidate();
   }
 
-  /** Brings the camera's matrices up to date, for picking before the next frame. */
+  /** The camera the scene is drawn and picked with: the controller's projection (D61). */
+  get activeCamera(): PerspectiveCamera | OrthographicCamera {
+    return this.controller.projection === 'orthographic'
+      ? this.orthoCamera
+      : this.perspectiveCamera;
+  }
+
+  /** Brings the active camera's matrices up to date, for picking before the next frame. */
   syncCamera(): void {
-    this.controller.apply(this.camera);
-    this.camera.updateMatrixWorld();
-    this.camera.updateProjectionMatrix();
+    const cam = this.activeCamera;
+    if (cam instanceof PerspectiveCamera) {
+      const dist = this.controller.distance();
+      cam.near = Math.max(0.01, dist * 0.02);
+      cam.far = dist * 200 + 100;
+    }
+    this.controller.apply(cam, this.aspect());
+    cam.updateMatrixWorld();
+    cam.updateProjectionMatrix();
   }
 
   private resize(): void {
@@ -154,16 +169,13 @@ export class SceneRenderer {
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.gl.setSize(w, h, false);
     this.cube.layout(w);
-    this.camera.aspect = w / h;
+    this.perspectiveCamera.aspect = w / h;
     this.loop.invalidate();
   }
 
   private draw(): void {
-    const dist = this.controller.distance();
-    this.camera.near = Math.max(0.01, dist * 0.02);
-    this.camera.far = dist * 200 + 100;
     this.syncCamera();
-    this.gl.render(this.scene, this.camera);
+    this.gl.render(this.scene, this.activeCamera);
     this.cube.sync(this.controller);
     this.cube.render(this.gl, this.width, this.height);
   }

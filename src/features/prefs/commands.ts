@@ -1,4 +1,4 @@
-import type { UserPrefs } from '../../core/state';
+import type { Projection, UserPrefs } from '../../core/state';
 import { registry } from '../../core/registry';
 import { getState } from '../../core/store';
 import {
@@ -42,6 +42,7 @@ interface ApplyArgs {
   units?: 'IP' | 'SI';
   gridSize?: number;
   snap?: boolean;
+  projection?: Projection;
   /** All gesture overrides, replacing the current ones. */
   gestures?: Record<string, string[]>;
 }
@@ -53,7 +54,7 @@ registry.register<ApplyArgs>({
   category: 'Preferences',
   parseArgs: (raw) => {
     const o = plainObject(raw, 'prefs.apply arguments');
-    rejectUnknownKeys(o, ['units', 'gridSize', 'snap', 'gestures'], 'prefs.apply');
+    rejectUnknownKeys(o, ['units', 'gridSize', 'snap', 'projection', 'gestures'], 'prefs.apply');
     const out: ApplyArgs = {};
     if (own(o, 'units')) {
       if (o.units !== 'IP' && o.units !== 'SI') throw new Error('units must be "IP" or "SI"');
@@ -66,6 +67,12 @@ registry.register<ApplyArgs>({
     if (own(o, 'snap')) {
       if (typeof o.snap !== 'boolean') throw new Error('snap must be true or false');
       out.snap = o.snap;
+    }
+    if (own(o, 'projection')) {
+      if (o.projection !== 'perspective' && o.projection !== 'orthographic') {
+        throw new Error('projection must be "perspective" or "orthographic"');
+      }
+      out.projection = o.projection;
     }
     if (own(o, 'gestures')) {
       const g = plainObject(o.gestures, 'gestures');
@@ -88,14 +95,18 @@ registry.register<ApplyArgs>({
     if (args.units !== undefined) settings.units = args.units;
     if (args.gridSize !== undefined) settings.gridSize = args.gridSize;
     if (args.snap !== undefined) settings.snap = args.snap;
-    // One ctx call, so one publication and one storage write (§3.11).
+    // One ctx call for settings and gestures, so one publication and one storage write (§3.11).
     if (Object.keys(settings).length > 0) {
       ctx.setProjectSettings(
         settings,
         args.gestures !== undefined ? { gestures: args.gestures } : undefined,
       );
-    } else if (args.gestures !== undefined) {
-      ctx.setPrefs({ gestures: args.gestures });
+      if (args.projection !== undefined) ctx.setPrefs({ projection: args.projection });
+    } else if (args.gestures !== undefined || args.projection !== undefined) {
+      ctx.setPrefs({
+        ...(args.gestures !== undefined ? { gestures: args.gestures } : {}),
+        ...(args.projection !== undefined ? { projection: args.projection } : {}),
+      });
     }
   },
 });
