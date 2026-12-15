@@ -64,3 +64,6 @@ b2f8c78: run 49496045069, job `ci` completed success in 7m39s. The final report 
 
 ## Verdict
 AC1-4 covered and passing. PASS.
+
+## Merge of main (T34, b9b70f1)
+Merged origin/main cleanly (no conflicts). On the merged tree: typecheck and lint clean, full vitest passed, Chromium parts, parts.tester and inspector specs passed. Exact-head CI of the merge head is in the card summary.
