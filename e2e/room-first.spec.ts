@@ -245,3 +245,52 @@ test.describe('Esc belongs to a drag or a paste preview first (P2-1, contexts un
     await expectSel(page, [roomItem(a!)]);
   });
 });
+
+// Owner rule Q19/D46: a shortcut saved in Phase 1 (a second key on Clear selection) wins over the
+// new default Esc -> Step selection up. The record is written before the app loads.
+test.describe('saved Phase 1 shortcut (Q19/D46)', () => {
+  test('Escape still runs selection.clear, one message, manager shows 0 conflicts and Save is on', async ({
+    page,
+  }) => {
+    const record = JSON.stringify({
+      format: 'keymap',
+      version: 1,
+      overrides: { 'selection.clear': ['Escape', 'Alt+u'] },
+    });
+    await page.addInitScript((r) => {
+      if (!localStorage.getItem('solid.keymap.v1')) localStorage.setItem('solid.keymap.v1', r);
+    }, record);
+    await page.goto('/');
+    await expect(page.getByTestId('viewport')).toBeVisible();
+    await page.waitForFunction(() => !!(window as unknown as HookWindow).__solid?.viewport());
+    const notices = await page.evaluate(
+      () => (window as unknown as { __solidNotices: string[] }).__solidNotices,
+    );
+    expect(notices.filter((n) => n.includes('Step selection up'))).toEqual([
+      'Shortcuts: "Escape" is bound to Clear selection, so "Step selection up" has no key now. Pick one in the shortcut manager.',
+    ]);
+    await runCommand(page, 'room.drawBox', {
+      x: 0,
+      y: 0,
+      width: 4,
+      depth: 3,
+      base: 0,
+      height: 3,
+    });
+    await runCommand(page, 'view.zoomExtents');
+    await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
+    const [a] = (await rooms(page)).map((r) => r.id) as [string];
+    await pickSurface(page, a, 'south');
+    await page.keyboard.press('Escape');
+    await expectSel(page, []);
+    expect(await runsOf(page, 'selection.clear')).toHaveLength(1);
+    expect(await runsOf(page, 'selection.stepUp')).toHaveLength(0);
+    // Loading wrote nothing: the stored record is still the Phase 1 one.
+    expect(await page.evaluate(() => localStorage.getItem('solid.keymap.v1'))).toBe(record);
+    await page.keyboard.press('k');
+    await page.keyboard.press('m');
+    await expect(page.getByTestId('shortcut-manager')).toBeVisible();
+    await expect(page.getByTestId('conflict-summary')).toHaveAttribute('data-count', '0');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  });
+});

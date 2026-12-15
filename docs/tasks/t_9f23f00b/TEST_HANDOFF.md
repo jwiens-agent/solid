@@ -22,7 +22,7 @@ Branch `feat/t30-room-first`. Setup in a fresh scratch copy under `$HOME`: `npm 
 ## Mutation checks to record
 1. In `clickRule.ts` make level `room` shift add instead of remove: `clickRule.test.ts` fails.
 2. Make `stepUpResult` return `[]` for surfaces: commands.test.ts and clickRule.test.ts fail.
-3. In `e2e/helpers/canvas.ts` `pickSurface`, delete the first `await clickAt(page, p);` of the retry: the "retry" test fails with "after two clicks ... the selection is [room:...]". I did this in a scratch change and restored the file (checked `git status`: helpers untouched).
+3. In `e2e/helpers/canvas.ts` `pickSurface`, delete the SECOND `await clickAt(page, p);` of the retry (the one after the first selection check): the "retry" test fails with "after two clicks ... the selection is [room:...]". I did this in a scratch change and restored the file (checked `git status`: helpers untouched).
 
 ## Existing specs edited (D68.2) and why
 - `src/canvas/picking.test.ts`: click test now expects room first, then surface (R5.5 superseded by P2-R1).
@@ -33,3 +33,19 @@ Branch `feat/t30-room-first`. Setup in a fresh scratch copy under `$HOME`: `npm 
 
 ## Results here (sandbox, Chromium only; Firefox cannot render here)
 Unit, typecheck, lint, build pass. Each e2e spec file passed in Chromium individually; room-first passed three times in a row (`--repeat-each=3`). Firefox and the CI run time: via exact-head CI.
+
+## Round 1 (saved shortcuts win over defaults, Q19/D46)
+Setup: `cd <worktree> && npm ci`. Full suite: `npm test --silent` (expect 115 files, 1862 tests; the number of new cases is 5 in `src/keyboard/bindings.test.ts`, describe "saved shortcuts win over defaults").
+
+Cases (unit, `npx vitest run src/keyboard/bindings.test.ts`):
+1. Phase 1 record `{"selection.clear":["Escape","Alt+u"]}`: Escape is bound only to `selection.clear`; `selection.stepUp` has no key; `findConflicts` is empty; `setItem` is never called and the stored text is unchanged; `loadNotices()` is exactly `Shortcuts: "Escape" is bound to Clear selection, so "Step selection up" has no key now. Pick one in the shortcut manager.`
+2. After `apply(createDraft().overrides())` the stored record holds `selection.stepUp: []`; a new store on the same storage gives no message.
+3. Fresh profile: Escape goes to `selection.stepUp`, no message.
+4. Replacement-only `{"selection.clear":["Alt+u"]}`: Escape stays on `stepUp`, no message.
+5. Stored-vs-stored (`selection.clear` and `selection.stepUp` both stored with Escape): both keep Escape, 1 conflict, no message.
+
+E2E (`npx playwright test --project=chromium e2e/room-first.spec.ts`; Firefox via CI): test "saved Phase 1 shortcut": record written by `addInitScript`; exactly one notice naming Step selection up; with a surface selected Escape runs `selection.clear` once and `selection.stepUp` never; localStorage still holds the record; shortcut manager (`k m`) shows `conflict-summary` `data-count="0"` and Save enabled.
+
+Mutations to record: (a) in `dropShadowedDefaults` change `filter((x) => !hasStored(x))` to all commands: cases 5 and 2 fail; (b) make the build call `stored.save(...)` after dropping: case 1 (setItem count) fails.
+
+Also in this round: the AC7 pick-time bound is 10 ms only for the `firefox` project (2 ms elsewhere), and the check prints "whole-handler median". Mutation 3 above now says the SECOND `clickAt`.

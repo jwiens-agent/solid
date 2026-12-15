@@ -3,6 +3,7 @@ import {
   findConflicts,
   formatSequence,
   parseSequence,
+  serializeOverrides,
   type Binding,
   type StorageLike,
 } from '@solid/keymap';
@@ -275,5 +276,73 @@ describe('round 1 fixes', () => {
     const ALL: Record<ModeKind, true> = { idle: true, pastePreview: true };
     const modes = registry.get('dialog.close')?.modes ?? [];
     for (const kind of Object.keys(ALL) as ModeKind[]) expect(modes).toContain(kind);
+  });
+});
+
+describe('saved shortcuts win over defaults (Q19/D46)', () => {
+  const phase1 = serializeOverrides({ 'selection.clear': ['Escape', 'Alt+u'] });
+  const holders = (store: ReturnType<typeof createBindingsStore>, chord: string) =>
+    store
+      .bindings()
+      .filter((b) => (b.context ?? 'global') === 'global' && formatSequence(b.keys) === chord)
+      .map((b) => b.command);
+  const MESSAGE =
+    'Shortcuts: "Escape" is bound to Clear selection, so "Step selection up" has no key now. Pick one in the shortcut manager.';
+
+  it('Phase 1 record: Escape goes to selection.clear only, one message, nothing written', () => {
+    const storage = memoryStorage();
+    storage.data.set(KEYMAP_KEY, phase1);
+    let writes = 0;
+    const setItem = storage.setItem;
+    storage.setItem = (k, v) => {
+      writes++;
+      setItem(k, v);
+    };
+    const store = createBindingsStore({ storage });
+    expect(holders(store, 'Escape')).toEqual(['selection.clear']);
+    expect(keysOf(store.bindings(), 'selection.stepUp')).toEqual([]);
+    expect(findConflicts(store.bindings())).toEqual([]);
+    expect(store.loadNotices()).toEqual([MESSAGE]);
+    expect(store.loadProblem()).toBeNull();
+    expect(writes).toBe(0);
+    expect(storage.data.get(KEYMAP_KEY)).toBe(phase1);
+  });
+
+  it('after apply the record holds selection.stepUp: [] and a new store shows no message', () => {
+    const storage = memoryStorage();
+    storage.data.set(KEYMAP_KEY, phase1);
+    const store = createBindingsStore({ storage });
+    store.apply(store.createDraft().overrides());
+    expect(JSON.parse(storage.data.get(KEYMAP_KEY)!).overrides['selection.stepUp']).toEqual([]);
+    expect(store.loadNotices()).toEqual([]);
+    const again = createBindingsStore({ storage });
+    expect(again.loadNotices()).toEqual([]);
+    expect(holders(again, 'Escape')).toEqual(['selection.clear']);
+  });
+
+  it('a fresh profile: Escape goes to stepUp, no message', () => {
+    const store = createBindingsStore({ storage: memoryStorage() });
+    expect(holders(store, 'Escape')).toEqual(['selection.stepUp']);
+    expect(store.loadNotices()).toEqual([]);
+  });
+
+  it('a replacement-only override ["Alt+u"] leaves Escape on stepUp, no message', () => {
+    const storage = memoryStorage();
+    storage.data.set(KEYMAP_KEY, serializeOverrides({ 'selection.clear': ['Alt+u'] }));
+    const store = createBindingsStore({ storage });
+    expect(holders(store, 'Escape')).toEqual(['selection.stepUp']);
+    expect(store.loadNotices()).toEqual([]);
+  });
+
+  it('a stored-against-stored conflict is unchanged: both keep the key, no message', () => {
+    const storage = memoryStorage();
+    storage.data.set(
+      KEYMAP_KEY,
+      serializeOverrides({ 'selection.clear': ['Escape'], 'selection.stepUp': ['Escape'] }),
+    );
+    const store = createBindingsStore({ storage });
+    expect(holders(store, 'Escape').sort()).toEqual(['selection.clear', 'selection.stepUp']);
+    expect(findConflicts(store.bindings())).toHaveLength(1);
+    expect(store.loadNotices()).toEqual([]);
   });
 });

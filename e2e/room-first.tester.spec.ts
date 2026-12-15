@@ -151,11 +151,11 @@ test.describe('T30 tester: AC7 pick time on the 50-room fixture', () => {
     const median = ms[Math.floor(ms.length / 2)]!;
     const max = ms[ms.length - 1]!;
     console.log(
-      `PICK ${info.project.name}: n=${ms.length} median=${median.toFixed(2)}ms max=${max.toFixed(2)}ms`,
+      `PICK whole-handler median ${info.project.name}: n=${ms.length} median=${median.toFixed(2)}ms max=${max.toFixed(2)}ms`,
     );
     // The handler time includes the whole pointer event (not just the raycast) and Firefox rounds
     // performance.now() to whole milliseconds, so the 2 ms raycast bound (AC7) is asserted in
     // Chromium here and by the unit test on every browser-independent run; Firefox gets a gross bound.
-    expect(median).toBeLessThan(info.project.name === 'chromium' ? 2 : 10);
+    expect(median).toBeLessThan(info.project.name === 'firefox' ? 10 : 2);
   });
 });

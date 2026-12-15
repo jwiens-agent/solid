@@ -3,6 +3,8 @@
 import {
   BindingTable,
   createLocalStorageStore,
+  findConflicts,
+  formatSequence,
   parseOverrides,
   parseSequence,
   serializeOverrides,
@@ -66,7 +68,46 @@ export interface BindingsStore {
   createDraft(): BindingTable;
   /** Why stored bindings were not loaded, if they were not (a missing value is not a problem). */
   loadProblem(): LoadResult | null;
+  /**
+   * One message per command that lost a default key to a saved shortcut (Q19/D46). Empty once the
+   * overrides are applied again, because they then record the command as unbound.
+   */
+  loadNotices(): string[];
   subscribe(listener: () => void): () => void;
+}
+
+/**
+ * The owner's rule (Q19/D46): a saved shortcut wins over a default. When a stored override takes a
+ * chord that a default binding of a command WITHOUT a stored override also uses (same context), that
+ * command loses the chord in memory. Nothing is written; the next apply saves the change.
+ * Conflicts between two stored overrides are left alone. Returns one message per affected command.
+ */
+function dropShadowedDefaults(
+  t: BindingTable,
+  stored: Overrides,
+  list: readonly RegisteredCommand[],
+): string[] {
+  const hasStored = (id: string) => Object.prototype.hasOwnProperty.call(stored, id);
+  const nameOf = (id: string) => list.find((c) => c.id === id)?.name ?? id;
+  const lost = new Map<string, { chord: string; holder: string }[]>();
+  for (const c of findConflicts(t.all())) {
+    const holders = c.commands.filter(hasStored);
+    if (holders.length === 0) continue;
+    const chord = formatSequence(c.keys);
+    for (const id of c.commands.filter((x) => !hasStored(x))) {
+      t.set(
+        id,
+        t.forCommand(id).filter((s) => formatSequence(s) !== chord),
+      );
+      const l = lost.get(id) ?? [];
+      l.push({ chord, holder: nameOf(holders[0]!) });
+      lost.set(id, l);
+    }
+  }
+  return [...lost].map(([id, l]) => {
+    const what = l.map((x) => `"${x.chord}" is bound to ${x.holder}`).join(' and ');
+    return `Shortcuts: ${what}, so "${nameOf(id)}" has no key now. Pick one in the shortcut manager.`;
+  });
 }
 
 export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsStore {
@@ -80,6 +121,7 @@ export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsSt
   let problem: LoadResult | null = null;
   let table: BindingTable | null = null;
   let builtFor = -1;
+  let notices: string[] = [];
 
   const load = (): Overrides => {
     if (overrides === null) {
@@ -93,7 +135,10 @@ export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsSt
     const list = commands();
     const { defaults, contexts } = tableInputs(list);
     builtFor = list.length;
-    return new BindingTable(defaults, load(), { contexts });
+    const saved = load();
+    const t = new BindingTable(defaults, saved, { contexts });
+    notices = dropShadowedDefaults(t, saved, list);
+    return t;
   };
   const emit = () => {
     for (const l of [...listeners]) l();
@@ -138,6 +183,10 @@ export function createBindingsStore(opts: BindingsStoreOptions = {}): BindingsSt
     loadProblem: () => {
       load(); // a corrupt value is only noticed when it is read
       return problem;
+    },
+    loadNotices() {
+      this.table();
+      return [...notices];
     },
     subscribe(listener) {
       listeners.add(listener);
