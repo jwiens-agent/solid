@@ -309,6 +309,7 @@ test.describe('orthographic projection (T33)', () => {
   });
 
   test('a nearer room in front wins: two rooms on one pixel in the front view (AC3)', async () => {
+    await setProjection(page, 'orthographic');
     await setView(page, 'front');
     await runCommand(page, 'view.zoomExtents');
     await settled(page);
