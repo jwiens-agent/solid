@@ -4,7 +4,7 @@
 // Every result is rounded to 1e-6 m, so a value the app wrote is never seen as off-grid.
 import { round6 } from './geometry';
 import { faceBounds, faceNormal } from './room';
-import { partnerSet, pushFace } from './ops';
+import { partnerSet, pushFace, pushMembers } from './ops';
 import { deriveSurfaces, surfaceId } from './surfaces';
 import type { FaceKey, Model, Room } from './types';
 
@@ -162,98 +162,108 @@ const AXES: readonly (readonly [FaceKey, FaceKey])[] = [
   ['bottom', 'top'],
 ];
 
-interface RoomMove {
-  roomId: string;
-  face: FaceKey;
-  target: number;
-  /** The original partner set (R5.8); used to name blockers. */
+interface SetMove {
+  /** The original partner set (R5.8): the only faces this move touches. */
   members: { roomId: string; face: FaceKey }[];
+  /** One selected member, used to read the set's current plane. */
+  rep: { roomId: string; face: FaceKey };
+  target: number;
+  axis: number;
 }
 
-/**
- * The rooms whose clamp stopped a move: members of its original partner set that the move would
- * shrink and that already sit at their minimum size on the moved axis. `dir` is +1 or -1, the
- * way the plane still has to go.
- */
-function blockersOf(model: Model, mv: RoomMove, dir: 1 | -1, g: number): string[] {
-  const names: string[] = [];
-  for (const m of mv.members) {
-    const r = roomOf(model, m.roomId);
-    if (!r || normalSign(m.face) * dir > 0) continue; // this face grows: it cannot be the clamp
-    const dim =
-      m.face === 'east' || m.face === 'west'
-        ? 'width'
-        : m.face === 'north' || m.face === 'south'
-          ? 'depth'
-          : 'height';
-    if (r[dim] <= g + ON_GRID_TOLERANCE) names.push(r.name);
-  }
-  if (names.length === 0 && mv.members[0]) {
-    const r = roomOf(model, mv.members[0].roomId);
-    if (r) names.push(r.name);
-  }
-  return names;
-}
+const DIM_OF: Record<FaceKey, 'width' | 'depth' | 'height'> = {
+  east: 'width',
+  west: 'width',
+  north: 'depth',
+  south: 'depth',
+  top: 'height',
+  bottom: 'height',
+};
 
 /**
- * D58, rooms: every face of every room goes to its nearest grid line through `pushFace`. If a room's
- * two faces on one axis would land on the same line, the upper one goes one grid step above the
- * lower.
- *
- * The result does not depend on the order of `roomIds` (AC3, Q25): all targets and partner sets
- * come from the ORIGINAL model. The moves then run per axis, planes moving up from the highest
- * down and planes moving down from the lowest up, so a selected neighbour is never in the way;
- * a few more passes settle anything left. Only a room whose clamp leaves a face off its target is
- * named in `blockedBy`, judged on the final model.
+ * D58, rooms: every face of every room goes to its nearest grid line. All targets and partner sets
+ * come from the ORIGINAL model, one target per shared plane (every member of a set gets the same
+ * line); if a selected room's two faces on one axis would land on the same line, the upper plane
+ * goes one grid step above the lower. The result does not depend on the order of `roomIds`
+ * (AC3, Q25). Each set moves as a whole through `pushMembers`, planes moving up from the highest
+ * down and planes moving down from the lowest up; a few more passes settle what a clamp left.
+ * Only unselected rooms that sit at minimum size on the moved axis and stop a face short are
+ * named in `blockedBy`.
  */
 export function snapRoomsToGrid(model: Model, roomIds: readonly string[], g: number): SnapResult {
   checkGrid(g);
   const original = deriveSurfaces(model);
-  const moves: RoomMove[] = [];
-  for (const id of new Set(roomIds)) {
-    const room = roomOf(model, id);
-    if (!room) continue;
+  const selected = new Set<string>();
+  for (const id of new Set(roomIds)) if (roomOf(model, id)) selected.add(id);
+
+  // Original sets that contain a selected face, keyed by their sorted member ids.
+  const keyOf = (members: { roomId: string; face: FaceKey }[]): string =>
+    members
+      .map((x) => surfaceId(x.roomId, x.face))
+      .sort()
+      .join('|');
+  const sets = new Map<string, SetMove>();
+  const setOfFace = new Map<string, string>();
+  for (const id of selected) {
+    const room = roomOf(model, id)!;
     for (const [lowFace, highFace] of AXES) {
-      const lo = nearestGridLine(faceBounds(room, lowFace).plane, g);
-      let hi = nearestGridLine(faceBounds(room, highFace).plane, g);
-      if (hi <= lo) hi = round6(lo + g);
-      for (const [face, target] of [
-        [lowFace, lo],
-        [highFace, hi],
-      ] as const) {
+      for (const face of [lowFace, highFace]) {
         const members = partnerSet(original, id, face).map((x) => ({
           roomId: x.roomId,
           face: x.face,
         }));
-        // One move per selected face. A shared wall usually moves with its partner on the first
-        // push; if a move on another axis has since ended the overlap, this face still gets its own.
-        moves.push({ roomId: id, face, target, members });
+        const key = keyOf(members);
+        setOfFace.set(surfaceId(id, face), key);
+        if (!sets.has(key)) {
+          sets.set(key, {
+            members,
+            rep: { roomId: id, face },
+            target: nearestGridLine(faceBounds(room, face).plane, g),
+            axis: AXES.findIndex((a) => a.includes(face)),
+          });
+        }
       }
     }
   }
+  // Thin-room rule at resolution: a selected room's upper plane is at least one step above its
+  // lower one. Targets only ever go up here, so this settles.
+  for (let i = 0; i <= sets.size + 1; i++) {
+    let changed = false;
+    for (const id of selected) {
+      for (const [lowFace, highFace] of AXES) {
+        const lo = sets.get(setOfFace.get(surfaceId(id, lowFace))!)!;
+        const hi = sets.get(setOfFace.get(surfaceId(id, highFace))!)!;
+        if (hi.target <= lo.target) {
+          hi.target = round6(lo.target + g);
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
 
+  const moves = [...sets.values()];
   let m = model;
-  const planeOf = (mv: RoomMove): number | undefined => {
-    const r = roomOf(m, mv.roomId);
-    return r ? faceBounds(r, mv.face).plane : undefined;
+  const planeOf = (mv: SetMove): number | undefined => {
+    const r = roomOf(m, mv.rep.roomId);
+    return r ? faceBounds(r, mv.rep.face).plane : undefined;
   };
-  const axisOf = (f: FaceKey) => AXES.findIndex((a) => a.includes(f));
   for (let pass = 0; pass < moves.length + 4; pass++) {
     let changed = false;
     for (let axis = 0; axis < AXES.length; axis++) {
-      const here: { mv: RoomMove; plane: number }[] = [];
+      const here: { mv: SetMove; plane: number }[] = [];
       for (const mv of moves) {
         const plane = planeOf(mv);
-        if (axisOf(mv.face) === axis && plane !== undefined) here.push({ mv, plane });
+        if (mv.axis === axis && plane !== undefined) here.push({ mv, plane });
       }
       const up = here.filter((x) => x.mv.target > x.plane).sort((a, b) => b.plane - a.plane);
       const down = here.filter((x) => x.mv.target < x.plane).sort((a, b) => a.plane - b.plane);
       for (const { mv } of [...up, ...down]) {
         const plane = planeOf(mv);
         if (plane === undefined) continue;
-        const distance = round6((mv.target - plane) * normalSign(mv.face));
-        if (distance === 0) continue;
-        const next = pushFace(m, mv.roomId, mv.face, distance, g);
+        const worldDelta = round6(mv.target - plane);
+        if (worldDelta === 0) continue;
+        const next = pushMembers(m, mv.members, worldDelta, g);
         if (next !== m) changed = true;
         m = next;
       }
@@ -261,11 +271,18 @@ export function snapRoomsToGrid(model: Model, roomIds: readonly string[], g: num
     if (!changed) break;
   }
 
+  // Notice: only for a set whose plane ended off its target, naming UNSELECTED members that sit
+  // at minimum size on the moved axis and would shrink (Q25).
   const blocked = new Set<string>();
   for (const mv of moves) {
     const plane = planeOf(mv);
     if (plane === undefined || plane === mv.target) continue;
-    for (const n of blockersOf(m, mv, mv.target > plane ? 1 : -1, g)) blocked.add(n);
+    const dir = mv.target > plane ? 1 : -1;
+    for (const x of mv.members) {
+      if (selected.has(x.roomId) || normalSign(x.face) * dir > 0) continue;
+      const r = roomOf(m, x.roomId);
+      if (r && r[DIM_OF[x.face]] <= g + ON_GRID_TOLERANCE) blocked.add(r.name);
+    }
   }
   return { model: m, blockedBy: [...blocked] };
 }

@@ -32,3 +32,7 @@ npm run dev
 - The drag code (`src/canvas/**`) was not changed (T33 owns it); it already ends on lines.
 - Firefox e2e is covered only by CI, not run in my sandbox.
 - A multi-room group nudge uses one delta for the whole group (Q21), so rooms that were off-grid relative to each other stay that way when nudging. Snap selection to grid fixes each room.
+
+## Round 2 notes
+
+Snap selection to grid now moves only the rooms that shared a wall with a selected room before Snap started, and each shared wall goes to one line. A room that only touches a moved wall half-way through is left alone. The "stopped a face short" message now names only unselected rooms that really blocked a wall (too thin to shrink), never the rooms you selected. Check: two selected thin rooms side by side (0.1-0.3 and 0.3-2.1 on a 1 m grid) become 0-1 and 1-2 with a shared wall and no message.

@@ -183,6 +183,22 @@ export function pushFace(
   if (!start) throw new RangeError(`No surface ${roomId}:${face}`);
 
   const members = partnerSet(set, roomId, face);
+  return pushMembers(model, members, d * normalSign(face), grid);
+}
+
+/**
+ * The move-and-clamp part of `pushFace` for a given member set: every face in `members` moves by
+ * the same world-space `worldDelta` (cut back by the R5.9 clamp). Callers that captured the set
+ * from an earlier model (Snap selection to grid) use it so only that set moves.
+ */
+export function pushMembers(
+  model: Model,
+  members: readonly { roomId: string; face: FaceKey }[],
+  worldDelta: number,
+  gridSize: number,
+): Model {
+  const grid = positive('Grid size', gridSize);
+  finite('Distance', worldDelta);
 
   // Per room and dimension: how the size changes per unit of world movement.
   const coeff: Record<string, Record<Dim, number>> = Object.create(null);
@@ -193,7 +209,7 @@ export function pushFace(
   }
 
   // Clamp the world movement so every affected dimension stays >= min(grid, current).
-  let dw = d * normalSign(face);
+  let dw = worldDelta;
   let lo = -Infinity;
   let hi = Infinity;
   for (const room of model.rooms) {

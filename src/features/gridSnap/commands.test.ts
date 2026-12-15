@@ -269,3 +269,64 @@ describe('default binding (D63, Q31)', () => {
     expect(notices[0]).toContain('Snap selection to grid');
   });
 });
+
+describe('round 2: original partner sets, one target per plane, real blockers only', () => {
+  const box = (id: string, x: number, width: number, y = 0, depth = 3) =>
+    room(id, x, width, { y, depth });
+  const ext = (id: string) => {
+    const r = find(id);
+    return { x: [r.x, r.x + r.width], y: [r.y, r.y + r.depth] };
+  };
+  const partners = (surface: string) =>
+    deriveSurfaces(getState().project.model)
+      .get(surface)!
+      .partners.map((p) => p.surfaceId);
+  const orderings = (ids: string[]): string[][] => [ids, [...ids].reverse()];
+
+  // F1: C only touches A part-way through the snap, so it is not a partner and must not move.
+  it.each(orderings(['A']))(
+    'F1: an unselected room that is not an original partner stays put',
+    () => {
+      const c = box('C', 2.7, 1.3, 4.4, 2);
+      start([box('A', 0.6, 2, 0, 4.4), c], true, 1);
+      const before = find('C');
+      createContext().setSelection([R('A')]);
+      expect(run('selection.snapToGrid')).toEqual({ ran: true });
+      expect(ext('A')).toEqual({ x: [1, 3], y: [0, 4] });
+      expect(find('C')).toEqual(before);
+      expect(notify).not.toHaveBeenCalled();
+      expect(history.undoDepth()).toBe(1);
+    },
+  );
+
+  // Q25: the notice names only the unselected room that stopped the face.
+  it.each(orderings(['A', 'B']))('Q25: the notice names only Thin, order %s,%s', (...order) => {
+    start([box('A', 0, 4.6), box('B', 4.6, 1), box('Thin', 5.6, 1.2)], true, 1);
+    createContext().setSelection(order.map(R));
+    expect(run('selection.snapToGrid')).toEqual({ ran: true });
+    expect(notify).toHaveBeenCalledTimes(1);
+    const text = String(notify.mock.calls[0]![0]);
+    expect(text).toMatch(/\bThin\b/);
+    expect(text).not.toMatch(/\b[AB]\b/);
+    expect(history.undoDepth()).toBe(1);
+  });
+
+  // Thin room: both rooms ask for the plane at 0.3; it gets one target (1), no notice.
+  it.each(orderings(['A', 'B']))(
+    'thin rooms: shared plane gets one target, order %s,%s',
+    (...order) => {
+      start([box('A', 0.1, 0.2), box('B', 0.3, 1.8)], true, 1);
+      createContext().setSelection(order.map(R));
+      expect(run('selection.snapToGrid')).toEqual({ ran: true });
+      expect(ext('A').x).toEqual([0, 1]);
+      expect(ext('B').x).toEqual([1, 2]);
+      expect(partners('A:east')).toEqual(['B:west']);
+      expect(notify).not.toHaveBeenCalled();
+      expect(history.undoDepth()).toBe(1);
+      const after = getState().project.model;
+      run('selection.snapToGrid');
+      expect(getState().project.model).toBe(after);
+      expect(history.undoDepth()).toBe(1);
+    },
+  );
+});
