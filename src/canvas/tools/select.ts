@@ -12,6 +12,16 @@ import { deriveSurfaces, surfaceId } from '../../model/surfaces';
 import type { FaceKey, Model, Vec3 } from '../../model/types';
 import { pickAt, rayAt, type PickRay } from '../picking';
 import { DRAG_THRESHOLD_PX } from '../pointer';
+import {
+  cancelRoomDrag,
+  getRoomDragPreview,
+  hasRoomPress,
+  isRoomDragActive,
+  moveRoomDrag,
+  pressRoomDrag,
+  releaseRoomDrag,
+  subscribeRoomDrag,
+} from './roomDrag';
 import { registerTool, type Tool, type ToolPointerEvent } from './types';
 
 interface Drag {
@@ -39,8 +49,11 @@ function notify(): void {
 
 export function subscribeDrag(listener: () => void): () => void {
   listeners.add(listener);
+  // The room drag (T34) shows its preview through the same path as the surface drag.
+  const stopRoom = subscribeRoomDrag(listener);
   return () => {
     listeners.delete(listener);
+    stopRoom();
   };
 }
 
@@ -51,13 +64,15 @@ export function getDragPreview(): {
   distance: number;
   model: Model;
 } | null {
+  const room = getRoomDragPreview();
+  if (room) return { roomId: room.roomIds[0]!, face: 'top', distance: 0, model: room.model };
   if (!drag || !drag.active || !drag.preview) return null;
   return { roomId: drag.roomId, face: drag.face, distance: drag.distance, model: drag.preview };
 }
 
 /** True while a surface drag is past the click threshold: Esc then belongs to the drag. */
 export function isSelectDragActive(): boolean {
-  return drag?.active === true;
+  return drag?.active === true || isRoomDragActive();
 }
 
 const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -142,7 +157,11 @@ export const selectTool: Tool = {
   id: 'select',
   pointerDown(e: ToolPointerEvent) {
     endDrag();
+    cancelRoomDrag();
     if (e.button !== 0) return;
+    // A press on a surface of a room at room level may become a room drag (D60, T34).
+    const roomHit = pickAt(e.x, e.y);
+    if (roomHit && pressRoomDrag(e, roomHit)) return;
     // A drag starts only on a surface that is itself in the selection (D38). A face of a
     // selected room does not count; the press is then a plain click.
     const hit = pickAt(e.x, e.y);
@@ -172,6 +191,10 @@ export const selectTool: Tool = {
     };
   },
   pointerMove(e: ToolPointerEvent) {
+    if (hasRoomPress()) {
+      moveRoomDrag(e);
+      return;
+    }
     const d = drag;
     if (!d) return;
     if (!d.active) {
@@ -182,6 +205,10 @@ export const selectTool: Tool = {
     update(d, e.x, e.y);
   },
   pointerUp(e: ToolPointerEvent) {
+    if (hasRoomPress()) {
+      releaseRoomDrag(e);
+      return;
+    }
     const d = drag;
     if (!d) return;
     if (d.active) update(d, e.x, e.y);
@@ -206,6 +233,7 @@ export const selectTool: Tool = {
   },
   cancel() {
     endDrag();
+    cancelRoomDrag();
   },
 };
 

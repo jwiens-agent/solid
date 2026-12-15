@@ -1,7 +1,7 @@
 import { registry } from '../../core/registry';
 import type { CommandContext } from '../../core/command';
-import { addRoom, setRoomProps, type RoomProps } from '../../model/ops';
-import type { Room } from '../../model/types';
+import { addRoom, moveRooms, setRoomProps, type RoomProps } from '../../model/ops';
+import type { Model, Room } from '../../model/types';
 
 export interface DrawBoxArgs {
   x: number;
@@ -185,4 +185,84 @@ registerProp<RoomArgs & { width?: number; depth?: number }>({
     ...(a.width !== undefined ? { width: a.width } : {}),
     ...(a.depth !== undefined ? { depth: a.depth } : {}),
   }),
+});
+
+// ---------------------------------------------------------------- Room move (PLAN P2 T34, D57, D60)
+
+export interface MoveArgs {
+  roomIds: string[];
+  dx: number;
+  dy: number;
+  dz: number;
+}
+
+/** What the status bar says when a room drag starts in a view that is not straight-on (D60). */
+export const NOT_STRAIGHT_ON_MESSAGE =
+  'Rooms move only in a straight-on view (use the orbit cube or a view command).';
+
+/**
+ * Moves the rooms by (dx, dy, dz) metres: x and y as `moveRooms`, dz as the base elevation, with
+ * the rules of `room.setBaseElevation` (any value, below grade allowed). Sizes never change.
+ * Unknown ids and non-finite numbers throw and leave the model alone. The room drag's preview
+ * calls this too, so the preview and the commit are the same model.
+ */
+export function applyRoomMove(
+  model: Model,
+  roomIds: readonly string[],
+  d: { dx: number; dy: number; dz: number },
+): Model {
+  for (const v of [d.dx, d.dy, d.dz]) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw new RangeError('Move must be finite');
+  }
+  for (const id of roomIds) {
+    if (!model.rooms.some((r) => r.id === id)) throw new RangeError(`Unknown room: ${id}`);
+  }
+  let next = moveRooms(model, roomIds, { x: d.dx, y: d.dy });
+  if (d.dz !== 0) {
+    for (const id of roomIds) {
+      const room = next.rooms.find((r) => r.id === id)!;
+      next = setRoomProps(next, id, { base: room.base + d.dz });
+    }
+  }
+  return next;
+}
+
+function parseMove(raw: unknown): MoveArgs {
+  const o = record(raw, 'room.move', '{ roomIds, dx, dy, dz }');
+  const ids = o.roomIds;
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every((i) => typeof i === 'string' && i)) {
+    throw new Error('roomIds must be a list of room ids');
+  }
+  return {
+    roomIds: [...new Set(ids as string[])],
+    dx: metres(o, 'dx', false),
+    dy: metres(o, 'dy', false),
+    dz: metres(o, 'dz', false),
+  };
+}
+
+registry.register<MoveArgs>({
+  id: 'room.move',
+  name: 'Move rooms',
+  description:
+    'Move rooms by { roomIds, dx, dy, dz } metres (dz changes the base elevation) as one undo step. The room drag in a straight-on view runs it. Sizes never change.',
+  category: 'Room',
+  parseArgs: parseMove,
+  isEnabled: (ctx, args) => !!args && args.roomIds.every((id) => hasRoom(ctx, id)),
+  run: (ctx, args) => {
+    if (args === undefined) return;
+    ctx.transact('Move rooms', (m) => applyRoomMove(m, args.roomIds, args));
+  },
+});
+
+registry.register({
+  id: 'room.dragNotice',
+  name: 'Explain room drag',
+  description:
+    'Show why a room drag does not move anything: rooms move only in a straight-on view. The select tool runs it once per drag.',
+  category: 'Room',
+  isEnabled: () => true,
+  run: (ctx) => {
+    ctx.ui.notify(NOT_STRAIGHT_ON_MESSAGE);
+  },
 });
