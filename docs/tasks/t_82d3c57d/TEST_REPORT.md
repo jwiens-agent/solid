@@ -75,4 +75,4 @@ Developer head 8061b18. Local checks ran in a fresh clone under `$HOME/scratch` 
 - CI run time was over the 8.5 min budget on the developer's run (8 min 50 s); see below for mine.
 
 ### CI
-CI_PLACEHOLDER
+Exact-head CI on e703c82 (developer 8061b18 plus my tests and report): run 49473716663, job `ci` completed success in 7 min 07 s (under the 8.5 min budget), Chromium and Firefox. A later report-only commit adds only this paragraph; its own CI run result is quoted in the kanban handoff.
