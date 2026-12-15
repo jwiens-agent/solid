@@ -44,3 +44,35 @@ Followable as written. The handoff says `npm ci`; that was run in my scratch clo
 Round 1, head e8f627a: run 49463922042 failed (8m55s): inspector.spec.ts AC4/AC7, inspector.tester.spec.ts AC7, perf.spec.ts 20-nudges, in Chromium and Firefox. Cause: nudge now ends on grid lines (D56).
 
 Round 2, head 2d230a1 (developer fixed the four expectations under D68.2; I reviewed the e2e diff and no unrelated assertion was weakened): run 49465976021, job `ci` completed success in 7m18s (under the 8.5 min budget), Chromium and Firefox. All four previously failing tests pass in CI. The final head, which adds only this report, is checked in the card handoff.
+
+## Round 1
+
+Developer head 8061b18. Local checks ran in a fresh clone under `$HOME/scratch` (the sandbox could not extract `npm ci` there because of memory, so `node_modules` was a symlink to the worktree's install; the lockfiles are identical).
+
+### Local
+- New tester file `src/features/gridSnap/t32.round1.tester.test.ts` (15 tests): the architect's three probes through the registered `selection.snapToGrid` command in every selection order (6 for the chain, 2 for the overlap case, 6 for the SI closet), plus a model-level check that `snapRoomsToGrid` gives one result for every order. Each checks planes, partners, notices, undo depth and a no-op second run. All pass.
+  - Chain 1 m: A [0,5], B [5,6], C [6,7]; partners A:east-B:west and B:east-C:west; no notice; undo depth 1; second run no-op. Same for all 6 orders.
+  - Overlap: A x[0,5] y[1,3], B x[5,6] y[1,2]; A:east-B:west kept; no notice; undo 1; no-op. Orders A,B and B,A.
+  - Closet 0.5 m: A [0,3], B [3,3.5], C [3.5,6.5]; both walls shared; no notice; undo 1; no-op. All 6 orders.
+- Full unit suite: 121 files, 2044 tests pass (developer's 2029 + my 15). The first full run had one failure in the older `src/round1.tester.test.ts` (keymap import-type check); it passed alone and on the rerun, so I treat it as load flakiness under the sandbox's memory pressure.
+- `P2_RANDOM_SEEDS=500 npx vitest run src/model/p2.random.test.ts`: 1001 tests pass.
+- `npm run lint` pieces: eslint clean; prettier clean after formatting my new file. `npm run build` succeeds.
+- Typecheck (`tsc -b`) could not run locally: the process is killed (exit 137) by sandbox memory, even with a smaller heap. CI's typecheck step is the evidence for it.
+- `npx playwright test --project=chromium e2e/grid-snap.spec.ts --workers=1`: 4 pass. Chromium crashed ("Target crashed") on several runs from memory pressure, then ran clean; the crashes are environmental.
+
+### Mutation checks (each reverted)
+1. Targets and partner sets read from the partly updated model, room by room: 19 tests fail, including the developer's chain (4 orders), overlap (2) and closet (C,B,A) regressions and 17 of mine (every non-trivial order). The regressions catch it.
+2. A selected room named as a blocker (every moved room added to `blockedBy`): 28 tests fail, including all the developer's no-notice regressions and the "no notice" assertions in mine.
+3. e2e starts on-grid (`g2 = g`): `e2e/grid-snap.spec.ts:88` fails at line 106 with "precondition: x=0.3048 must be off the grid".
+
+### Criteria
+- Change 1 (D58, AC3, Q25, order independence, one undo step, second run no-op, Q25 unselected-blocker test still passes): covered, passes.
+- Change 2 (AC6 e2e genuinely off-grid, precondition asserted, exact next line after one real press): covered, passes. OWNER_GUIDE.md:13 and :33 read correctly in the diff.
+- Uncovered criteria: none.
+
+### Notes on the handoff
+- The developer's job notes say the e2e uses a snap-off nudge plus a grid change to 0.5 m; confirmed. The corner at 0.3048 is off a 0.5 m grid, which depends on the default imperial-derived step; if the default grid ever becomes a multiple of 0.5 the precondition would (correctly) fail loudly.
+- CI run time was over the 8.5 min budget on the developer's run (8 min 50 s); see below for mine.
+
+### CI
+CI_PLACEHOLDER
