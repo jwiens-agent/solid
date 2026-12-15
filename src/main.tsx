@@ -45,6 +45,7 @@ const keymapProblem = bindings.loadProblem();
 if (keymapProblem) {
   notify(`Saved shortcuts were not loaded: ${keymapProblem.message ?? 'unreadable'}`);
 }
+for (const message of bindings.loadNotices()) notify(message);
 startDispatcher();
 installTestHook();
 

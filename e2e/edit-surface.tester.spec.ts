@@ -170,10 +170,13 @@ test.describe('T13 tester', () => {
   test('mixed selection: room A + B wall; ArrowRight moves only A; one undo', async ({ page }) => {
     const [a, b] = await load(page);
     const g = await hook(page, (h) => h.state().project.settings.gridSize);
-    await pickSurface(page, a!, 'south');
-    await page.keyboard.type('sr');
-    await click(page, await pointOf(page, b!, 'south'), true);
-    expect((await selection(page)).length).toBe(2);
+    // D68.2 (D52): pick B's wall, then Shift-click A's wall, which adds room A.
+    await pickSurface(page, b!, 'south');
+    await click(page, await pointOf(page, a!, 'south'), true);
+    expect(await selection(page)).toEqual([
+      { kind: 'surface', roomId: b, face: 'south' },
+      { kind: 'room', roomId: a },
+    ]);
     await page.keyboard.press('ArrowRight');
     const [ra, rb] = await rooms(page);
     expect(ra!.x).toBeCloseTo(g, 6);

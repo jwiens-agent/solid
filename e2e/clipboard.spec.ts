@@ -296,14 +296,12 @@ test.describe('clipboard (T15a)', () => {
     await hook(page, (h) => h.run('view.zoomExtents'));
     await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
     const mixed = async () => {
-      // Real input: click A's wall, `s r` selects the room, Shift-click B's wall adds it (m2).
-      await pickSurface(page, 'A', 'south');
-      await page.keyboard.press('s');
-      await page.keyboard.press('r');
-      await clickAt(page, await faceScreenPoint(page, 'B', 'south'), { shift: true });
+      // Real input (D68.2, D52): pick B's wall, then Shift-click A's wall, which adds room A.
+      await pickSurface(page, 'B', 'south');
+      await clickAt(page, await faceScreenPoint(page, 'A', 'south'), { shift: true });
       expect(await selection(page)).toEqual([
-        { kind: 'room', roomId: 'A' },
         { kind: 'surface', roomId: 'B', face: 'south' },
+        { kind: 'room', roomId: 'A' },
       ]);
     };
     await mixed();

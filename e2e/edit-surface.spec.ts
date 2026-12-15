@@ -271,11 +271,10 @@ test.describe('surface drag and nudge (T13)', () => {
     const [a, b] = await load(page);
     const g = await gridOf(page);
     const southA = await pointOf(page, a!, 'south');
-    await pickSurface(page, a!, 'south');
-    await page.keyboard.press('s');
-    await page.keyboard.press('r');
-    await click(page, await pointOf(page, b!, 'south'), true);
-    expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }, surf(b!, 'south')]);
+    // D68.2 (D52): pick B's wall, then Shift-click A's wall, which adds room A.
+    await pickSurface(page, b!, 'south');
+    await click(page, southA, true);
+    expect(await selection(page)).toEqual([surf(b!, 'south'), { kind: 'room', roomId: a }]);
     const before = await rooms(page);
     await page.keyboard.press('ArrowRight');
     const after = await rooms(page);

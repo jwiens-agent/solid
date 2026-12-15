@@ -167,8 +167,11 @@ describe('select tool', () => {
 
   beforeEach(() => load(room('A', 0, 0)));
 
-  it('click selects, shift-click toggles, empty space clears, shift on empty keeps', () => {
+  // D68.2: R5.5 (a click picks a surface) is superseded by P2-R1 / D52 (room first).
+  it('click selects the room, then a surface; shift-click toggles; empty space clears', () => {
     bindPickHost({ rayAt: () => ray([2, 1.5, 10], [0, 0, -1]), groundAt: () => null });
+    selectTool.click?.(ev(false));
+    expect(getState().selection).toEqual([{ kind: 'room', roomId: 'A' }]);
     selectTool.click?.(ev(false));
     expect(getState().selection).toEqual([{ kind: 'surface', roomId: 'A', face: 'top' }]);
     bindPickHost({ rayAt: () => ray([-5, 1.5, 1.5], [1, 0, 0]), groundAt: () => null });

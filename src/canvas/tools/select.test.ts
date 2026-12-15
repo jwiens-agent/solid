@@ -248,3 +248,40 @@ describe('projectOnNormalLine', () => {
     expect(projectOnNormalLine(centre, normal, ray)).toBeNull();
   });
 });
+
+describe('room-first click (T30, D52)', () => {
+  it('a click on an unselected room selects the room; then a surface; Shift-click removes the room', () => {
+    selectTool.click?.(ev(40, 100)); // A's east wall
+    expect(getState().selection).toEqual([{ kind: 'room', roomId: 'A' }]);
+    selectTool.click?.(ev(40, 100));
+    expect(getState().selection).toEqual([surf('A', 'east')]);
+    selectTool.click?.(ev(40, 100, { shiftKey: true })); // the last selected surface goes: A is out
+    expect(getState().selection).toEqual([]);
+    select({ kind: 'room', roomId: 'A' });
+    selectTool.click?.(ev(40, 100, { shiftKey: true })); // Q20: removes the room
+    expect(getState().selection).toEqual([]);
+  });
+
+  it('a press on a surface of a room-level room does not start a surface drag (D38)', () => {
+    select({ kind: 'room', roomId: 'A' });
+    selectTool.pointerDown?.(ev(40, 100));
+    selectTool.pointerMove?.(ev(64, 100));
+    expect(getDragPreview()).toBeNull();
+    selectTool.pointerUp?.(ev(64, 100));
+    expect(widthOf('A')).toBe(4);
+  });
+
+  it('a pick (raycast and rule) takes under 2 ms on 50 rooms (T12 AC5)', () => {
+    createContext().transact('t', (m) => {
+      let out = m;
+      for (let i = 2; i < 50; i++) out = addRoom(out, room(`R${i}`, 20 + i * 5));
+      return out;
+    });
+    expect(rooms()).toHaveLength(50);
+    const runs = 500;
+    const t0 = performance.now();
+    for (let i = 0; i < runs; i++) selectTool.click?.(ev(40 + (i % 7), 100));
+    const per = (performance.now() - t0) / runs;
+    expect(per).toBeLessThan(2);
+  });
+});

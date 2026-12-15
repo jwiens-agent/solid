@@ -100,12 +100,78 @@ describe('selection.selectAll and selection.clear', () => {
     expect(run('selection.selectAll').reason).toBe('disabled');
   });
 
-  it('clear empties the selection and is bound to Escape', () => {
+  it('clear empties the selection and has no default key (Esc steps up, D53)', () => {
     run('selection.selectAll');
     expect(run('selection.clear')).toEqual({ ran: true });
     expect(sel()).toEqual([]);
     expect(run('selection.clear').ran).toBe(true);
-    expect(registry.get('selection.clear')?.defaultKeys).toEqual(['Escape']);
+    expect(registry.get('selection.clear')?.defaultKeys).toBeUndefined();
     expect(registry.get('selection.selectAll')?.defaultKeys).toEqual(['Ctrl+A']);
+  });
+});
+
+describe('selection.pick (T30, D52)', () => {
+  it('runs the click rule: room first, then surface; shift adds and removes', () => {
+    expect(run('selection.pick', { roomId: 'A', face: 'north', shift: false })).toEqual({
+      ran: true,
+    });
+    expect(sel()).toEqual([{ kind: 'room', roomId: 'A' }]);
+    run('selection.pick', { roomId: 'A', face: 'east' });
+    expect(sel()).toEqual([{ kind: 'surface', roomId: 'A', face: 'east' }]);
+    run('selection.pick', { roomId: 'B', face: 'top', shift: true });
+    expect(sel()).toEqual([
+      { kind: 'surface', roomId: 'A', face: 'east' },
+      { kind: 'room', roomId: 'B' },
+    ]);
+    run('selection.pick', { roomId: 'B', face: 'top', shift: true });
+    expect(sel()).toEqual([{ kind: 'surface', roomId: 'A', face: 'east' }]);
+  });
+  it('rejects bad arguments, needs a known room, and adds no undo step', () => {
+    expect(run('selection.pick', { roomId: 'A', face: 'nope' }).reason).toBe('bad-args');
+    expect(run('selection.pick', { roomId: 'A', face: 'top', shift: 'y' }).reason).toBe('bad-args');
+    expect(run('selection.pick', { roomId: 'Z', face: 'top' }).reason).toBe('disabled');
+    expect(run('selection.pick').reason).toBe('disabled');
+    const before = getState().project.model;
+    run('selection.pick', { roomId: 'A', face: 'top' });
+    expect(getState().project.model).toBe(before);
+  });
+  it('has no default key', () => {
+    expect(registry.get('selection.pick')?.defaultKeys).toBeUndefined();
+  });
+});
+
+describe('selection.stepUp (T30, D53)', () => {
+  it('steps surfaces up to rooms, then clears, then does nothing; no undo step', () => {
+    const before = getState().project.model;
+    run('selection.selectSurface', { roomId: 'A', face: 'north' });
+    run('selection.selectSurface', { roomId: 'B', face: 'top', toggle: true });
+    expect(run('selection.stepUp')).toEqual({ ran: true });
+    expect(sel()).toEqual([
+      { kind: 'room', roomId: 'A' },
+      { kind: 'room', roomId: 'B' },
+    ]);
+    run('selection.stepUp');
+    expect(sel()).toEqual([]);
+    expect(run('selection.stepUp').ran).toBe(true);
+    expect(sel()).toEqual([]);
+    expect(getState().project.model).toBe(before);
+    expect(run('edit.undo').ran).toBe(true); // undoes the setup's addRoom, not a selection
+    expect(getState().project.model.rooms).toHaveLength(0);
+  });
+  it('rooms and surfaces together step up to the rooms', () => {
+    run('selection.selectAll');
+    run('selection.pick', { roomId: 'A', face: 'top' }); // A: room level -> that surface
+    expect(sel()).toEqual([{ kind: 'surface', roomId: 'A', face: 'top' }]);
+    run('selection.pick', { roomId: 'B', face: 'top', shift: true }); // B added as a room
+    run('selection.stepUp');
+    expect(sel()).toEqual([
+      { kind: 'room', roomId: 'A' },
+      { kind: 'room', roomId: 'B' },
+    ]);
+  });
+  it('Escape is its default key and selection.clear is still registered without one', () => {
+    expect(registry.get('selection.stepUp')?.defaultKeys).toEqual(['Escape']);
+    expect(registry.get('selection.clear')).toBeDefined();
+    expect(registry.get('selection.clear')?.defaultKeys).toBeUndefined();
   });
 });

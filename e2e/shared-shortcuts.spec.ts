@@ -125,14 +125,14 @@ test.describe('shared shortcuts across contexts (T15b)', () => {
     await expect(nudge).toHaveAttribute('data-shared', 'true');
     await expect(nudge).toHaveAttribute('data-conflict', 'false');
     await expect(side).toHaveAttribute('data-conflict', 'false');
-    const clear = chip(page, 'selection.clear', 'Escape');
+    const clear = chip(page, 'selection.stepUp', 'Escape');
     const cancel = chip(page, 'paste.cancel', 'Escape');
     await expect(clear.getByTestId('context-tag')).toHaveText('Global');
     await expect(cancel.getByTestId('context-tag')).toHaveText('Paste preview');
     await expect(clear).toHaveAttribute('data-shared', 'true');
     await expect(cancel).toHaveAttribute('data-shared', 'true');
     await expect(clear.getByTestId('chip-shared')).toContainText('Cancel paste');
-    await expect(cancel.getByTestId('chip-shared')).toContainText('Clear selection');
+    await expect(cancel.getByTestId('chip-shared')).toContainText('Step selection up');
     await expect(page.getByTestId('conflict-summary')).toHaveAttribute('data-count', '0');
     await expect(save(page)).toBeEnabled();
 

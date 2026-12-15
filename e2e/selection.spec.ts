@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pickSurface } from './helpers/canvas';
 
 // T12 selection, with real mouse and keyboard input in both browsers (PLAN T12 AC 1-4, and the
-// T16 carry-forward: Esc -> selection.clear through the real shortcut manager).
+// T16 carry-forward: Esc -> selection.stepUp (T30, D53) through the real shortcut manager).
 
 interface SelItem {
   kind: string;
@@ -83,11 +83,13 @@ test.describe('selection (T12)', () => {
 
     await pickSurface(page, a, 'south');
     expect(await selection(page)).toEqual([surf(a, 'south')]);
+    // D68.2 (P2-R1.4, D52): Shift-click on a surface of an unselected room adds the room.
     await click(page, pb, true);
-    expect(await selection(page)).toEqual([surf(a, 'south'), surf(b, 'south')]);
+    expect(await selection(page)).toEqual([surf(a, 'south'), { kind: 'room', roomId: b }]);
+    // Shift-click on a surface of a room selected as a whole removes the room.
     await click(page, pb, true);
     expect(await selection(page)).toEqual([surf(a, 'south')]);
-    // A plain click on another surface replaces the selection.
+    // A plain click on another room's surface replaces the selection (pickSurface: room, then surface).
     await pickSurface(page, b, 'south');
     expect(await selection(page)).toEqual([surf(b, 'south')]);
     // Shift-click on empty space keeps it; a plain click on empty space clears it.
@@ -120,6 +122,8 @@ test.describe('selection (T12)', () => {
     await expect.poll(readPixel).toEqual([0x4a, 0x90, 0xd9]);
     await pickSurface(page, a, 'south');
     await expect.poll(async () => (await readPixel())[0]).toBeGreaterThan(0x4a + 40);
+    // D68.2 (P2-R1.8): the first Esc steps up to the room (still highlighted), the second clears.
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect.poll(readPixel).toEqual([0x4a, 0x90, 0xd9]);
   });
@@ -144,7 +148,9 @@ test.describe('selection (T12)', () => {
     expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]);
   });
 
-  test('Esc clears; Esc with a combo pending only cancels the combo (AC3)', async ({ page }) => {
+  test('Esc steps up then clears; Esc with a combo pending only cancels the combo (AC3)', async ({
+    page,
+  }) => {
     const { a } = await load(page);
     await pickSurface(page, a, 'south');
     await page.keyboard.press('s');
@@ -152,10 +158,17 @@ test.describe('selection (T12)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('combo-panel')).toHaveAttribute('data-active', 'false');
     expect(await selection(page)).toEqual([surf(a, 'south')]);
-    expect(await runsOf(page, 'selection.clear')).toEqual([]);
+    expect(await runsOf(page, 'selection.stepUp')).toEqual([]);
+    // D68.2 (D53): Esc runs selection.stepUp: surface -> its room -> nothing.
+    await page.keyboard.press('Escape');
+    expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]);
     await page.keyboard.press('Escape');
     expect(await selection(page)).toEqual([]);
-    expect((await runsOf(page, 'selection.clear')).map((e) => e.source)).toEqual(['keyboard']);
+    expect((await runsOf(page, 'selection.stepUp')).map((e) => e.source)).toEqual([
+      'keyboard',
+      'keyboard',
+    ]);
+    expect(await runsOf(page, 'selection.clear')).toEqual([]);
   });
 
   test('Ctrl+A selects every room', async ({ page }) => {
@@ -216,8 +229,9 @@ test.describe('selection (T12)', () => {
     await page.mouse.down();
     await hook(page, (h) => h.run('room.drawBox')); // switch to the draw tool mid-press
     await page.mouse.up();
-    // The select tool owned the press, so the click still selected, and the draw tool saw none.
-    expect(await selection(page)).toEqual([surf(a, 'south')]);
+    // The select tool owned the press, so the click still selected (the room, D52), and the draw
+    // tool saw none.
+    expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]);
     expect(
       await hook(
         page,
@@ -228,35 +242,35 @@ test.describe('selection (T12)', () => {
 });
 
 test.describe('Esc is rebindable through the real shortcut manager (T16 check 11)', () => {
-  test('remove Esc from Clear selection, Save; reopen, Reset it, Save', async ({ page }) => {
+  test('remove Esc from Step selection up, Save; reopen, Reset it, Save', async ({ page }) => {
     const { a } = await load(page);
     const open = async () => {
       await page.keyboard.press('k');
       await page.keyboard.press('m');
       await expect(page.getByTestId('shortcut-manager')).toBeVisible();
     };
-    const row = page.locator('[data-testid="command-row"][data-command="selection.clear"]');
+    const row = page.locator('[data-testid="command-row"][data-command="selection.stepUp"]');
 
     await pickSurface(page, a, 'south');
     expect(await selection(page)).toHaveLength(1);
 
     await open();
-    await row.getByRole('button', { name: 'Remove Escape from Clear selection' }).click();
+    await row.getByRole('button', { name: 'Remove Escape from Step selection up' }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('shortcut-manager')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
     expect(await selection(page)).toHaveLength(1);
-    expect(await runsOf(page, 'selection.clear')).toEqual([]);
+    expect(await runsOf(page, 'selection.stepUp')).toEqual([]);
 
     await open();
-    await row.getByRole('button', { name: 'Reset Clear selection' }).click();
+    await row.getByRole('button', { name: 'Reset Step selection up' }).click();
     await expect(row.locator('[data-testid="chip"][data-keys="Escape"]')).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('shortcut-manager')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
-    expect(await selection(page)).toEqual([]);
-    expect((await runsOf(page, 'selection.clear')).map((e) => e.ran)).toEqual([true]);
+    expect(await selection(page)).toEqual([{ kind: 'room', roomId: a }]); // the surface steps up
+    expect((await runsOf(page, 'selection.stepUp')).map((e) => e.ran)).toEqual([true]);
   });
 });
