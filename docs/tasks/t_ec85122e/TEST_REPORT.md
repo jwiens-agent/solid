@@ -61,3 +61,6 @@ Local (sandbox, Playwright 1.65.2, Chromium only; Firefox cannot render here):
 - Defect 1 (overflow) fixed: toolbar wraps. Defect 2 (order dependence) fixed.
 - Mutation checks and fixture provenance from round 1 are unchanged (the changed code is toolbar CSS and a spec).
 - `src/canvas/grid.ts` needs no change: fade is a fixed world-XY radius (grid.ts:49, :89).
+
+### Exact-head CI, round 2
+Head a5ece4d: run 49468797998, job `ci` completed success (Chromium and Firefox, incl. e2e/ortho.tester.spec.ts), about 5m54s, under the 8.5 min budget.
