@@ -19,3 +19,22 @@ Commands: `npx vitest run`; `npx playwright test --project=chromium`; `npm run e
 Uncovered criteria: AC5 is the owner's Mac walk, open by design.
 
 Handoff notes: it says perf.spec.ts:182 may fail under load; it passed in my full Chromium run. Otherwise accurate. The local e2e run rewrote tracked PNGs in the scratch clone only.
+
+## Round 1 (fix round, docs only): PASS
+
+Head tested: 702a1bf (developer). Fresh clone under ~/scratch, `npm ci`, `npm run build`, Chromium via Playwright on the built app. I added no spec to the repo; the O6 walk used a throwaway spec in scratch that was not committed.
+
+| # | Case | Result |
+|---|------|--------|
+| R1 | Architect item 1: P2-4 row now maps T33 AC5 to `ortho.spec.ts` and the tester specs (incl. projection not in the project file), T33 AC6 to sandbox-measured T18 50-room timings (drag, nudge, ghost) in both projections, not CI, `perf.spec.ts` perspective only, cites PR 48 comment 7726265985; `ortho.spec.ts:459` marked a separate check. TEST_REPORT row 6 says "missing in round 0, fixed in round 1" | pass |
+| R2 | Item 2, O6 steps as written, in the built app: A 12x9x9 ft, B 12x6x9 ft (y 6 to 12 ft) against A's +x wall, IP units, no C. In Top (`v t`): first click selects Room 1, second click selects "Room 1 · Roof 1" (the old text was wrong, the new warning is right). Select A, then click "Wall 2" in A's surface list: title "Surface: Room 1 · Wall 2", parts "Surface — Room 2 · Wall 4: 27.00 ft²", "Outdoors: 54.00 ft²", Total 81.00 ft², partner "Room 2 · Wall 4" | pass |
+| R3 | Item 2 alternative: `v r`, click A, click the visible wall: "Surface: Room 1 · Wall 2", same rows 27.00 / 54.00, Total 81.00 ft² | pass |
+| R4 | Item 3: counts line attributes developer full run 246 passed / 1 failed (`perf.spec.ts:182`), perf alone 5/5 (did not run the other 242), tester clean full run 247 of 247 | pass |
+| R5 | Item 4: TEST_HANDOFF Import fixture is `{"format":"keymap","version":1,"overrides":{"selection.clear":["Escape"]}}` (or a real Phase 1 export) | pass |
+| R6 | AC1 grep `grep -niE '\b(north|south|east|west)\b' docs/OWNER_GUIDE.md README.md`: 4 hits (186, 255, 285, 286), same as round 0, all site or north-angle lines; README none | pass |
+| R7 | Phase 1 ACCEPTANCE: main 9ff08ee `docs/ACCEPTANCE.md` (18978 bytes) is a byte-for-byte prefix of the PR file (`head -c 18978 | cmp`) | pass |
+| R8 | Diff vs main is Markdown only (6 .md files); since 950095e only 4 .md files changed; no `[skip ci]`, no empty commit; owner-walk table untouched | pass |
+
+CI: docs-only, skipped by design (paths-ignore); no run exists for this head, as in round 0.
+
+Note (not a failure): the guide lists C as optional. If C is drawn on A before the walk, a click on A in the Top view hits C's roof and selects Room 3, so the Inspector path then shows C's wall (81.00 Outdoors). The guide draws C last, so the steps work as written. Suggest: draw C only after the Wall 2 check.
