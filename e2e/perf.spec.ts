@@ -224,7 +224,9 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
     await reset(page);
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp');
     const nudges = await perf(page);
-    expect(await yOf()).toBeCloseTo(y0 + 20 * g, 6);
+    // T32: the first nudge ends on the next grid line, the other 19 are one step each.
+    const firstLine = (Math.floor(y0 / g + 1e-9) + 1) * g;
+    expect(await yOf()).toBeCloseTo(firstLine + 19 * g, 6);
     const s = await hook(page, (h) => h.surfaces());
     expect(s.violations).toEqual([]);
     // The room left the grid: its south wall faces outside now and has no partner.
@@ -236,7 +238,7 @@ test.describe('responsiveness with 50 rooms (T18)', () => {
 
     // One undo step each: the first undo takes back exactly one nudge, 19 more reach the start.
     await page.keyboard.press('Control+z');
-    expect(await yOf()).toBeCloseTo(y0 + 19 * g, 6);
+    expect(await yOf()).toBeCloseTo(firstLine + 18 * g, 6);
     for (let i = 0; i < 19; i++) await page.keyboard.press('Control+z');
     expect(await rooms(page)).toEqual(before);
     expect(await partnered(page)).toBe(PAIR_SURFACES);

@@ -120,7 +120,7 @@ test.describe('Inspector (T14, tester)', () => {
     expect((await surf()).violations).toEqual([]);
     await selectRoom(page, 'B');
     await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.3048, 5);
+    await expect.poll(async () => (await rooms(page))[1]!.x).toBeCloseTo(4.2672, 5);
     await select(page, 'A', 'east');
     await expect(page.getByTestId('boundary-value')).toHaveText('Outdoors');
     await expect(page.getByTestId('partner-row')).toHaveCount(0);
@@ -131,16 +131,16 @@ test.describe('Inspector (T14, tester)', () => {
     await expect(page.getByTestId('partner-row')).toHaveCount(1);
     expect(await eastOverlap()).toBeCloseTo(before, 9);
     expect((await surf()).violations).toEqual([]);
-    // push A's north wall out by one grid step with ArrowUp: overlap grows by 0.3048 x height 3
+    // T32: ArrowUp pushes the north wall to the next grid line (3 m to 3.048 m): overlap grows by 0.048 x height 3
     await select(page, 'A', 'north');
     await page.keyboard.press('ArrowUp');
     await expect.poll(async () => (await rooms(page))[0]!.height).toBe(3);
-    await expect.poll(eastOverlap).toBeCloseTo(before + 0.3048 * 3, 5);
+    await expect.poll(eastOverlap).toBeCloseTo(before + 0.048 * 3, 5); // T32: the wall goes from 3 m to the 10 ft grid line, 3.048 m
     expect((await surf()).violations).toEqual([]);
     await select(page, 'A', 'east');
     // One grid step more of overlap: 2 m + 0.3048 m wide (7' 6 3/4") by 3 m high, in ft².
     await expect(page.getByTestId('partner-overlap')).toHaveText(
-      `7' 6 3/4" × 9' 10 1/8" · 74.43 ft²`,
+      `6' 8 5/8" × 9' 10 1/8" · 66.13 ft²`,
     );
     // raise A's base by one step in the Inspector
     await selectRoom(page, 'A');
