@@ -1,6 +1,7 @@
 // Picking (PLAN §3.6, R5.5): a ray through a viewport position becomes the nearest visible
 // (roomId, face). Like the draw box's first-corner pick, the nearest hit along the ray decides,
 // so a taller room hides the faces behind it. Picking only reads state.
+import { Vector3 } from 'three';
 import type { GroundPoint } from '../core/command';
 import { getState } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
@@ -34,6 +35,8 @@ export interface PickHost {
   rayAt(x: number, y: number): PickRay | null;
   /** The snapped point under a viewport position on the horizontal plane at elevation z. */
   groundAt(x: number, y: number, z: number): GroundPoint | null;
+  /** The unit direction the camera looks along (T34, D59). Optional: unit-test hosts may omit it. */
+  viewDirection?(): Vec3 | null;
 }
 
 let host: PickHost | null = null;
@@ -52,6 +55,11 @@ export function rayAt(x: number, y: number): PickRay | null {
   return host?.rayAt(x, y) ?? null;
 }
 
+/** The unit direction the camera looks along, or null without a viewport (T34, D59). */
+export function viewDirection(): Vec3 | null {
+  return host?.viewDirection?.() ?? null;
+}
+
 /** The snapped point under a viewport position on the plane at elevation z, or null. */
 export function groundAt(x: number, y: number, z: number): GroundPoint | null {
   return host?.groundAt(x, y, z) ?? null;
@@ -66,6 +74,11 @@ export function createPickHost(src: GroundSource): PickHost {
       const p = ndc(x, y);
       const hit = groundPointAt(src.camera, p.x, p.y, z);
       return hit ? snapPoint(hit, src.settings()) : null;
+    },
+    viewDirection() {
+      src.sync();
+      const d = src.camera.getWorldDirection(new Vector3());
+      return { x: d.x, y: d.y, z: d.z };
     },
     rayAt(x, y) {
       src.sync();

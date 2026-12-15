@@ -62,6 +62,7 @@ type Step =
   | { op: 'retype'; room: string; face: FaceKey; type: SurfaceType }
   | { op: 'nudge'; selection: Sel[]; command: string }
   | { op: 'groupMove'; rooms: string[]; axis: 'x' | 'y'; raw: number }
+  | { op: 'roomMove'; rooms: string[]; viewAxis: 'x' | 'y' | 'z'; raw: [number, number, number] }
   | { op: 'snap'; selection: Sel[] };
 
 const NUDGES = ['up', 'down', 'left', 'right'].flatMap((d) => [`nudge.${d}`, `nudge.${d}Large`]);
@@ -99,6 +100,8 @@ function randomStep(rand: () => number, m: Model, nextId: () => string): Step {
           'nudgeRoom',
           'nudgeRoom',
           'groupMove',
+          'roomMove',
+          'roomMove',
           'snapRooms',
           'snapRooms',
           'snapSurfaces',
@@ -155,6 +158,13 @@ function randomStep(rand: () => number, m: Model, nextId: () => string): Step {
         rooms: subset().length ? subset() : [pick(ids)],
         axis: pick(['x', 'y'] as const),
         raw: tenths(-3, 3),
+      };
+    case 'roomMove':
+      return {
+        op: 'roomMove',
+        rooms: subset().length ? subset() : [pick(ids)],
+        viewAxis: pick(['x', 'y', 'z'] as const),
+        raw: [tenths(-3, 3), tenths(-3, 3), tenths(-3, 3)],
       };
     case 'snapRooms':
       return {
@@ -239,6 +249,21 @@ function runStep(step: Step, notify: (msg: string) => void): void {
         const d = snapGroupDelta(moved, step.axis, step.raw, settings.gridSize, settings.snap);
         return moveRooms(m, step.rooms, { [step.axis]: d });
       });
+      return;
+    }
+    case 'roomMove': {
+      // What the room drag does (T34): no view-axis part, D57 snapping per moved axis, then
+      // `room.move` through the registry and the store.
+      const settings = getState().project.settings;
+      const moved = getState().project.model.rooms.filter((r) => step.rooms.includes(r.id));
+      if (moved.length === 0) return;
+      const d = { dx: 0, dy: 0, dz: 0 };
+      (['x', 'y', 'z'] as const).forEach((axis, i) => {
+        if (axis === step.viewAxis) return;
+        const v = snapGroupDelta(moved, axis, step.raw[i]!, settings.gridSize, settings.snap);
+        d[axis === 'x' ? 'dx' : axis === 'y' ? 'dy' : 'dz'] = v;
+      });
+      registry.run('room.move', { roomIds: step.rooms, ...d }, 'test');
       return;
     }
     case 'snap':
@@ -403,6 +428,7 @@ describe('random edits, nudges, snaps, undo and redo (P2-8, R5.8)', () => {
           'props',
           'push',
           'retype',
+          'roomMove',
           'settings',
           'snap',
         ].sort(),
