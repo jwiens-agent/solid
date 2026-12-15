@@ -67,3 +67,24 @@ AC1-4 covered and passing. PASS.
 
 ## Merge of main (T34, b9b70f1)
 Merged origin/main cleanly (no conflicts). On the merged tree: typecheck and lint clean, full vitest passed, Chromium parts, parts.tester and inspector specs passed. Exact-head CI of the merge head is in the card summary.
+
+# Round 1 (tester, head under test 45281bf)
+Fresh clone in ~/scratch, `npm ci`, new file `src/ui/inspector/PartsList.tester.test.tsx`.
+
+| # | Case | Result |
+|---|------|--------|
+| R1 | Architect fixture rendered through PartsList, 14 m SI: `7.01, 7.01, 7.01, 7.00, 7.00, 6.97`, total 42.00 m², data-part-index 0..5 in order | pass |
+| R2 | 14 m IP: `75.41, 75.41, 75.40, 75.40, 75.40, 75.06`, total 452.08 ft² | pass |
+| R3 | 11.6805 m SI: `7.01, 7.01, 7.01, 7.00, 7.00, 0.01`, total 35.04 m² | pass |
+| R4 | 11.6805 m IP: `75.41, 75.41, 75.40, 75.40, 75.40, 0.16`, total 377.18 ft² | pass |
+| R5 | Sweep (5 partner widths x ~29 wall lengths, SI and IP): every row >= 0, within < 1 last digit of exact, rows sum exactly to displayed total | pass |
+| R6 | Tie in fractions: rows still sum to total, earlier part not smaller than later | pass |
+| R7 | Single part: row equals total (rounded on its own), unchanged | pass |
+| R8 | Q24 overlapping: each row equals the same area rounded alone (SI, IP), unchanged | pass |
+| R9 | Developer's PartsList.test.tsx regression (4 cases) | pass |
+
+Mutation: restored the old `PartsList.tsx` (from 73b49b8) in the scratch clone. 11 tests failed (4 developer cases, 4 fixture, 2 sweep, 1 tie); restored the fix afterwards, 21 pass.
+
+Commands (scratch clone): `npx tsc --noEmit -p .` clean; `npx eslint src/ui/inspector` clean; `npx vitest run --maxWorkers=2`: 139 files, 2213 tests pass; `npx playwright test e2e/parts.spec.ts e2e/parts.tester.spec.ts --project=chromium`: 4 passed, twice. The very first Chromium run after install failed `parts.spec.ts:98` (cold start; no repro on 3 later runs, same flake the developer saw). Firefox: via exact-head CI only.
+
+Handoff: clear and correct; the stated old-code failures reproduce. No uncovered acceptance criteria (rows floor/ceil, sum, single part, Q24, part order, GUIDE_NOTES line present).
