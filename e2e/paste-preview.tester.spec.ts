@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // T15b tester cases (Tab cycle, exact offsets, Esc twice).
 // Setup goes through file.open and the hook; the behaviour under test uses keys, the mouse and
@@ -45,7 +46,6 @@ interface Hook {
   viewport(): { frames: number } | null;
 }
 type HookWindow = Window & { __solid: Hook };
-type Pt = { x: number; y: number };
 
 const hook = <T>(page: Page, fn: (h: Hook) => T): Promise<T> =>
   page.evaluate(`(${fn.toString()})(window.__solid)`) as Promise<T>;
@@ -93,27 +93,9 @@ async function load(page: Page, rs: unknown[]): Promise<void> {
   await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
 }
 
-async function pointOf(page: Page, id: string, face: string): Promise<Pt> {
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  let p: Pt | null = null;
-  await expect
-    .poll(async () => {
-      p = await page.evaluate(
-        ([r, f]) => (window as unknown as HookWindow).__solid.screenPoint(r!, f!),
-        [id, face],
-      );
-      return p !== null && p.x > box.x && p.x < box.x + box.width;
-    })
-    .toBe(true);
-  return p!;
-}
-
 /** Selects room A (a real click on its wall, then `s r`) and copies it with Ctrl+C. */
 async function copyRoom(page: Page, id = 'A'): Promise<void> {
-  const p = await pointOf(page, id, 'south');
-  await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.mouse.up();
+  await pickSurface(page, id, 'south');
   await page.keyboard.press('s');
   await page.keyboard.press('r');
   expect(await selection(page)).toEqual([{ kind: 'room', roomId: id }]);

@@ -1,0 +1,12 @@
+// Sandbox-only config: reuses a preview server started by hand (the sandbox OOM-kills `vite build`
+// next to a running browser). Copy to the repo root to use: cp this to ./pw.sandbox.config.ts (repo root; stored as .txt so lint and tsc ignore it)
+import { defineConfig } from '@playwright/test';
+import base from './playwright.config';
+
+export default defineConfig({
+  ...base,
+  webServer: undefined,
+  workers: 1,
+  retries: 3,
+  reporter: 'list',
+});

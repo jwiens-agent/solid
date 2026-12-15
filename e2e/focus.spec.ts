@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { faceScreenPoint, pickSurface } from './helpers/canvas';
 
 // T28 (D47): a press on the canvas takes the keyboard focus away from a control outside the
 // viewport. Real mouse and keyboard input in both browsers. Canvas reads poll (§3.7, D48).
@@ -84,21 +85,6 @@ async function load(page: Page, rs: unknown[]): Promise<void> {
   await expect.poll(() => hook(page, (h) => h.camera().animating)).toBe(false);
 }
 
-async function pointOf(page: Page, id: string, face: string): Promise<Pt> {
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  let p: Pt | null = null;
-  await expect
-    .poll(async () => {
-      p = await page.evaluate(
-        ([r, f]) => (window as unknown as HookWindow).__solid.screenPoint(r!, f!),
-        [id, face],
-      );
-      return p !== null && p.x > box.x && p.x < box.x + box.width;
-    })
-    .toBe(true);
-  return p!;
-}
-
 /** Moves the mouse and waits until the app has a cursor point (D48: moves again on null). */
 async function moveTo(page: Page, p: Pt): Promise<void> {
   await page.mouse.move(p.x, p.y);
@@ -122,7 +108,8 @@ async function clickAt(page: Page, p: Pt): Promise<void> {
 
 /** Real click on a wall of a room; the surface is selected. */
 async function clickWall(page: Page, id: string, face: string): Promise<void> {
-  await clickAt(page, await pointOf(page, id, face));
+  await moveTo(page, await faceScreenPoint(page, id, face));
+  await pickSurface(page, id, face);
   await expect.poll(() => selection(page)).toEqual([{ kind: 'surface', roomId: id, face }]);
 }
 

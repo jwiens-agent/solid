@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // T15b, shortcuts that share keys across contexts (R3.6, R3.9, A9, D35), real keys, both browsers.
 //   AC 6: the manager with the paste preview commands (rebinding, no false conflicts, markers).
@@ -74,20 +75,7 @@ async function start(page: Page, fresh: boolean): Promise<void> {
 }
 
 async function clickWall(page: Page, face: string): Promise<void> {
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  let p: { x: number; y: number } | null = null;
-  await expect
-    .poll(async () => {
-      p = await page.evaluate(
-        (f) => (window as unknown as HookWindow).__solid.screenPoint('A', f),
-        face,
-      );
-      return p !== null && p.x > box.x && p.x < box.x + box.width;
-    })
-    .toBe(true);
-  await page.mouse.move(p!.x, p!.y);
-  await page.mouse.down();
-  await page.mouse.up();
+  await pickSurface(page, 'A', face);
 }
 
 async function selectAndCopyRoom(page: Page): Promise<void> {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { surfaceLabel } from './helpers/names';
 
 // Tester additions for T14: AC6 reverse link, AC7 push and base elevation, AC8 override note and vertex order.
 
@@ -103,7 +104,7 @@ test.describe('Inspector (T14, tester)', () => {
     await select(page, 'A', 'east');
     await page.getByTestId('partner-row').click();
     expect(await selection(page)).toEqual([{ kind: 'surface', roomId: 'B', face: 'west' }]);
-    await expect(page.getByTestId('partner-name')).toHaveText('A · East wall');
+    await expect(page.getByTestId('partner-name')).toHaveText(surfaceLabel('east', 'A'));
   });
 
   test('AC7: push grows the overlap, base elevation makes bottom Outdoors, no violations', async ({
@@ -169,7 +170,7 @@ test.describe('Inspector (T14, tester)', () => {
       .toEqual({ east: 'externalWall' });
     await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
     await expect(page.getByTestId('partner-row')).toHaveCount(1);
-    await expect(page.getByTestId('partner-name')).toHaveText('B · West wall');
+    await expect(page.getByTestId('partner-name')).toHaveText(surfaceLabel('west', 'B'));
     await expect(page.getByTestId('type-note')).toHaveText(
       'The boundary condition comes from the geometry, not from the type.',
     );

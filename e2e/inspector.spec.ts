@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { surfaceLabel } from './helpers/names';
+import { pickSurface } from './helpers/canvas';
 
 // T14 Inspector with real keyboard and mouse input in both browsers (PLAN T14 AC 1-4, 6, 7).
 
@@ -177,19 +179,7 @@ test('M1: a typed height commits as one undo step when a canvas click ends the e
   await page.keyboard.press('Control+a');
   await page.keyboard.type('5');
   // Click D's south wall on the canvas. The canvas keeps the focus where it was.
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  let p: { x: number; y: number } | null = null;
-  await expect
-    .poll(async () => {
-      p = await page.evaluate(() =>
-        (window as unknown as HookWindow).__solid.screenPoint('D', 'south'),
-      );
-      return p !== null && p.x > box.x && p.x < box.x + box.width;
-    })
-    .toBe(true);
-  await page.mouse.move(p!.x, p!.y);
-  await page.mouse.down();
-  await page.mouse.up();
+  await pickSurface(page, 'D', 'south');
   // 5 ft, committed once, for A (the room the field showed), and D's wall is now selected.
   await expect.poll(async () => (await rooms(page))[0]!.height).toBeCloseTo(1.524, 5);
   expect((await rooms(page))[1]!.height).toBe(3);
@@ -265,7 +255,7 @@ test.describe('Inspector (T14)', () => {
     await load(page, [A, B, C]);
     await select(page, 'A', 'east');
     await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
-    await expect(page.getByTestId('partner-name')).toHaveText('B · West wall');
+    await expect(page.getByTestId('partner-name')).toHaveText(surfaceLabel('west', 'B'));
     await expect(page.getByTestId('partner-tag')).toHaveText('partial');
     const hs = await hook(page, (h) => h.surfaces().surfaces);
     const east = hs.find((s) => s.roomId === 'A' && s.face === 'east')!;
@@ -287,7 +277,7 @@ test.describe('Inspector (T14)', () => {
     await expect(page.getByTestId('boundary-value')).toHaveText('Ground');
     await select(page, 'C', 'bottom');
     await expect(page.getByTestId('boundary-value')).toHaveText('Surface (faces another room)');
-    await expect(page.getByTestId('partner-name')).toHaveText('A · Top');
+    await expect(page.getByTestId('partner-name')).toHaveText(surfaceLabel('top', 'A'));
     await select(page, 'C', 'top');
     await expect(page.getByTestId('boundary-value')).toHaveText('Outdoors');
   });

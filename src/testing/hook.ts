@@ -1,6 +1,6 @@
 // window.__solid: the test hook for unit and e2e tests (PLAN T2).
 import { cameraController, orbitPivot, type CameraInfo } from '../canvas/camera';
-import { screenPoint, type ScreenPoint } from '../canvas/sceneSync';
+import { projectWorld, type ScreenPoint } from '../canvas/sceneSync';
 import { ghostInfo, type GhostInfo } from '../canvas/ghost';
 import { viewportInfo, type ViewportInfo } from '../canvas/renderer';
 import { getDrawState, previewBox } from '../canvas/tools/drawBox';
@@ -13,7 +13,8 @@ import { formatSequence } from '@solid/keymap';
 import { bindings } from '../keyboard/bindings';
 import { checkSurfaceInvariants } from '../model/invariants';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
-import type { FaceKey } from '../model/types';
+import type { FaceKey, Vec3 } from '../model/types';
+import { callProbe } from './probes';
 
 export interface CommandInfo {
   id: string;
@@ -73,6 +74,10 @@ export interface SolidHook {
   surfaces(): { surfaces: Surface[]; violations: string[] };
   /** Where a face's centre shows on the page, for real mouse clicks and pixel reads (T11). */
   screenPoint(roomId: string, face: FaceKey): ScreenPoint | null;
+  /** A world point as page (client) pixels through the camera the renderer draws with, or null (T29). */
+  screenOf(point: Vec3): ScreenPoint | null;
+  /** Calls the probe `name` registered with `registerProbe`; an unknown name throws (T29, D66). */
+  probe(name: string, ...args: unknown[]): unknown;
   /** The draw box gesture phase and whether the scene draws a preview now (T11, M1). */
   drawPreview(): { phase: string; preview: boolean };
   /** The surface drag in progress and its snapped distance in metres, or null (T13). */
@@ -148,6 +153,30 @@ function installPerf(target: Window): (opts?: { reset?: boolean }) => PerfInfo {
   };
 }
 
+/**
+ * A world point as page pixels through the one projector the viewport registers (it syncs and
+ * uses the renderer's own camera). Null when no viewport is mounted or the point is not drawn.
+ */
+export function screenOf(p: Vec3): ScreenPoint | null {
+  return projectWorld(p);
+}
+
+/** The centre of a face (mean of its vertices) on the page, through the same path as `screenOf`. */
+function screenPoint(roomId: string, face: FaceKey): ScreenPoint | null {
+  const surface = deriveSurfaces(getState().project.model).get(`${roomId}:${face}`);
+  if (!surface || surface.vertices.length === 0) return null;
+  const n = surface.vertices.length;
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (const v of surface.vertices) {
+    x += v.x;
+    y += v.y;
+    z += v.z;
+  }
+  return screenOf({ x: x / n, y: y / n, z: z / n });
+}
+
 export function installTestHook(target: Window = window): SolidHook {
   const log: RunEvent[] = [];
   registry.onRun((e) => log.push(e));
@@ -175,7 +204,9 @@ export function installTestHook(target: Window = window): SolidHook {
         violations: checkSurfaceInvariants(model),
       };
     },
-    screenPoint,
+    screenPoint: (roomId, face) => screenPoint(roomId, face),
+    screenOf,
+    probe: callProbe,
     drawPreview: () => {
       const d = getDrawState();
       return { phase: d.phase, preview: previewBox(d) !== null };

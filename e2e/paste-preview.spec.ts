@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickSurface } from './helpers/canvas';
 
 // T15b: paste at cursor and paste adjacent, with real mouse and keyboard in both browsers.
 // Setup goes through file.open and the hook; the behaviour under test uses keys, the mouse and
@@ -126,10 +127,7 @@ async function pointOf(page: Page, id: string, face: string): Promise<Pt> {
 
 /** Selects room A (a real click on its wall, then `s r`) and copies it with Ctrl+C. */
 async function copyRoom(page: Page, id = 'A'): Promise<void> {
-  const p = await pointOf(page, id, 'south');
-  await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.mouse.up();
+  await pickSurface(page, id, 'south');
   await page.keyboard.press('s');
   await page.keyboard.press('r');
   expect(await selection(page)).toEqual([{ kind: 'room', roomId: id }]);
