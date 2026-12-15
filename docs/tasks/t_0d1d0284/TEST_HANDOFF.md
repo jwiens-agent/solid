@@ -41,3 +41,6 @@ This sandbox's `/tmp` was 100% full (other cards' leftovers), so Chromium crashe
 ("Target crashed") in `edit-surface`, `paste-preview`, `selection` with several workers; with
 `--workers=1` and a rerun, `parts`, `inspector`, `names` and `selection` pass; remaining failures
 were all crashes, never assertion failures. Firefox not run here.
+
+## Round 2 fix
+When partners tile the whole surface (no exposed part), PartsList now shares rounding by largest remainder: rows add up to the total and each row is within one last digit of its own value. PartsList.test.tsx tightened (exact sum with an exposed part; new tiling case in IP and SI).

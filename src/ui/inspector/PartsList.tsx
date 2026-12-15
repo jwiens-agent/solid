@@ -34,6 +34,21 @@ export function displayAreas(
   if (hasExposed && !result.overlapping) {
     const partnerSum = shown.slice(0, -1).reduce((a, b) => a + b, 0);
     shown[shown.length - 1] = Math.round(parseFloat(total) * 100) - partnerSum;
+  } else if (!hasExposed && !result.overlapping && result.parts.length > 1) {
+    // Partners tile the whole surface: share the rounding by largest remainder so the rows add up
+    // to the total and no row is more than one last digit from its own value.
+    const factor = parseFloat(formatArea(1e6, system)) / 1e6;
+    const exact = result.parts.map((p) => p.area * factor * 100);
+    const frac = (v: number) => v - Math.floor(v);
+    const floors = exact.map(Math.floor);
+    let left = Math.round(parseFloat(total) * 100) - floors.reduce((a, b) => a + b, 0);
+    const order = exact.map((_, i) => i).sort((a, b) => frac(exact[b]!) - frac(exact[a]!));
+    for (const i of order) {
+      if (left <= 0) break;
+      floors[i]!++;
+      left--;
+    }
+    for (let i = 0; i < shown.length; i++) shown[i] = floors[i]!;
   }
   return { total, parts: result.parts.map((_, i) => text(shown[i]!)) };
 }

@@ -71,8 +71,29 @@ describe('PartsList', () => {
         const shown = displayAreas(result, surface.area, system);
         const total = num(shown.total);
         const sumShown = shown.parts.reduce((a, t) => a + num(t), 0);
-        expect(Math.abs(sumShown - total)).toBeLessThanOrEqual(0.01 + 1e-9);
+        // An exposed part absorbs the rounding, so the rows add up exactly.
+        expect(Math.abs(sumShown - total)).toBeLessThanOrEqual(1e-6);
       }
+    },
+  );
+
+  it.each(['ip', 'si'] as const)(
+    'partners tiling the whole wall add up to the total within one digit each (%s)',
+    (system) => {
+      const ys = [0, 0.5, 1, 1.5, 2, 6];
+      const rooms = [box(0, 0, 4, 2, 0, 3, 'A')];
+      for (let i = 0; i < 5; i++) rooms.push(box(4, ys[i]!, 4, ys[i + 1]! - ys[i]!, 0, 3, `P${i}`));
+      const set = deriveSurfaces(modelOf(...rooms));
+      const surface = set.get('A:east')!;
+      const result = surfaceParts(surface, set, rooms);
+      expect(result.overlapping).toBe(false);
+      const shown = displayAreas(result, surface.area, system);
+      const sumShown = shown.parts.reduce((a, t) => a + num(t), 0);
+      expect(Math.abs(sumShown - num(shown.total))).toBeLessThanOrEqual(1e-6);
+      result.parts.forEach((p, i) => {
+        const own = num(displayAreas({ ...result, parts: [p] }, p.area, system).parts[0]!);
+        expect(Math.abs(num(shown.parts[i]!) - own)).toBeLessThanOrEqual(0.01 + 1e-6);
+      });
     },
   );
 
