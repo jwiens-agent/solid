@@ -1,17 +1,7 @@
-// Surface names the e2e specs accept (PLAN T29, D66). Today the Inspector shows the compass label
-// ("West wall"); T31 switches it to the D55 generic name ("Wall 4"). Until T31 tightens this file,
-// both are accepted, so the specs pass before and after it.
+// Surface names the e2e specs accept (PLAN T29, T31, D55, D66). The Inspector shows the generic
+// name ("Wall 4"), never a compass label; this file accepts only the D55 name.
 
 export type Face = 'bottom' | 'top' | 'north' | 'south' | 'east' | 'west';
-
-const COMPASS: Record<Face, string[]> = {
-  bottom: ['Bottom'],
-  top: ['Top'],
-  north: ['North wall'],
-  south: ['South wall'],
-  east: ['East wall'],
-  west: ['West wall'],
-};
 
 // D55: Floor 1; Roof 1 or Ceiling 1 (by effective type); walls counter-clockwise from the south.
 const GENERIC: Record<Face, string[]> = {
@@ -23,9 +13,9 @@ const GENERIC: Record<Face, string[]> = {
   west: ['Wall 4'],
 };
 
-/** Every accepted label of a face: the compass label first, then the D55 name(s). */
+/** Every accepted label of a face: its D55 name (a top is Roof 1 or Ceiling 1 by effective type). */
 export function surfaceLabels(face: Face): string[] {
-  return [...COMPASS[face], ...GENERIC[face]];
+  return [...GENERIC[face]];
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

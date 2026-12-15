@@ -55,12 +55,13 @@ describe('inspector formats', () => {
     expect(boundaryLabel('outdoors')).toBe('Outdoors');
     expect(boundaryLabel('ground')).toBe('Ground');
     expect(boundaryLabel('surface')).toBe('Surface (faces another room)');
-    expect(normalLabel('east')).toBe('+x, east');
-    expect(normalLabel('north')).toBe('+y, north');
+    expect(normalLabel('east')).toBe('+x');
+    expect(normalLabel('north')).toBe('+y');
     expect(normalLabel('top')).toBe('+z, up');
     expect(normalLabel('bottom')).toBe('-z, down');
-    expect(partnerName('Room 2', 'west')).toBe('Room 2 · West wall');
-    expect(partnerName('A', 'top')).toBe('A · Top');
+    expect(partnerName('Room 2', 'west')).toBe('Room 2 · Wall 4');
+    expect(partnerName('A', 'top', 'ceiling')).toBe('A · Ceiling 1');
+    expect(partnerName('A', 'top', 'roof')).toBe('A · Roof 1');
   });
 
   it('formats an overlap size and area in IP and SI', () => {

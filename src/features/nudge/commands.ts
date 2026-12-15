@@ -31,7 +31,7 @@ for (const large of [false, true]) {
     registry.register({
       id: large ? `nudge.${d.id}Large` : `nudge.${d.id}`,
       name: large ? `Nudge ${d.name} by 10 steps` : `Nudge ${d.name}`,
-      description: `Nudge the selection ${d.name} by ${steps === 1 ? 'one grid step' : '10 grid steps'}. Selected rooms move in plan (up is north); with no room selected, selected surfaces are pushed ${d.sign > 0 ? 'out' : 'in'}.`,
+      description: `Nudge the selection ${d.name} by ${steps === 1 ? 'one grid step' : '10 grid steps'}. Selected rooms move in plan (up is +y); with no room selected, selected surfaces are pushed ${d.sign > 0 ? 'out' : 'in'}.`,
       category: 'Nudge',
       defaultKeys: [large ? `Shift+${d.key}` : d.key],
       isEnabled: (ctx) => ctx.state.selection.length > 0,
