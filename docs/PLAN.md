@@ -4,6 +4,8 @@
 **Date:** 2026-12-10
 **Inputs:** `SPEC.md` with Spec amendments 1, 2 and 3 (unchanged since revision 3), `README.md`, and `main` at 5bf4672. All tasks except T18 and T19 are merged. T18 is in flight (card t_d41e7153). Revision 5 adds T27 and T28.
 
+**Phase 2 (2026-12-14):** Phase 1 is complete (preserved on `release/v1`, `445ac62`). The Phase 2 plan (editing fixes, T29 to T37) is the part "# Phase 2: editing fixes" at the end of this file. The Phase 1 text below is unchanged history.
+
 This plan turns SPEC §4 and §5 into 29 tasks (rev 4 added T24–T26, rev 5 added T27 and T28). T1 sets up the scaffold and CI. The command API (T2) and the `packages/keymap` package (T3–T5, T20) come next because everything else depends on them. Then the model, user preferences, the app shell, the canvas and navigation, rooms, selection, editing, the Inspector, the shortcut manager, save/open, project settings, copy and paste, a performance pass and the docs.
 
 **Revision 5 (2026-12-10)** records one owner decision from 2026-12-10 (Q19) and the test-only flake fix in PR #35. It also settles the open follow-ups from the assessments of PRs #28 (T13), #32 (T14), #33 (T24), #34 (T15b) and #35. SPEC does not change. What changed:
@@ -1849,3 +1851,472 @@ The owner answered Q1–Q7 on 2026-12-08 (Spec amendment 1, PR #3). They are rec
 **Remaining open questions (rev 5):** none. Revision 5 records Q19 (owner, 2026-12-10) and makes the other rev 5 choices itself (D46–D50). Two of them change behaviour the owner may want to check in review: a press on the canvas now takes the keyboard focus away from a text field or a list outside the canvas (D47), and an open dialog can still be finished or closed during a paste preview, as the code already allows (D49). The Firefox `pointerleave` spike is declined, and §9 item 11 asks the owner to watch for its symptom instead (D50).
 
 **Revision 4 open questions:** none blocks T13. Revision 3 raised no new question. Revision 4 records Q17 and Q18 (owner, 2026-12-09) and makes the other rev 4 choices itself (D36–D45). Three of them change behaviour the owner may want to check in review: a paste preview now cancels a press in progress instead of letting it finish (D36 n2); with rooms and surfaces both selected, the arrow keys move only the rooms (D38); and Alt is the default ground modifier (D39, K17).
+
+
+---
+
+# Phase 2: editing fixes
+
+**Status:** Phase 2 revision 1 (architect), for owner review
+**Date:** 2026-12-14
+**Inputs:** `SPEC.md` "# Phase 2: editing fixes" (P2.1 to P2.8, merged in PR #42 at `953d39a`), the superseded Phase 1 rules R5.5 (clicks) and R5.7 (snapping), `docs/ACCEPTANCE.md` section 4 (the owner's Mac walk-through, O1 to O11), `docs/OWNER_GUIDE.md`, and the Phase 1 plan above (revisions 1 to 5). Phase 1 is preserved on `release/v1` (`445ac62`).
+
+The Phase 1 part above is history. Its tasks are not rewritten. Where Phase 2 changes a Phase 1 rule, a Phase 2 decision below says so, and the Phase 2 rule wins.
+
+## P2-§1 Task overview
+
+Phase 2 has nine tasks, T29 to T37. They run in six steps. A step starts when every task of the step before it is merged. At most two tasks run at once, and two tasks in the same step never edit the same file (P2-§4).
+
+| Step | Task | Requirement | Parallel with |
+| --- | --- | --- | --- |
+| 0 | T29 Shared e2e helpers and test probes | groundwork for P2-8 | none |
+| 1 | T30 Room-first selection and Esc steps up | P2-R1, P2-1, P2-2 | T31 |
+| 1 | T31 Generic surface names | P2-R5, P2-6 | T30 |
+| 2 | T32 Grid lines: nudge, drag and Snap selection to grid | P2-R6, P2-7 | T33 |
+| 2 | T33 Orthographic projection and its preference | P2-R3, P2-4 | T32 |
+| 3 | T34 Room drag in straight-on views | P2-R2, P2-3 | T35 |
+| 3 | T35 Parts of a partly shared surface | P2-R4.1, .2, .4, P2-5 | T34 |
+| 4 | T36 Part hover highlight | P2-R4.3 | none |
+| 5 | T37 Owner guide and Phase 2 acceptance | P2-R7, P2-8 | none |
+
+**Owner approval before merge:** only T37 (P2-§8). Every other task merges on a green exact-head `ci` job, as in Phase 1 (§4 rule F).
+
+**Numbering (D51).** Tasks continue from T29, decisions from D51, questions from Q20 and known limits from K20. A `P2-` task prefix would read like SPEC's acceptance ids (P2-1 to P2-8), so it is not used. Section numbers in this part carry a `P2-§` prefix so they do not clash with Phase 1's §1 to §11.
+
+**Backlog card t_11635abb (T5 keymap follow-ups): fully done, nothing goes into Phase 2.** Items 1 to 5 were fixed by T26 (PR #31, merged at `57f9b7f`). Item 6 was declined (D45). I checked `main` at `953d39a`: the keymap README documents iframes as not observed, and it documents the element-scoped attach limit for a host moved between nested shadow roots. The card can be archived.
+
+## P2-§2 Architecture changes
+
+Phase 2 adds no new layer. Every change fits the Phase 1 parts: the command registry and store (§3.2), the keymap (§3.3), the model and its derived surfaces (§3.5, §3.13), the canvas (§3.6) and preferences (§3.11).
+
+**Data flow is unchanged.** A user action runs a command through the registry (A12). An editing command changes the model in one `transact` and adds one undo step. Surfaces, partners and boundary conditions are still derived from the rooms after every change (R5.3, R5.13). Nothing new is stored in the project file. The only new stored value is the projection preference (D62).
+
+**New modules (all pure unless noted):**
+
+| Module | Task | What it does |
+| --- | --- | --- |
+| `src/features/selection/clickRule.ts` | T30 | `clickResult(selection, hit, shift)`: the P2-R1 table (D52) |
+| `src/model/names.ts` | T31 | `surfaceName(room, face, effectiveType)` and `surfaceOrdinal`: the generic names (D55) |
+| `src/model/gridSnap.ts` | T32 | `isOnGrid`, `nextGridLine`, `nearestGridLine`, `snapGroupDelta`: the grid-line rules (D56, D57) |
+| `src/features/gridSnap/commands.ts` | T32 | `selection.snapToGrid` (D58) |
+| `src/canvas/straightOn.ts` | T34 | `straightOnAxis(direction)`: which axis the view looks along, or none (D59) |
+| `src/canvas/tools/roomDrag.ts` | T34 | the room drag state machine, used by the select tool (D60) |
+| `src/model/parts.ts` | T35 | `surfaceParts(surface, set)`: the parts of a surface from its stored overlaps (D64) |
+| `src/canvas/partHighlight.ts` | T36 | transient hover overlay, not in the store (D65) |
+| `src/testing/probes.ts` | T29 | `registerProbe(name, fn)`, read through `__solid.probe(name, ...args)` (D66) |
+| `e2e/helpers/canvas.ts`, `e2e/helpers/names.ts` | T29 | shared e2e helpers (D66) |
+
+**New commands (all in the shortcut manager, all through the registry):**
+
+| Command id | Task | Args | Undo | Default keys |
+| --- | --- | --- | --- | --- |
+| `selection.pick` | T30 | `{ roomId, face, shift }` | no (selection only, as Phase 1) | none (the canvas click runs it) |
+| `selection.stepUp` | T30 | none | no | `Escape` (moved from `selection.clear`, D53) |
+| `selection.snapToGrid` | T32 | none | one step | `Ctrl+Shift+G` (D63) |
+| `view.toggleProjection` | T33 | none | no (a preference) | `Ctrl+Shift+O` (D63) |
+| `room.move` | T34 | `{ roomIds, dx, dy, dz }` (metres) | one step | none (the room drag runs it) |
+
+Changed commands: the eight nudge commands (T32, D56), `prefs.apply` gains the `projection` key (T33), `selection.clear` loses its default key (T30, D53). Command ids are not renamed, so saved key overrides keep working.
+
+## P2-§3 Decisions
+
+Each decision has its reason. Decisions that change behaviour the owner sees are marked **(user-visible)**.
+
+**D51. Numbering.** See P2-§1.
+
+**D52. The click level is derived from the selection; there is no new state (user-visible).** A room's level is *room* when the selection holds a room item for it, *surface* when it holds one or more surface items of it, and *none* otherwise. The Phase 1 `SelectionItem` union already holds both kinds, so the level needs no new field. Undo is unchanged: history already stores the selection before and after each edit (§3.2), and selection changes alone are still not undo steps. A plain click on a surface of room R gives:
+| R's level | Click | Shift-click |
+| --- | --- | --- |
+| none | select room R only | add room R |
+| room | select that surface only (P2-R1.2) | remove room R (P2-R1.4) |
+| surface | select that surface only | add or remove that surface; when R's last surface goes, R is unselected |
+A click on empty space clears the selection (unchanged). A plain click on another room's surface replaces the selection with that room. The rule lives in one pure function, `clickResult`, which `selection.pick` calls. The select tool calls `selection.pick` instead of `selection.selectSurface`. The Inspector rows still call `selection.selectSurface` (P2-R1.5), and `s r` and `Ctrl+A` are unchanged (P2-R1.6). *Reason:* one source of truth, no store or history change, and undo keeps working without new code. Shift-click on a room-level room removes the room, because P2-R1.4 says so for a selected room; Q20 asks the owner to confirm.
+
+**D53. Esc steps up (P2-R1.8, user-visible).** A new command `selection.stepUp` gets `Escape`. With surfaces selected, it selects their rooms (each room once, and rooms already selected stay). With only rooms selected, it clears. With nothing selected, it does nothing. `selection.clear` keeps its id and stays in the manager with no default key. Contexts are unchanged: during a drag, a draw or a paste preview, Esc still belongs to them first. *Reason:* moving the key, not changing what `selection.clear` does, keeps every saved override and every API caller of `selection.clear` correct.
+
+**D54. A canvas click commits an Inspector field first (P2-R1.7, P2-2).** The mechanism exists: T28 (D47) blurs a focused element outside the viewport at the very start of the canvas `pointerdown` handler. The field's blur runs its commit command synchronously, and the select tool then hit-tests against the new model. T30 proves the order with tests (P2-2) and changes `Viewport.tsx` only if a test shows the order is wrong. *Reason:* the O11 report shows the commit already happens; what the owner saw was the Phase 1 click rule picking a surface. P2-R1.2 now defines that result.
+
+**D55. Generic surface names and their order (P2-R5, user-visible).** A name is a word plus a number per room.
+- Word: the bottom is **Floor**. Walls are **Wall**. The top is **Ceiling** when its effective type is `ceiling` and **Roof** otherwise, so retyping changes the word, never the number.
+- Number: the position of the surface among the room's surfaces of the same role, in the room's stored surface order. For Phase 1 box rooms that order is fixed by the face key: Floor 1 (bottom), Roof or Ceiling 1 (top), and walls counter-clockwise seen from above, starting at the room's stored corner `(x, y)`: **Wall 1** = south face (−y, the wall the Front view looks at), **Wall 2** = east (+x), **Wall 3** = north (+y), **Wall 4** = west (−x).
+- The name is computed, never stored. Ids (`roomId:face`) and the project file do not change (P2-R5.4).
+- *Reason:* a function of the face key alone cannot change on move, resize, retype or undo. Counter-clockwise from the first stored corner is the EnergyPlus vertex convention, and it is how a later polygon room numbers its walls: wall *i* is the edge from stored vertex *i* to vertex *i*+1, so "Wall 1 … Wall n" extends without renumbering old rooms. Rooms with several floors or roofs later number them in their stored order the same way (P2.8).
+- Compass words stay only where they name a real direction, not a surface: the site's north angle and longitude in Project settings. Paste side labels become axis words (Q23).
+
+**D56. Grid lines for nudges (P2-R6.1, user-visible).** A coordinate is *on the grid* when it is within 1e-6 m of a whole multiple of the grid size. 1e-6 m is the rounding the model already uses (`round6`, `snapValue`), so a value the app wrote is never seen as off-grid. With snapping on:
+- A nudge moves the surface plane (or, for rooms, the group's lowest corner, D57) to the next grid line strictly beyond it in the nudge direction. On the grid, that is one full step. Off the grid, it is the first line, less than one step away.
+- Shift+arrow moves to the tenth line in that direction, counting the first line as the first.
+- A surface nudge goes through `pushFace`, so its partner set moves with it (R5.8) and the R5.9 clamp still applies.
+- With snapping off, nudges move exactly one (or ten) grid steps from where they are, as in Phase 1.
+The arrow-to-direction mapping is unchanged (R5.7's directions still hold; only its snapping part is superseded). Surface drags already snap to absolute grid lines in Phase 1 (`snapPushDistance`); T32 keeps that and adds a test for it. Drawing is unchanged (P2-R6.3). *Reason:* the owner asked for an easy way back onto the grid (O1); "next line" does that on the first press and is the same as Phase 1 when already on the grid.
+
+**D57. A room move snaps the group's lowest corner (P2-R6.1, user-visible).** For a room drag or a room nudge, take the lowest coordinate over all moved rooms on each moved axis (smallest `x`, `y` or `base`). That corner snaps to a grid line; every moved room gets the same delta. Sizes never change. With one room this is exactly SPEC's "the room's corner with the smallest coordinate". *Reason:* moving several rooms by one delta keeps their layout and their shared walls (R5.8). Snapping each room separately could pull rooms that touch apart. Q21 asks the owner to confirm.
+
+**D58. Snap selection to grid (P2-R6.2).** `selection.snapToGrid` is one `transact`, so one undo step, and adds no step when nothing moves.
+- Rooms selected: each face of each selected room goes to its nearest grid line through `pushFace`. If a room's two faces on one axis would land on the same line, the upper face goes one grid step above the lower one (never a zero size).
+- Surfaces selected (and no rooms): each selected surface goes to its nearest grid line through `pushFace`.
+- `pushFace` moves the whole partner set, so a shared wall moves in both rooms (R5.8). Rounding depends only on the coordinate, so faces that shared a plane before still share one after.
+- If the R5.9 clamp stops a face short because an unselected partner room would go below one grid step, that face stays where the clamp leaves it, and the status bar says which room stopped it (Q25).
+- It works whether or not snapping is on, because it is an explicit command (Q30). Mixed selections follow D38: if any room is selected, only the rooms snap.
+*Reason:* reusing `pushFace` gives R5.8 and R5.9 for free and keeps the §3.13 invariants.
+
+**D59. Straight-on tolerance: 1 degree.** A view is straight-on when the angle between the view direction and the nearest world axis is at most 1°. The nearest axis picks the drag plane: looking along z (top, bottom) moves in x/y, along y (front, back) in x/z, along x (left, right) in y/z. The camera's roll does not matter. *Reason:* the orbit cube and the view commands land exactly on an axis, so the tolerance only has to absorb float noise and a tiny accidental orbit; at 1° the off-axis tilt is barely visible, and the drag still moves exactly in the axis plane because the view-axis component of the move is set to zero.
+
+**D60. Room drag: hit-test, plane and commit (P2-R2, user-visible).**
+- A press starts a possible room drag only when the nearest hit under the pointer (the one `rayAt` helper, D40) is a surface of a room at *room* level (D52). A room at surface level keeps the Phase 1 surface drag on a selected surface (R5.6, D38), in every view. A press on an unselected room never drags; the first click selects it (Q22).
+- Until the pointer moves past `DRAG_THRESHOLD_PX` (4 px), the press is a click and `selection.pick` runs on release.
+- Past the threshold in a straight-on view: the drag plane goes through the pressed hit point, perpendicular to the view axis. Each move intersects the pointer ray with that plane. The raw delta is that point minus the start point, with the view-axis part set to zero. With snapping on, D57 turns it into a grid delta. All room-level selected rooms move together.
+- The preview uses the same no-history preview path as T13's surface drag. Release commits one `room.move { roomIds, dx, dy, dz }`, which is one undo step. Esc during the drag restores the rooms and adds no step. `room.move` applies the same base-elevation rules as `room.setBaseElevation` (below-grade rooms are allowed, Q13).
+- Past the threshold in any other view: nothing moves, and the status bar says once per drag "Rooms move only in a straight-on view (use the orbit cube or a view command)." On release no selection change happens.
+- Rooms may end up overlapping (P2-R2.5). Adjacency then follows the geometry, as for any change (P2-R2.6).
+*Reason:* a plane perpendicular to the view axis gives the in-plane move the owner asked for (O1) and works the same in both projections, because the ray is never parallel to that plane.
+
+**D61. Orthographic camera, picking and zoom (P2-R3).** One `CameraController` keeps its Phase 1 state (target, direction, distance, pivot). The projection only changes how `apply` builds the three.js camera.
+- The renderer holds a `PerspectiveCamera` and an `OrthographicCamera` and exposes `activeCamera`. Code that takes a camera takes the three.js `Camera` type, not `PerspectiveCamera`.
+- Ortho frustum: half-height = `distance × tan(FOV/2)`, half-width = half-height × aspect. So the plane through the target looks the same size in both projections, and the toggle does not jump. The toggle is instant (Q27).
+- Ortho camera position: target − direction × `ORTHO_STANDOFF` (2000 m, the maximum distance), with near 1 m and far 4000 m. *Reason:* nothing in the model is ever clipped in front of the camera.
+- Picking: every ray comes from the one `rayAt(x, y)` helper (D40), which uses `Raycaster.setFromCamera(ndc, activeCamera)`. `groundPointAt`, the draw tool, the paste ghost, the room drag and the hook's screen points all use it. The nearest-hit rule is unchanged.
+- Pan: world units per pixel are `2 × half-height / viewport height`, the same number perspective already uses at the target, so pan code does not change.
+- Zoom to cursor: `zoomAt(factor, anchor)` keeps its formula. In ortho, the distance change scales the frustum, and moving the target toward the anchor by the same factor (within the view plane) keeps the point under the cursor still. The wheel zooms with or without Ctrl, and Ctrl+middle drag zooms (owner decision, P2-R7.4; no code change).
+- Zoom extents and orbit to selection: in ortho, the distance is chosen so the 8 corners of the bounds, projected onto the view plane, fit the frustum in both width and height with the Phase 1 margin.
+- The orbit cube keeps its own small perspective camera in both modes. The ground grid's fade uses the controller's distance, not the camera position, so it looks the same in ortho (T33 checks this).
+*Reason:* one controller and one ray helper mean every Phase 1 navigation and picking path works in ortho without a second copy.
+
+**D62. The projection preference (P2-R3.3, P2.5).** `solid-prefs` stays version 1 and gains an optional key `projection: "perspective" | "orthographic"`.
+- Migration: a new `migratePrefs(raw)` step, run inside `parsePrefs` before the field checks, fills a missing `projection` with `"perspective"`. A Phase 1 record has no such key, so it loads with every other value unchanged and with no problem message.
+- An invalid value gives `"perspective"` and one problem message, like the other fields.
+- Loading still never writes the record (T27). The first preference change writes the key.
+- `release/v1` ignores keys it does not know (its `parsePrefs` reads only `units`, `gridSize`, `snap`, `gestures`), so going back to Phase 1 loses nothing.
+- *Reason:* an additive optional key is safe in both directions. A version bump would make `release/v1` show all defaults ("saved by a newer version"). The projection is a preference, not part of the project file (P2-R3.3).
+
+**D63. Default bindings (user-visible).** `view.toggleProjection` = `Ctrl+Shift+O` ("O" for orthographic). `selection.snapToGrid` = `Ctrl+Shift+G` ("G" for grid). Checks:
+- Existing defaults: Phase 1 uses Ctrl+A, C, O, S, V, X, Y, Z, Ctrl+Shift+V, Ctrl+Shift+Z, Alt+N, single keys and `g s`, `k m`, `o p`, `p a`, `p s`, `s r`, `u t`, `v …`. Neither chord is used, and a chord does not clash with the `g s` sequence.
+- Browser-reserved: neither is in the keymap's `RESERVED` list (`packages/keymap/src/conflicts.ts`). On Windows and Linux, Chrome and Firefox use Ctrl+Shift+O for the bookmarks manager and Ctrl+Shift+G for "find previous"; both can be cancelled by the page, and the app takes them only while the page has focus, as it already does for Ctrl+S and Ctrl+O.
+- macOS: Ctrl means the Control key and Cmd does not mirror it (D6, Q1). Control+Shift+O and Control+Shift+G have no macOS or Mac-browser use. Cmd shortcuts are available only by binding them in the manager (P2-R7.2).
+- T32 and T33 each add a test that the default table has no conflict and no reserved chord (the Phase 1 A9 check), and that the new defaults are exactly these.
+*Reason:* Ctrl chords match Phase 1's editing commands and avoid adding more two-key sequences to remember. Q31 asks the owner to confirm the keys.
+
+**D64. Parts are derived from the stored overlaps, display only (P2-R4).** `surfaceParts(surface, set)` returns one part per partner and the exposed remainder.
+- A partner part: boundary *Surface*, the partner room's name and its surface's generic name (D55), and `partner.area`, read from the derived `Partner.overlap` polygon (R5.13). Nothing is computed twice.
+- The exposed part: area = surface area − the area of the union of the partner overlaps. The overlaps are axis-aligned rectangles in the face plane, so the union is computed exactly by coordinate compression in the plane's (u, v) axes. The boundary is the one the surface would have with no partners (*Ground* for a floor at or below base 0, *Outdoors* otherwise, as `deriveSurfaces` does today). T35 moves that rule out of `deriveSurfaces` into an exported `exposedBoundary(room, face)` helper, with no change in behaviour. An exposed area below 1e-6 m² is not shown.
+- A fully shared or fully exposed surface shows one part (P2-R4.1).
+- When partner overlaps overlap each other (rooms overlap, which P2-R2.5 allows), each partner part keeps its own area, the exposed part still uses the union, and the list shows "Parts overlap because rooms overlap" instead of the sum check (Q24).
+- The model still keeps one surface with one type (R5.4). Parts are never stored, never in the file, and never split a surface.
+*Reason:* using the stored overlaps keeps one source of truth with the boundary conditions. P2.8's overlap error and 0.5 mm tolerance can later use the same union code. Polygon surfaces later need a polygon union; runtime dependencies stay react, react-dom and three (§4 rule I), so that comes with the polygon rooms, not now.
+
+**D65. The hover highlight is transient (P2-R4.3).** Hovering a part row sets a highlight in `src/canvas/partHighlight.ts`, a small observable like `cameraController.onChange`. It is not in the store, not in history and not in the file. The overlay draws the part's rectangles (from D64) a few millimetres in front of the surface, in both projections. *Reason:* it keeps store and history out of Phase 2, and the feature can be removed alone if the owner strikes it.
+
+**D66. Test plumbing: probes and shared helpers.** T29 adds `__solid.probe(name, ...args)` and `registerProbe(name, fn)` in `src/testing/probes.ts`, with the same gating as the Phase 1 hook. Later tasks register probes from their own modules (`roomDrag`, `partHighlight`, `straightOn`) and never edit `src/testing/hook.ts`. T29 also adds `__solid.screenOf(point)` (a world point to a page pixel, through `activeCamera`). T29 creates `e2e/helpers/canvas.ts` and `e2e/helpers/names.ts` and moves the Phase 1 specs onto them (T29 build). After T29, `e2e/helpers/canvas.ts` is frozen for Phase 2; a task that needs another helper puts it in its own spec file or in a new `e2e/helpers/<topic>.ts` it owns. *Reason:* the hook and the helpers are hotspots; this way no Phase 2 pair shares them.
+
+**D67. Toolbar state.** The `toolbar` field of a command gains optional `label(state)` and `pressed(state)`. `Toolbar.tsx` shows the label and sets `aria-pressed`. The projection button reads "Perspective" or "Orthographic". *Reason:* P2-R3.1 asks for a control that shows the current projection, and the registry stays the only source of toolbar entries (R2.2).
+
+**D68. Scope rules for Phase 2 (reviewers accept these).**
+1. Tester-added tests may live beside the module under test as `*.tester.test.ts` / `*.tester.test.tsx`, and as `e2e/*.tester.spec.ts`. Tester evidence (reports, screenshots, logs) goes under `docs/tasks/<card-id>/`. Neither is scope creep.
+2. A developer may change a Phase 1 test, including a Phase 1 `*.tester.*` file, only where Phase 2 supersedes the behaviour it checks (R5.5 clicks, R5.7 snapping, compass names, Esc). The PR lists each such change with the P2 id that supersedes it.
+3. Implementing tasks do not edit `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md` or `README.md`. Each writes `docs/tasks/<card-id>/GUIDE_NOTES.md` with what the guide must say; T37 collects them.
+4. Phase 1 rules still hold (§4 rules A to I), including rule G for fixtures and rule I for runtime dependencies.
+
+**D69. Superseded Phase 1 acceptance criteria.** T12's "a click selects a surface" criteria are superseded by T30 (P2-R1). T13's "nudge moves by whole steps from where it is" criteria with snapping on are superseded by T32 (P2-R6). The Phase 1 text above is not edited; this list is the record.
+
+**D70. Owner approval.** Only T37 needs the owner's eyes on the Mac (P2-§8). Every behaviour in T29 to T36 is checked by unit and e2e tests in CI and in the sandbox. What the tests cannot judge (how the drag and the ortho view *feel*, and the Mac key wording) is collected in the T37 owner checklist so the owner walks it once. The prefs change (D62) is additive and loads Phase 1 records unchanged, so it does not need a separate gate.
+
+## P2-§4 Hotspots and file ownership
+
+No two tasks in the same step edit the same file. These are the shared files and who edits them:
+
+| Hotspot | Tasks that edit it (step) | Rule |
+| --- | --- | --- |
+| select tool `src/canvas/tools/select.ts` | T30 (1), T34 (3) | Never in the same step. T31, T32, T33, T35, T36 do not touch it. |
+| `src/canvas/pointer.ts`, `src/canvas/picking.ts` | T33 (2), T34 (3) | T33 changes camera types and `rayAt`; T34 only adds the room drag press. |
+| store and history `src/core/store.ts`, `src/core/history.ts` | none planned | Phase 2 needs no store or history change (D52, D65). A task that finds it must change them flags `hotspot:` on its card; its step partner never touches them. |
+| `src/core/state.ts` | T33 (2) | Only the `UserPrefs` type and default (D62). |
+| Inspector `src/ui/Inspector.tsx`, `src/ui/inspector/**` | T31 (1), T35 (3), T36 (4) | T30, T32, T33 and T34 do not touch the Inspector. T31 must not edit `src/ui/inspector/Field.tsx` (T30 may need it for D54). |
+| `src/canvas/Viewport.tsx` | T30 (1, only if D54 needs a fix), T33 (2) | |
+| `src/canvas/sceneSync.ts`, `src/canvas/renderer.ts` | T33 (2), T36 (4) | |
+| `src/features/selection/**` | T30 (1) | T32's command lives in `src/features/gridSnap/` so it does not touch this folder. |
+| `src/model/ops.ts`, `src/model/surfaces.ts` | T32 (2, `ops.ts` only if a helper must move), T35 (3, `surfaces.ts`: extract `exposedBoundary`) | |
+| `src/model/p2.random.test.ts` (new) | T32 (2) creates, T34 (3) extends | |
+| test hook `src/testing/hook.ts` | T29 (0) only | Later tasks use probes (D66). |
+| shared e2e helpers `e2e/helpers/canvas.ts` | T29 (0) only | Frozen after T29 (D66). |
+| `e2e/helpers/names.ts` | T29 (0) creates, T31 (1) tightens | T30 does not edit it. |
+| Phase 1 e2e specs with compass text (`clipboard`, `draw`, `edit-surface`, `file`, `focus`, `inspector`, `perf`, with their `.tester` files) | T29 (0) moves name assertions to `e2e/helpers/names.ts`; T31 (1) only if one remains | T30 does not edit these files, except `focus.spec.ts` for P2-2 if needed, which T31 then does not edit. |
+| Phase 1 e2e specs that click to select (`selection`, `keyboard`, and the others listed in T29) | T29 (0) moves surface clicks to `pickSurface`; T30 (1) edits only `selection*.spec.ts` and `keyboard*.spec.ts` | |
+| owner guide `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md`, `README.md` | T37 (5) only | D68.3 |
+
+## P2-§5 Testing and CI
+
+**What CI runs.** The one `ci` job, unchanged: `npm ci`, typecheck, lint, the unit tests (`npm test`, which includes `packages/keymap`'s own tests), build, `check:keymap`, e2e in Firefox (headed under xvfb) and e2e in Chrome. It runs on pull requests only, and skips docs-only changes. Phase 2 does not touch the workflow.
+
+**CI time (risk R-P2-1, Q26).** Recent `ci` runs take 6 to 7.5 minutes (the last four green runs took 6.3, 7.5, 6.1 and 6.8 minutes) against the 10-minute timeout. Each Phase 2 task adds at most one new e2e spec file of about ten tests and reuses one page load per `describe` where it can. Each developer handoff reports the `ci` run time. If a run passes 8.5 minutes, the next task first moves pure-logic e2e checks to unit tests, and the PM raises the timeout question with the owner before more e2e is added.
+
+**How the tester checks real-browser behaviour.** In a fresh scratch copy under `$HOME`, never `/tmp` (§3.7), with the Playwright config as on `main` (preview server on port 4173). Firefox runs headed under `xvfb-run -a`; Chromium runs in the `chromium` project. Canvas reads follow the §3.7 poll rule (D48).
+- **Orthographic picking:** in ortho, for each of the six named views and one oblique view, the tester clicks at `__solid.screenPoint(roomId, face)` (which uses `activeCamera`) and checks the selection; one case has a nearer room in front, so the nearest hit must win. The tester also checks that zoom to cursor keeps the world point under the cursor within 1 px, and that zoom extents keeps all 8 corners on screen, in both projections. One screenshot per projection goes to `docs/tasks/<card-id>/` as evidence; CI does not compare screenshots (the sandbox's Chromium headless shell is unreliable in screenshot-heavy runs).
+- **Room drag:** `page.mouse` down, several moves and up at `__solid.screenOf` points in top, front and right views, in both projections; then the room's stored `x`, `y`, `base` are read from `__solid.state()` and checked against grid lines, `__solid.probe('roomDrag')` shows the preview during the drag, and one `Ctrl+Z` restores the room. In an oblique view the room must not move and the status bar must show the message once.
+- **Mutation checks**, as in Phase 1: for each task the tester breaks one rule (for example, D56's "strictly beyond" or D59's tolerance) in a scratch change and shows a test fails.
+- If the sandbox kills a Firefox run (as happened to `clipboard.spec.ts:125` in Phase 1), the tester closes that case through the exact-head CI run and says so.
+
+**The random edit, undo and redo test (P2-8, R5.8).** T32 creates `src/model/p2.random.test.ts` on the pattern of T11's random sequences (`src/model/ops.surfaces.test.ts`, seeded mulberry32, the failing seed and steps printed). Its operations are Phase 1's (draw, push, move, delete, retype) plus D56 nudges to grid lines, D57 group moves, and D58 Snap selection to grid on rooms and on surfaces, with snapping on and off and IP and SI grids. After every step it runs the §3.13 invariant checker `checkSurfaceInvariants` (`src/model/invariants.ts`) on the derived set, and checks that every pair of faces that shared a plane and overlapped before a Snap-to-grid step still does after it. Undo and redo of every step must give back the recorded derived sets exactly. T34 adds the `room.move` command path (through the registry and the store) to the same file.
+
+**Every task's PR** keeps all Phase 1 unit and e2e tests green in both browsers, except those D68.2 allows to change.
+
+## P2-§6 Tasks
+
+### T29 — Shared e2e helpers and test probes
+
+**Goal:** groundwork so the Phase 2 tasks can run in pairs without sharing the hook or helper files (D66).
+
+**Build:**
+1. `src/testing/probes.ts`: `registerProbe(name, fn)` and the hook method `__solid.probe(name, ...args)`. An unknown name throws a clear error. Same gating as the hook.
+2. `src/testing/hook.ts`: add `screenOf(point: Vec3): ScreenPoint | null`, built on the camera the renderer draws with. Make `screenPoint(roomId, face)` use the same code path.
+3. `e2e/helpers/canvas.ts`: `screenOf`, `clickAt`, `pickRoom(page, roomId)`, `pickSurface(page, roomId, face)`, `clickEmpty`, `dragOnCanvas(page, from, to, steps)`, `runCommand(page, id, args)`, `setView(page, name)`. `pickSurface` clicks the surface and, if the selection is not then exactly that surface, clicks it once more, so it works under both the Phase 1 and the Phase 2 click rules.
+4. `e2e/helpers/names.ts`: `surfaceLabel(face)` returns the accepted label(s) for a face; for now both the compass label and the D55 name are accepted.
+5. Move every Phase 1 spec that clicks to select a surface onto `pickSurface`, and every hard-coded surface-name assertion onto `surfaceLabel`. Today these are: `clipboard`, `clipboard.tester`, `draw-ground`, `draw`, `edit-surface`, `edit-surface.tester`, `file`, `focus`, `inspector`, `inspector.tester`, `keyboard`, `keyboard.tester`, `owner-guide-s16.tester`, `paste-preview`, `perf`, `preferences`, `project-settings`, `project-settings.tester`, `selection`, `selection.tester`, `shared-shortcuts`, `shortcut-manager`, `shortcut-manager.round1.tester`, `shortcut-manager.tester`, `view`. The developer greps again and lists the final set in the PR. Test behaviour does not change.
+
+**Acceptance criteria:**
+1. Unit: `probe` returns a registered probe's value and throws on an unknown name; `screenOf` of a room corner matches three.js `Vector3.project` on the renderer's camera within 0.5 px.
+2. e2e (both browsers): a small `e2e/helpers.spec.ts` uses each helper once, including `pickSurface` on a surface.
+3. The whole Phase 1 e2e suite is green in both browsers on the PR, with the same number of tests as on `main` (the PR states both numbers).
+4. No product behaviour changes: `git diff --stat main -- src` shows only `src/testing/**`.
+
+**Files:** `src/testing/probes.ts` (new), `src/testing/hook.ts`, `src/testing/*.test.ts`, `e2e/helpers/canvas.ts` (new), `e2e/helpers/names.ts` (new), `e2e/helpers.spec.ts` (new), the Phase 1 specs in build step 5. **Depends on:** Phase 1 (merged). **Parallel with:** none. **Owner approval before merge:** no.
+
+### T30 — Room-first selection, Esc steps up, commit before click
+
+**Goal:** P2-R1 (supersedes the click part of R5.5): P2-1 and P2-2.
+
+**Build:**
+1. `src/features/selection/clickRule.ts`: `clickResult(selection, hit, shift)` implementing the D52 table. `hit` is `{ roomId, face } | null`.
+2. `src/features/selection/commands.ts`: `selection.pick { roomId, face, shift }` (runs `clickResult`) and `selection.stepUp` (D53). Move `Escape` from `selection.clear` to `selection.stepUp`; `selection.clear` keeps its id and has no default key.
+3. `src/canvas/tools/select.ts`: a click (press and release within the threshold) runs `selection.pick`, not `selection.selectSurface`. A press on empty space still clears. The surface drag still starts only on a selected surface (D38), and is unchanged in every view.
+4. P2-2: tests for the D54 order. Change `src/canvas/Viewport.tsx` or `src/ui/inspector/Field.tsx` only if a test fails.
+5. Update `e2e/selection*.spec.ts` and `e2e/keyboard*.spec.ts` where Phase 1 expected a click to pick a surface or Esc to clear surfaces (D68.2).
+6. `docs/tasks/<card-id>/GUIDE_NOTES.md` (D68.3).
+
+**Acceptance criteria:**
+1. Unit, `clickRule.test.ts`: every row of the D52 table, both with and without Shift, including the last surface of a room toggled off, a click on another room, and a mixed selection of rooms and surfaces.
+2. Unit, `selection.stepUp`: surfaces of two rooms → those two rooms; rooms and surfaces → the rooms; rooms only → empty; empty → empty. It adds no undo step.
+3. Unit: the default table maps `Escape` to `selection.stepUp` in the global context, `selection.clear` has no default and is still in the manager, and the A9 check reports no conflict.
+4. e2e (P2-1, both browsers, new `e2e/room-first.spec.ts`): click an unselected room → that room is selected; click one of its surfaces → that surface; click another of its surfaces → that one; click another room → that room; Shift-click a third room → added; Shift-click it again → removed; select a surface, Shift-click another surface of the same room → both; an Inspector surface row still selects that surface; `s r` and `Ctrl+A` still work; Esc steps up from surfaces to their room and then clears.
+5. e2e (P2-2, both browsers): select a room, type a new width in the Inspector, click one of the room's surfaces on the canvas. The width is applied; the selection is that surface (D52); `__solid.log()` shows the width commit before `selection.pick`; one `Ctrl+Z` restores the old width only, and a second `Ctrl+Z` undoes nothing more than the step before it.
+6. e2e: during a surface drag and during a paste preview, Esc still cancels them and does not change the selection level (contexts unchanged).
+7. The select tool's pick still takes under 2 ms per raycast on the 50-room fixture (T12 AC5).
+
+**Files:** `src/features/selection/clickRule.ts` (new), `src/features/selection/clickRule.test.ts` (new), `src/features/selection/commands.ts`, `src/features/selection/*.test.ts`, `src/canvas/tools/select.ts`, `src/canvas/tools/select.test.ts`, `src/canvas/Viewport.tsx` and `src/ui/inspector/Field.tsx` (only if build step 4 needs a fix), `e2e/room-first.spec.ts` (new), `e2e/selection*.spec.ts`, `e2e/keyboard*.spec.ts`, `e2e/focus.spec.ts` (only if P2-2 needs it). **Depends on:** T29. **Parallel with:** T31. **Owner approval before merge:** no.
+
+### T31 — Generic surface names
+
+**Goal:** P2-R5: P2-6.
+
+**Build:**
+1. `src/model/names.ts`: `surfaceOrdinal(room, face)` and `surfaceName(room, face, effectiveType)` per D55.
+2. Replace every UI use of a compass surface label with `surfaceName`: `src/ui/inspector/format.ts` (the face labels and the "+x, east" orientation text become "Wall 2" and "+x"), the Inspector room and surface panels and partner rows, and any status message that names a surface.
+3. Paste side labels in `src/features/paste/commands.ts` drop compass words ("right (east)" → "right (+x)"), unless the owner answers Q23 otherwise.
+4. Tighten `e2e/helpers/names.ts` so `surfaceLabel` accepts only the D55 name, and fix any spec still asserting a compass name outside T30's files.
+5. A unit test that renders the Inspector for every face of a room and its partners and finds no `\b(north|south|east|west)\b` (any case) in the text; and a source check that no UI string literal under `src/ui/**` and `src/features/**` contains "north wall", "east wall" and so on. Internal face ids (`'north'` etc.) and API error messages that list face ids are allowed.
+6. `docs/tasks/<card-id>/GUIDE_NOTES.md` (D68.3).
+
+**Acceptance criteria:**
+1. Unit, `names.test.ts`: bottom → Floor 1; top → Roof 1 when its effective type is `roof`, Ceiling 1 when `ceiling`; south, east, north, west → Wall 1, 2, 3, 4. Retyping the top changes only the word. Moving, resizing, retyping and undoing a room never changes any name (a property test over random edits). The function takes no geometry.
+2. Unit: the no-compass checks in build step 5 pass, and fail if one compass label is put back (the tester shows this).
+3. e2e (P2-6, both browsers, new `e2e/names.spec.ts`): the Inspector shows Floor 1, Wall 1 to Wall 4 and Roof 1 for a lone room; after a room is stacked on it, the lower room's top reads Ceiling 1 and keeps number 1; after a move, a resize, a retype and an undo, the names are the same; a partner row names the partner's wall by its generic name.
+4. e2e: opening `e2e/fixtures/rooms-50.solid.json` (a Phase 1 file) and saving with no edits gives JSON equal to the fixture after the Phase 1 model round trip (names add nothing to the file); `__solid.surfaces()` ids are unchanged.
+5. The full suite is green in both browsers.
+
+**Files:** `src/model/names.ts` (new), `src/model/names.test.ts` (new), `src/ui/inspector/**` except `Field.tsx`, `src/ui/Inspector.tsx`, `src/ui/Inspector.test.tsx`, `src/features/paste/commands.ts` and its tests, `e2e/helpers/names.ts`, `e2e/names.spec.ts` (new), and Phase 1 specs with compass text outside T30's list. **Depends on:** T29. **Parallel with:** T30. **Owner approval before merge:** no.
+
+### T32 — Grid lines: nudge, drag and Snap selection to grid
+
+**Goal:** P2-R6 (supersedes the snapping part of R5.6 and R5.7): P2-7, plus the random test (P2-§5).
+
+**Build:**
+1. `src/model/gridSnap.ts`: `isOnGrid(v, g)` (D56 tolerance), `nextGridLine(v, g, dir, count)`, `nearestGridLine(v, g)`, and `snapGroupDelta(rooms, axis, rawDelta, g, snap)` (D57).
+2. `src/features/nudge/commands.ts`: with snapping on, surface nudges and room nudges go to grid lines (D56, D57); with snapping off, Phase 1 steps. Each nudge is still one `transact`. D38 (mixed selections move rooms) is unchanged.
+3. `src/features/gridSnap/commands.ts`: `selection.snapToGrid` per D58, default `Ctrl+Shift+G` (D63), with a toolbar entry in the edit group (D67 not needed: it has no state). Disabled with an empty selection.
+4. `src/model/p2.random.test.ts`: the random test in P2-§5.
+5. A test that the Phase 1 surface drag already ends on absolute grid lines from an off-grid start (`snapPushDistance`).
+6. `docs/tasks/<card-id>/GUIDE_NOTES.md`.
+
+**Acceptance criteria:**
+1. Unit, `gridSnap.test.ts`: on-grid values (including 1e-7 m off) move a full step; an off-grid value moves to the first line beyond it in each direction; Shift (count 10) lands on the tenth line; IP grid 0.3048 m and SI grid 0.5 m both work; negative coordinates work; results are rounded to 1e-6 m.
+2. Unit, nudge commands: an off-grid surface nudges onto the next line in one press; an on-grid surface moves one step; a shared wall moves in both rooms (R5.8); the R5.9 clamp still holds; with snapping off, a nudge moves exactly one or ten steps. A room nudge puts the group's lowest corner on the next line and keeps sizes.
+3. Unit, `selection.snapToGrid`: every face of each selected room ends on a grid line in one undo step; a room thinner than half a step ends exactly one step thick; a wall shared with an unselected room moves in both rooms and stays shared; a selected surface goes to its nearest line; nothing to do → no undo step; the clamp case leaves the face clamped and puts the blocking room's name in the status message.
+4. Unit: the default table maps `Ctrl+Shift+G` to `selection.snapToGrid`, with no conflict and no reserved chord.
+5. The random test passes for at least 50 seeds × 40 steps from each T11 start model, with `checkSurfaceInvariants` empty after every step, shared planes kept by Snap to grid, and exact undo and redo.
+6. e2e (P2-7, both browsers, new `e2e/grid-snap.spec.ts`): an off-grid room (set through `room.setSize` and a nudge with snapping off) comes back onto the grid with one arrow press with snapping on; a surface drag ends on a grid line; `Ctrl+Shift+G` on two rooms sharing a wall puts every face on grid lines, keeps the wall shared (the Inspector shows the partner), and one `Ctrl+Z` restores both rooms; with snapping off (`g s`), a nudge moves one step.
+
+**Files:** `src/model/gridSnap.ts` (new) and test, `src/features/nudge/commands.ts` and its tests (including the Phase 1 `t13*.tester.test.ts` where D68.2 applies), `src/features/gridSnap/commands.ts` (new) and test, `src/model/p2.random.test.ts` (new), `src/model/ops.ts` (only if a helper must move), `e2e/grid-snap.spec.ts` (new). **Depends on:** T30, T31 (step order; T32 itself needs only T29). **Parallel with:** T33. **Owner approval before merge:** no.
+
+### T33 — Orthographic projection and its preference
+
+**Goal:** P2-R3: P2-4 (D61, D62, D63, D67).
+
+**Build:**
+1. `src/canvas/renderer.ts`: both cameras and `activeCamera`; `src/canvas/camera.ts`: the projection in `apply` (D61), `CameraInfo.projection`, ortho framing in `frameBounds`, and `zoomAt` checked in ortho.
+2. Camera types widened to three.js `Camera` in `src/canvas/picking.ts`, `src/canvas/pointer.ts`, `src/canvas/sceneSync.ts`, `src/canvas/Viewport.tsx`; `rayAt` uses `setFromCamera` on `activeCamera` (today it starts every ray at the camera position, which is wrong in ortho, where rays start on the near plane and are parallel); `groundPointAt` uses `rayAt`. Any screen-size scale in `sceneSync.ts` uses the ortho world-per-pixel in ortho. `src/canvas/grid.ts` fades by controller distance.
+3. `src/core/state.ts` (`UserPrefs.projection`, default `perspective`), `src/prefs/schema.ts` (`migratePrefs` and the field check, D62), `src/features/prefs/commands.ts` (`prefs.apply` accepts `projection`).
+4. `src/features/view/commands.ts`: `view.toggleProjection`, default `Ctrl+Shift+O`, with a toolbar entry whose label shows the current projection; `src/core/command.ts` and `src/ui/Toolbar.tsx`: `toolbar.label` and `toolbar.pressed` (D67).
+5. `src/prefs/fixtures/phase1-prefs.json`: a record written by `release/v1`'s `serializePrefs` (SI, 0.5 m grid, snap off, one gesture override); the developer states how it was produced.
+6. `docs/tasks/<card-id>/GUIDE_NOTES.md`.
+
+**Acceptance criteria:**
+1. Unit, prefs: the Phase 1 fixture parses to the same prefs as on `release/v1` plus `projection: "perspective"`, with no problem message; serializing writes `projection`; parse(serialize(p)) round-trips for both values; an invalid value gives `perspective` and one problem; loading writes nothing (T27 rule).
+2. Unit, camera: switching projection keeps target, direction and distance; the ortho half-height equals `distance × tan(FOV/2)`; in both projections, `zoomAt` keeps the anchor's screen point within 0.5 px; `frameBounds` puts all 8 corners of a box inside the view with at least one near the edge (NDC 0.8 to 1); pan moves the target by the same world amount in both.
+3. Unit, picking: `rayAt` in ortho gives parallel rays in the view direction; the nearest-hit rule picks the front room of two in a line; `groundPointAt` works in an ortho top view and returns no hit for an edge-on ortho front view, like perspective.
+4. Unit: the default table maps `Ctrl+Shift+O` to `view.toggleProjection`, with no conflict and no reserved chord; the toolbar entry's label and `aria-pressed` follow the preference.
+5. e2e (P2-4, both browsers, new `e2e/ortho.spec.ts`): the toolbar button and `Ctrl+Shift+O` toggle the projection (`__solid.camera().projection`); in ortho, pan, orbit, wheel zoom (with and without Ctrl), Ctrl+middle zoom, the orbit cube, `view.orbitToSelection` and `view.zoomExtents` work; picking selects the right surface in the six named views and one oblique view; a box draws in the ortho top view; a surface drags; a paste ghost follows the cursor; the choice survives a reload; the projection is not in a saved project file.
+6. The 50-room perf checks (T18) still pass in both projections.
+
+**Files:** `src/canvas/renderer.ts`, `src/canvas/camera.ts`, `src/canvas/picking.ts`, `src/canvas/pointer.ts`, `src/canvas/sceneSync.ts`, `src/canvas/grid.ts`, `src/canvas/Viewport.tsx`, their tests, `src/core/state.ts`, `src/core/command.ts`, `src/ui/Toolbar.tsx`, `src/prefs/schema.ts` and tests, `src/prefs/fixtures/phase1-prefs.json` (new), `src/features/prefs/commands.ts`, `src/features/view/commands.ts` and tests, `e2e/ortho.spec.ts` (new). **Depends on:** T30, T31 (step order; T33 itself needs only T29). **Parallel with:** T32. **Owner approval before merge:** no.
+
+### T34 — Room drag in straight-on views
+
+**Goal:** P2-R2: P2-3 (D57, D59, D60), in both projections.
+
+**Build:**
+1. `src/canvas/straightOn.ts`: `straightOnAxis(direction)` → `'x' | 'y' | 'z' | null` with the 1° tolerance (D59), and a `straightOn` probe.
+2. `src/canvas/tools/roomDrag.ts`: the D60 drag (plane, raw delta, `snapGroupDelta`, preview, commit, Esc), with a `roomDrag` probe; `src/canvas/tools/select.ts`: a press on a room-level room hands over to it. `src/canvas/pointer.ts` only if the press ownership needs it.
+3. `src/features/room/commands.ts`: `room.move { roomIds, dx, dy, dz }`, one `transact`, using `moveRooms`; it rejects unknown ids and non-finite numbers and applies the base-elevation rules.
+4. The non-straight-on status message, once per drag.
+5. `src/model/p2.random.test.ts`: add the `room.move` command path with undo and redo through the store.
+6. `docs/tasks/<card-id>/GUIDE_NOTES.md`.
+
+**Acceptance criteria:**
+1. Unit, `straightOn.test.ts`: the six named view directions give their axis; 0.9° off gives the axis; 1.1° off gives null; roll does not matter.
+2. Unit, `roomDrag.test.ts`: in top, front and right views, the delta has no component along the view axis; with snapping on, the group's lowest corner ends on grid lines; two selected rooms move by the same delta and keep their shared wall; below the threshold it is a click; Esc restores and adds no undo step; a press on a surface-level room starts a surface drag, not a room drag.
+3. Unit, `room.move`: one undo step; sizes unchanged; adjacency appears and ends with contact (P2-R2.6); invalid args throw without changing the model.
+4. The random test with `room.move` passes with `checkSurfaceInvariants` empty after every step.
+5. e2e (P2-3, both browsers, both projections, new `e2e/room-drag.spec.ts`): in plan view a selected room drags in x/y, in front view in x/z, in right view in y/z, each ending with its lowest corner on grid lines and its size unchanged; one `Ctrl+Z` restores it; Esc during the drag restores it with no undo step; dragging two selected rooms moves both; in an oblique view the room does not move and the status bar shows the message once; a surface drag still works in an oblique view.
+6. The select tool's click and surface-drag tests from T30 and Phase 1 stay green.
+
+**Files:** `src/canvas/straightOn.ts` (new) and test, `src/canvas/tools/roomDrag.ts` (new) and test, `src/canvas/tools/select.ts` and test, `src/canvas/pointer.ts` (only if needed), `src/features/room/commands.ts` and tests, `src/model/p2.random.test.ts`, `e2e/room-drag.spec.ts` (new). **Depends on:** T32, T33. **Parallel with:** T35. **Owner approval before merge:** no.
+
+### T35 — Parts of a partly shared surface
+
+**Goal:** P2-R4.1, .2 and .4: P2-5 (D64).
+
+**Build:**
+1. `src/model/surfaces.ts`: export `exposedBoundary(room, face)`, moved out of `deriveSurfaces` with no change in behaviour.
+2. `src/model/parts.ts`: `surfaceParts(surface, set)` per D64, returning for each part its boundary, partner (room id, room name, face), area and its rectangles in world coordinates (for T36).
+3. `src/ui/inspector/PartsList.tsx` in the surface panel (`src/ui/inspector/SurfacePanel.tsx`): one row per part, with the boundary, the partner room and generic surface name, and the area in the current units; a total line that equals the surface area; the overlap note when D64 says so. Row elements carry `data-part-index` for T36.
+4. `docs/tasks/<card-id>/GUIDE_NOTES.md`.
+
+**Acceptance criteria:**
+1. Unit, `parts.test.ts`: a lone wall → one *Outdoors* part with the whole area; a fully shared wall → one *Surface* part; room B against part of A's wall → a *Surface* part with B's area and an *Outdoors* part with the rest, summing to the wall's area within 1e-9 m²; two partners on one wall → two *Surface* parts and the exposed rest; a floor at base 0 partly above a below-grade room → a *Surface* part and a *Ground* part; overlapping partners → the union is used and the overlap flag is set.
+2. Unit: `deriveSurfaces` output is unchanged by the `exposedBoundary` move (the Phase 1 surface tests pass unchanged).
+3. Unit, `PartsList`: the displayed areas, at the display precision, sum to the displayed surface area within one unit of the last digit, in IP and SI.
+4. e2e (P2-5, both browsers, new `e2e/parts.spec.ts`): the owner's O6 case: A, B against part of A's east wall, C on A. A's wall (by its generic name) lists a *Surface* part naming B's wall with its area and an *Outdoors* part with its area; the total is A's wall area; after moving B by a nudge and after undo, the parts are correct again; A's floor shows one *Ground* part and C's floor one *Surface* part.
+
+**Files:** `src/model/surfaces.ts`, `src/model/parts.ts` (new) and test, `src/ui/inspector/PartsList.tsx` (new) and test, `src/ui/inspector/SurfacePanel.tsx`, `e2e/parts.spec.ts` (new). **Depends on:** T31 (names), T32 and T33 (step order). **Parallel with:** T34. **Owner approval before merge:** no.
+
+### T36 — Part hover highlight
+
+**Goal:** P2-R4.3 (D65). If the owner strikes P2-R4.3, this task is dropped and nothing else changes.
+
+**Build:**
+1. `src/canvas/partHighlight.ts`: `setPartHighlight(rects | null)`, `onChange`, and a `partHighlight` probe.
+2. The overlay in `src/canvas/sceneSync.ts` (or `src/canvas/renderer.ts`): semi-transparent quads a few millimetres in front of the surface, drawn on top of the selection highlight, in both projections.
+3. `src/ui/inspector/PartsList.tsx`: `pointerenter` and `pointerleave` on part rows set and clear the highlight; the highlight clears when the selection changes or the model changes.
+
+**Acceptance criteria:**
+1. Unit: entering a row sets that part's rectangles; leaving clears them; a selection change or an undo clears them; nothing is added to the store or the history.
+2. e2e (both browsers, new `e2e/parts-hover.spec.ts`): hovering the *Surface* part row of the O6 case makes `__solid.probe('partHighlight')` return B's overlap rectangle; hovering the *Outdoors* row returns the rest; moving off clears it; the same in ortho.
+3. The 50-room perf checks still pass.
+
+**Files:** `src/canvas/partHighlight.ts` (new) and test, `src/canvas/sceneSync.ts` or `src/canvas/renderer.ts`, `src/ui/inspector/PartsList.tsx` and test, `e2e/parts-hover.spec.ts` (new). **Depends on:** T33, T35. **Parallel with:** none. **Owner approval before merge:** no.
+
+### T37 — Owner guide and Phase 2 acceptance
+
+**Goal:** P2-R7 and the end of P2-8.
+
+**Build:**
+1. `docs/OWNER_GUIDE.md`: room-first selection, including the mouse way to select a room (F2: "click a room once to select it; click again on one of its surfaces to select that surface; Esc steps back up"); room drag in straight-on views; the projection toggle and its toolbar button; the parts list (and the hover highlight if T36 merged); the generic names; nudges to grid lines and Snap selection to grid. Built from the tasks' `GUIDE_NOTES.md`.
+2. F1: one clear note near the top: "On a Mac, `Ctrl` in this guide means the **Control** key, not Cmd. Cmd shortcuts work only if you bind them in the shortcut manager." Mac wording at each `Ctrl` shortcut where it matters (for example "Control+Shift+O").
+3. Zoom (P2-R7.4): "The mouse wheel zooms, with or without Ctrl. Ctrl+middle drag also zooms."
+4. No compass surface names left in `docs/OWNER_GUIDE.md` or `README.md` (compass words are allowed only for the site's north angle and longitude).
+5. `README.md`: a short Phase 2 feature line.
+6. `docs/ACCEPTANCE.md`: a new "Phase 2" section with a table of P2-1 to P2-8 and their evidence (unit test files, e2e specs, the sandbox results in both browsers and the exact-head CI run), and the owner's Mac checklist O-P2-1 to O-P2-8 (P2-§8). The Phase 1 sections are not changed.
+7. A tester e2e may follow the guide's new sections as written (like `owner-guide-s16.tester.spec.ts`).
+
+**Acceptance criteria:**
+1. `grep -niE '\b(north|south|east|west)\b' docs/OWNER_GUIDE.md README.md` finds only site or north-angle lines (the PR lists them).
+2. Every new command (`selection.pick` is internal to the click and is not described as a shortcut) appears in the guide with its default keys: `selection.stepUp` (Esc), `selection.snapToGrid` (Ctrl+Shift+G), `view.toggleProjection` (Ctrl+Shift+O).
+3. F1, F2 and the zoom sentence are present as written above.
+4. `docs/ACCEPTANCE.md` Phase 2 table lists evidence for each of P2-1 to P2-8, tested at one `main` commit in both browsers in the sandbox and in CI, with the test counts.
+5. The owner has walked the Mac checklist and written what he saw (P2-8).
+
+**Files:** `docs/OWNER_GUIDE.md`, `docs/ACCEPTANCE.md`, `README.md`, optionally `e2e/owner-guide-p2.tester.spec.ts` (new). **Depends on:** T29 to T36. **Parallel with:** none. **Owner approval before merge:** **yes.** The owner walks the Mac checklist (P2-§8) in Firefox and Chrome and confirms the guide reads right for a Mac user. If the PR has only docs, CI skips it and it merges on review and the owner's approval (§4 rule F); if a tester spec is added, it needs a green `ci` run as well.
+
+## P2-§7 Traceability
+
+| SPEC id | Tasks | Tests |
+| --- | --- | --- |
+| P2-R1.1 to .6, P2-1 | T30 (T29 helpers) | `clickRule.test.ts`, `e2e/room-first.spec.ts` |
+| P2-R1.7, P2-2 | T30 | `e2e/room-first.spec.ts` (P2-2 case) or `e2e/focus.spec.ts` |
+| P2-R1.8 (Esc) | T30 | `selection` command tests, `e2e/room-first.spec.ts` |
+| P2-R2, P2-3 | T34 | `straightOn.test.ts`, `roomDrag.test.ts`, `e2e/room-drag.spec.ts` |
+| P2-R3, P2-4 | T33 (T34 for the drag in ortho, T36 for the highlight in ortho) | camera, picking and prefs tests, `e2e/ortho.spec.ts` |
+| P2-R4.1, .2, .4, P2-5 | T35 | `parts.test.ts`, `PartsList` test, `e2e/parts.spec.ts` |
+| P2-R4.3 | T36 | `partHighlight` test, `e2e/parts-hover.spec.ts` |
+| P2-R5, P2-6 | T31, T37 (docs) | `names.test.ts`, the no-compass checks, `e2e/names.spec.ts` |
+| P2-R6, P2-7 | T32 (T34 for room drag snapping) | `gridSnap.test.ts`, nudge and snap tests, `p2.random.test.ts`, `e2e/grid-snap.spec.ts` |
+| P2-R7 | T37 | the checks in T37 |
+| P2-8 | all; closed by T37 | every new action is a registry command (D52 to D63), the A9 conflict checks, both browsers, CI, guide, owner checklist |
+| P2.5 prefs | T33 | Phase 1 prefs fixture test |
+| P2.5 Phase 1 files | T31 | the rooms-50 save round trip |
+| P2.6 out of scope | none | object snap, align commands, surface splitting, booleans, the overlap error, windows, doors, non-rectangular rooms, EnergyPlus and fluid work are not built |
+| P2.8 kept open | D55, D64, D58 | names extend to n surfaces from stored order; parts and union code work per surface and can feed the overlap error and the 0.5 mm tolerance later; no change to the project file |
+
+Fluid question 10 (schema ownership) is not answered here. It belongs to the loads-phase plan (P2.8 item 10).
+
+## P2-§8 Owner checks on the Mac (for T37)
+
+T37 copies this list into `docs/ACCEPTANCE.md` as the Phase 2 owner checklist. CI and the sandbox check every behaviour; these items are for what only the owner can judge on his Mac, in current Firefox and Chrome.
+
+1. **O-P2-1 Room-first clicks (P2-1).** With your mouse and trackpad: does one click select a room, a second click a surface, and Esc step back up? Does Shift-click on a selected room remove it as you expect (Q20)?
+2. **O-P2-2 The O11 case (P2-2).** Type a width, click the room: is the width applied and is the result what you expect?
+3. **O-P2-3 Room drag (P2-3).** In plan, front and a side view, in both projections: does the drag feel direct and land on the grid? In an oblique view, is the status message clear?
+4. **O-P2-4 Orthographic view (P2-4).** Does `Control+Shift+O` and the toolbar button switch cleanly? Does zoom to cursor feel right in ortho? Does the grid look right?
+5. **O-P2-5 Parts (P2-5).** Your O6 case: do A's wall parts show the adjacency the way you wanted? Does hovering a row highlight the right region?
+6. **O-P2-6 Names (P2-6).** Floor 1, Wall 1 to 4, Roof 1 or Ceiling 1: is Wall 1 where you would look for it (D55)?
+7. **O-P2-7 Grid (P2-7).** Does one arrow press bring an off-grid room back? Does `Control+Shift+G` do what you expect on rooms that share a wall?
+8. **O-P2-8 Mac keys and the guide (P2-R7).** Do `Control+Shift+O` and `Control+Shift+G` work, and do the Cmd versions do nothing (unless you bind them)? Does the guide's F1 note make Control vs Cmd clear?
+
+## P2-§9 Risks
+
+| Id | Risk | Mitigation |
+| --- | --- | --- |
+| R-P2-1 | CI passes the 10-minute timeout as e2e grows | P2-§5 budget rule; Q26 |
+| R-P2-2 | Moving the click rule breaks many Phase 1 e2e specs at once | T29 moves them onto `pickSurface` first, which works under both rules |
+| R-P2-3 | Ortho clipping or depth artefacts with the 2000 m standoff | near 1 m, far 4000 m; T33 checks the 50-room fixture and a 0.3 m room in ortho; the owner looks in O-P2-4 |
+| R-P2-4 | The ortho toggle misses a Phase 1 path that assumed perspective | every camera user takes the `Camera` type, so typecheck lists them; the ortho e2e covers every navigation and edit path |
+| R-P2-5 | Snap to grid is stopped by an unselected neighbour's minimum size | D58 clamp and status message; Q25 |
+| R-P2-6 | Overlapping rooms make the parts list sum exceed the area | D64 note; Q24; the overlap error comes later (P2.8) |
+| R-P2-7 | The sandbox SIGKILLs a Firefox run | close that case through the exact-head CI run (P2-§5) |
+
+## P2-§10 Known limits added by Phase 2
+
+- K20. Rooms move only in straight-on views (P2-R2.3).
+- K21. Parts are display only; the export phase splits surfaces (P2-R4.4).
+- K22. Overlapping rooms are allowed and only noted in the parts list until the overlap error (P2.8).
+- K23. The projection is per user, not per project (P2-R3.3).
+
+## P2-§11 Open questions
+
+Every question has a proposed default. The plan follows the default unless the owner answers otherwise in review. **(owner)** marks behaviour the owner sees.
+
+| Q | Question | Proposed default | Where |
+| --- | --- | --- | --- |
+| Q20 | **(owner)** Shift-click on a surface of a room that is selected as a whole: remove the room, or add that surface? | **Remove the room** (P2-R1.4's "removes it if it is"). To add surfaces, click one surface first, then Shift-click more | D52, T30 |
+| Q21 | **(owner)** When several rooms are dragged or nudged, which corner snaps? | **The group's lowest corner**; all rooms move by one delta, so their layout and shared walls stay. Snap selection to grid then puts each room on the grid | D57, T32, T34 |
+| Q22 | **(owner)** Should a press-and-drag on an *unselected* room in a straight-on view select and move it in one gesture? | **No.** SPEC says "a selected room", and Phase 1 drags only what is selected (D38). Click first, then drag | D60, T34 |
+| Q23 | **(owner)** Paste side labels say "left (west)". Drop the compass word? | **Yes:** "left (−x)", "right (+x)", "back (+y)", "front (−y)", so no compass words remain in the UI except site settings | D55, T31 |
+| Q24 | **(owner)** If rooms overlap, partner parts on one wall can overlap and their sum can exceed the wall area. What should the list show? | **Each partner part with its own area, the exposed part from the union, and the note "Parts overlap because rooms overlap"** instead of the sum line | D64, T35 |
+| Q25 | Snap selection to grid would shrink an unselected neighbour below one grid step. What then? | **Clamp as `pushFace` does (R5.9), keep the rest of the snap as one undo step, and name the blocking room in the status bar** | D58, T32 |
+| Q26 | CI is near its 10-minute timeout. Raise it if Phase 2 e2e pushes it over? | **Keep 10 minutes and the budget rule in P2-§5.** If a run passes 8.5 minutes, the PM brings the owner the choice: raise the timeout (more Actions minutes per run) or move e2e checks to unit tests | P2-§5 |
+| Q27 | **(owner)** Should the projection toggle animate? | **No, it switches at once.** The visible scale at the target stays the same, so there is no jump | D61, T33 |
+| Q28 | **(owner)** Esc moves to the new `selection.stepUp`. `selection.clear` keeps no default key. Fine? | **Yes.** Saved overrides keep working because ids do not change | D53, T30 |
+| Q29 | **(owner)** Wall 1 is the wall the Front view looks at (the −y wall), then counter-clockwise from above. Fine? | **Yes** (D55's reason: EnergyPlus order and later polygon rooms) | D55, T31 |
+| Q30 | Snap selection to grid when snapping is off: run or refuse? | **Run.** It is an explicit command | D58, T32 |
+| Q31 | **(owner)** Default keys `Ctrl+Shift+O` (projection) and `Ctrl+Shift+G` (Snap selection to grid). On a Mac these are Control+Shift+O and Control+Shift+G. Fine? | **Yes**, per the checks in D63. Both can be rebound in the manager | D63, T32, T33 |
+
+**Remaining open questions (Phase 2 revision 1):** Q20 to Q31, each with the default above. None blocks T29, T30 or T31 from starting: the defaults are cheap to change inside the task that owns them.
