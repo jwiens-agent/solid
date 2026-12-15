@@ -115,3 +115,37 @@ Followable as written. The handoff table says the Q25 partners include B:east-Th
 
 ### Merge of main (T33)
 T33 (PR #48) merged into main as a949186 during this round. I merged origin/main into the branch (normal merge, no conflicts, no package changes). On the merged tree: full unit suite 127 files, 2119 tests pass; `npm run build` ok; Chromium `e2e/grid-snap.spec.ts` 4 pass and `e2e/ortho.tester.spec.ts` (1280 px toolbar fit with the Snap selection to grid button) 1 pass. (An earlier batch run left a stale preview server on port 4173; I stopped it and the specs ran clean.)
+
+## Round 3
+
+Tested head 5c71838 (developer) in a fresh clone under `$HOME/scratch/t_206bb236` (node_modules copied from the worktree). Tests: `src/features/gridSnap/t32.round3.tester.test.ts` (9 cases x orders, run through `registry.run('selection.snapToGrid')`; planes, exact notice, undo depth, second run no-op, surface invariants).
+
+### Local results against the architect's Required column
+| Case | Order | Result | Required | Pass |
+|---|---|---|---|---|
+| S1 (F1) A:east, A:north | both orders | A x[0.6,3] y[0,4]; C x[2.7,4] y[4.4,6.4] (toEqual to original); no notice; undo 1; 2nd run no-op | same, C unchanged | pass |
+| S2 (Q25 one face) A:east | – | unchanged; notice names Thin only; undo 0; no-op | same | pass |
+| S2b (extra) Thin:west, A min-size unselected, would grow | – | unchanged; no notice; undo 0 | A not named (condition a) | pass |
+| S3 (Q25 two faces) A:east, B:east | both orders | A x[0,4.8], B x[4.8,5.8], Thin x[5.8,6.8]; notice "Thin stopped a face short of its grid line (a room keeps at least one grid step)." (Thin only); undo 1; no-op | same | pass |
+| Dedupe A:east + B:west (extra) | both orders | one move, plane 5 for both; no notice; undo 1 | one set = one move | pass |
+| Room cases F1, Q25, thin room, r0 chain, overlap, closet, every order | | unchanged, pass in `t32.round1/2.tester.test.ts` and developer's `t32.round3.surfaces.test.ts` | | pass |
+
+### Commands (local)
+- `npx vitest run src/features/gridSnap`: 5 files, 76 tests pass.
+- `npx vitest run` (full): 129 files, 2134 tests pass.
+- `P2_RANDOM_SEEDS=500 npx vitest run src/model/p2.random.test.ts`: 1001 tests pass.
+- `npm run typecheck` (tsc -b): clean. `npx eslint . --ignore-pattern '.worktrees/**'` and `npx prettier --check .`: clean. `npm run build`: ok.
+- `npx playwright test e2e/grid-snap.spec.ts --project=chromium`: 4 passed.
+- pushFace unchanged: `git diff 259ddc4 HEAD -- src/model/ops.ts` is empty (round 3 does not touch ops.ts or its tests). `grep -rn pushFaceTo src`: no hits.
+
+### Mutation checks (each reverted; scratch copy only)
+1. Surface partner sets derived from the edited model (`partnerSet(deriveSurfaces(m), ...)` at move time): S1 fails in both orders and the "C untouched" test (3 failures).
+2. Drop condition (a) (growing face skipped): first run did NOT fail with the architect's S2, because A is selected on that axis so (c) already excludes it. I added S2b (unselected min-size room whose face would grow); with (a) dropped S2b fails. So S2 alone does not pin (a); S2b does.
+3. Drop condition (c) (selected on axis): S3 fails in both orders (2 failures).
+4. Order-dependent application (input order, one pass): S3 A:east,B:east fails while B:east,A:east passes, i.e. the two orders differ. With reversed sorted order, both S3 orders fail.
+
+### Criteria
+Every Required item (1 shared planner, 2 notice rule, 3 regressions) is covered by at least one test. Uncovered: none. The thin-room rule for surfaces is not tested (not required).
+
+### Handoff notes
+Followable. Docs claims in OWNER_GUIDE and GUIDE_NOTES about original sets and the notice match behaviour.
