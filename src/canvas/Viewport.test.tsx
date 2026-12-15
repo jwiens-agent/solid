@@ -1,12 +1,13 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { OrthographicCamera, PerspectiveCamera, Scene, Vector3, type Camera } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registry } from '../core/registry';
 import { createInitialState } from '../core/state';
-import { getState, initStore } from '../core/store';
+import { getState, initStore, replaceState } from '../core/store';
 import { cameraController } from './camera';
 import { OrbitCube } from './orbitCube';
 import { pointerTracker } from './pointer';
+import { projectWorld } from './sceneSync';
 import { registerTool, type Tool, type ToolPointerEvent } from './tools/types';
 import '../features/view/commands';
 import { Viewport } from './Viewport';
@@ -288,5 +289,48 @@ describe('Viewport pointer wiring', () => {
     expect(up).toHaveLength(1);
     expect(up[0]!.ground).not.toEqual(atDown);
     expect(pointerTracker.current()).toEqual(up[0]!.ground);
+  });
+
+  describe('the test screen projector (T29, T33)', () => {
+    // Pixel of a world point through a fresh camera built the same way as the viewport's.
+    const reference = (camera: OrthographicCamera | PerspectiveCamera, p: Vector3) => {
+      cameraController.apply(camera, W / H);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      const v = p.clone().project(camera);
+      return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+    };
+
+    it('projects through the active camera: matches Vector3.project on an OrthographicCamera within 0.5 px', () => {
+      const s = getState();
+      initStore({ ...s, prefs: { ...s.prefs, projection: 'orthographic' } });
+      render(<Viewport />);
+      expect(cameraController.projection).toBe('orthographic');
+      cameraController.setView({ x: 0.3, y: 1, z: -0.5 }, { x: 2, y: 3, z: 1 }, { duration: 0 });
+      for (const p of [new Vector3(2, 3, 1), new Vector3(-4, 8, 0), new Vector3(10, -2, 6)]) {
+        const got = projectWorld(p);
+        const want = reference(new OrthographicCamera(-1, 1, 1, -1, 1, 4000), p);
+        expect(got).not.toBeNull();
+        expect(Math.abs(got!.x - want.x)).toBeLessThan(0.5);
+        expect(Math.abs(got!.y - want.y)).toBeLessThan(0.5);
+      }
+    });
+
+    it('follows a projection change in the store, and the perspective path is unchanged', () => {
+      render(<Viewport />);
+      expect(cameraController.projection).toBe('perspective');
+      const p = new Vector3(3, 4, 2);
+      const persp = projectWorld(p)!;
+      const wantP = reference(new PerspectiveCamera(45, W / H, 0.05, 5000), p);
+      expect(Math.abs(persp.x - wantP.x)).toBeLessThan(0.5);
+      expect(Math.abs(persp.y - wantP.y)).toBeLessThan(0.5);
+      const s = getState();
+      act(() => replaceState({ ...s, prefs: { ...s.prefs, projection: 'orthographic' } }));
+      expect(cameraController.projection).toBe('orthographic');
+      const ortho = projectWorld(p)!;
+      const wantO = reference(new OrthographicCamera(-1, 1, 1, -1, 1, 4000), p);
+      expect(Math.abs(ortho.x - wantO.x)).toBeLessThan(0.5);
+      expect(Math.abs(ortho.y - wantO.y)).toBeLessThan(0.5);
+    });
   });
 });
