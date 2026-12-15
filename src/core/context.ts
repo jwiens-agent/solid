@@ -80,7 +80,7 @@ export function createContext(): CommandContext {
     },
     setProjectSettings(
       patch: Partial<ProjectSettings>,
-      prefsExtra?: { gestures?: UserPrefs['gestures'] },
+      prefsExtra?: { gestures?: UserPrefs['gestures']; projection?: UserPrefs['projection'] },
     ) {
       const s = getState();
       const only: Partial<ProjectSettings> = {};
@@ -93,6 +93,7 @@ export function createContext(): CommandContext {
           ...s.prefs,
           ...only,
           ...(prefsExtra?.gestures !== undefined ? { gestures: prefsExtra.gestures } : {}),
+          ...(prefsExtra?.projection !== undefined ? { projection: prefsExtra.projection } : {}),
         },
       });
     },

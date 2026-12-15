@@ -1,7 +1,7 @@
 // Pointer handling for the viewport (PLAN §3.6): the cursor's ground point, and the router that
 // decides whether a press is a camera gesture (from the user's gesture bindings, R4.4) or goes
 // to the active tool. Nothing here is bound to a button or modifier; the table decides.
-import { Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { OrthographicCamera, Raycaster, Vector2, Vector3, type Camera } from 'three';
 import type { GroundPoint } from '../core/command';
 import type { Vec3 } from '../model/types';
 import type { CameraController } from './camera';
@@ -29,7 +29,14 @@ export function cameraRay(
 ): void {
   raycaster.setFromCamera(scratchNdc.set(ndcX, ndcY), camera);
   const { origin, direction } = raycaster.ray;
-  out.origin = { x: origin.x, y: origin.y, z: origin.z };
+  // three puts an orthographic origin in the camera plane. The renderer clips everything in
+  // front of the near plane, so the ray starts there too: picking cannot hit what is not drawn.
+  const lead = camera instanceof OrthographicCamera ? (camera as OrthographicCamera).near : 0;
+  out.origin = {
+    x: origin.x + direction.x * lead,
+    y: origin.y + direction.y * lead,
+    z: origin.z + direction.z * lead,
+  };
   out.dir = { x: direction.x, y: direction.y, z: direction.z };
 }
 

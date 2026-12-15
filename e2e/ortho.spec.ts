@@ -281,6 +281,33 @@ test.describe('orthographic projection (T33)', () => {
     expect(c.position.z).toBeGreaterThan(c.target.z);
   });
 
+  test('Frame selection (view.orbitToSelection) frames the selection in ortho (AC5)', async () => {
+    await setProjection(page, 'orthographic');
+    await setView(page, 'front');
+    await runCommand(page, 'view.zoomExtents');
+    await settled(page);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await pickSurface(page, 'A', 'south');
+    const a = (await rooms(page)).find((r) => r.id === 'A')!;
+    const before = (await camera(page)).target;
+    await runCommand(page, 'view.orbitToSelection');
+    await settled(page);
+    expect((await camera(page)).projection).toBe('orthographic');
+    const after = (await camera(page)).target;
+    expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeGreaterThan(
+      0.01,
+    );
+    const box = (await page.getByTestId('viewport').boundingBox())!;
+    for (const corner of CORNERS([a])) {
+      const p = await screenOf(page, corner);
+      expect(p.x, JSON.stringify(corner)).toBeGreaterThan(box.x);
+      expect(p.x).toBeLessThan(box.x + box.width);
+      expect(p.y).toBeGreaterThan(box.y);
+      expect(p.y).toBeLessThan(box.y + box.height);
+    }
+  });
+
   test('picking is right in the six named views and an oblique view (AC3)', async () => {
     await setProjection(page, 'orthographic');
     // [view, room, face]: the room named is the nearest one in that view.
@@ -325,6 +352,7 @@ test.describe('orthographic projection (T33)', () => {
   });
 
   test('a box draws in the ortho top view (AC3)', async () => {
+    await setProjection(page, 'orthographic');
     await setView(page, 'top');
     await runCommand(page, 'view.zoomExtents');
     await settled(page);
@@ -351,6 +379,7 @@ test.describe('orthographic projection (T33)', () => {
   });
 
   test('a surface drags and a paste ghost follows the cursor in ortho (AC3)', async () => {
+    await setProjection(page, 'orthographic');
     await setView(page, 'home');
     await runCommand(page, 'view.zoomExtents');
     await settled(page);

@@ -216,6 +216,28 @@ describe('orthographic picking (D61, D40)', () => {
     expect(toTarget.cross(view).length()).toBeLessThan(1e-6);
   });
 
+  it('the ray origin is on the near plane: NDC z = -1, and nothing in front of it is hit', () => {
+    const top = make('orthographic');
+    top.c.setView({ x: 0, y: 0, z: -1 }, { x: 5, y: 5, z: 0 }, { distance: 10, duration: 0 });
+    top.sync();
+    const out = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+    for (const [nx, ny] of [
+      [0, 0],
+      [0.6, -0.4],
+    ] as const) {
+      cameraRay(top.cam, nx, ny, out);
+      const o = new Vector3(out.origin.x, out.origin.y, out.origin.z).project(top.cam);
+      expect(o.z).toBeCloseTo(-1, 9);
+      expect(o.x).toBeCloseTo(nx, 9);
+      expect(o.y).toBeCloseTo(ny, 9);
+    }
+    // The camera sits ORTHO_STANDOFF above the target (z = 0), so the near plane is at
+    // ORTHO_STANDOFF - ORTHO_NEAR. A plane between the camera and it is clipped, so no hit.
+    const nearZ = ORTHO_STANDOFF - ORTHO_NEAR;
+    expect(groundPointAt(top.cam, 0, 0, nearZ + ORTHO_NEAR / 2)).toBeNull();
+    expect(groundPointAt(top.cam, 0, 0, nearZ - 1)).not.toBeNull();
+  });
+
   it('rayAt in perspective still starts at the camera', () => {
     const { c, host: h } = host('perspective');
     const r = h.rayAt(120, 80)!;

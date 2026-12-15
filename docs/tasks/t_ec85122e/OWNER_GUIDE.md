@@ -7,10 +7,10 @@ The 3D view can now draw in **orthographic** projection: parallel lines stay par
 `npm run dev`, open the page, load `e2e/fixtures/rooms-50.solid.json` with Open, or draw a few boxes.
 
 ## Manual checks
-1. Click the toolbar button "Perspective": it changes to "Orthographic" and is shown pressed; the picture changes at once with no flight. The room you look at stays the same size.
+1. Click the toolbar button "Perspective": it changes to "Orthographic" and is shown pressed; the picture changes at once with no flight. The scale at the target plane stays the same (things nearer or farther no longer shrink or grow with distance).
 2. Press Ctrl+Shift+O: back to perspective. Press again: orthographic.
-3. In orthographic: middle-drag pans, Shift+middle-drag orbits, the wheel zooms (with or without Ctrl) toward the pointer, Ctrl+middle-drag zooms. Zoom extents and Frame selection fit everything.
-4. Click the orbit cube's Top face: you look straight down. Click a wall in each named view: the nearest room is selected.
+3. In orthographic: middle-drag pans, Shift+middle-drag orbits, the wheel zooms (with or without Ctrl) toward the pointer, Ctrl+middle-drag zooms. Zoom extents fits everything; Frame selection (F) frames the selection.
+4. Click the orbit cube's Top face: you look straight down and see the roofs. Bottom shows the floors. Click a wall in each named view: the nearest room is selected.
 5. Press B in a top view and draw a box; drag a surface; copy and Ctrl+Shift+V to see the ghost follow the pointer.
 6. Reload: the projection is still the one you chose.
 7. Save a project and open the file in a text editor: no word "projection" appears.

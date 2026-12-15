@@ -97,11 +97,11 @@ registry.register<ApplyArgs>({
     if (args.snap !== undefined) settings.snap = args.snap;
     // One ctx call for settings and gestures, so one publication and one storage write (§3.11).
     if (Object.keys(settings).length > 0) {
-      ctx.setProjectSettings(
-        settings,
-        args.gestures !== undefined ? { gestures: args.gestures } : undefined,
-      );
-      if (args.projection !== undefined) ctx.setPrefs({ projection: args.projection });
+      const extra = {
+        ...(args.gestures !== undefined ? { gestures: args.gestures } : {}),
+        ...(args.projection !== undefined ? { projection: args.projection } : {}),
+      };
+      ctx.setProjectSettings(settings, Object.keys(extra).length > 0 ? extra : undefined);
     } else if (args.gestures !== undefined || args.projection !== undefined) {
       ctx.setPrefs({
         ...(args.gestures !== undefined ? { gestures: args.gestures } : {}),

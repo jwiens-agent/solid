@@ -81,7 +81,7 @@ export interface CommandContext {
    */
   setProjectSettings(
     patch: Partial<ProjectSettings>,
-    prefsExtra?: { gestures?: UserPrefs['gestures'] },
+    prefsExtra?: { gestures?: UserPrefs['gestures']; projection?: UserPrefs['projection'] },
   ): void;
   /** Prefs only. Not an undo step. */
   setPrefs(patch: Partial<UserPrefs>): void;

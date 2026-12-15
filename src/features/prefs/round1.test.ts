@@ -156,6 +156,21 @@ describe('mixed prefs.apply publishes once and writes once (§3.11)', () => {
     expect(getState().project.settings).toEqual({ units: 'SI', gridSize: 0.5, snap: false });
   });
 
+  it.each([
+    ['without gestures', { units: 'SI', projection: 'orthographic' }],
+    [
+      'with gestures',
+      { units: 'SI', projection: 'orthographic', gestures: { orbit: ['Alt+Right'] } },
+    ],
+  ])('settings and projection together %s: one publication, one write', (_n, args) => {
+    expect(run('prefs.apply', args).ran).toBe(true);
+    expect(publications).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(writes[0]!)).toMatchObject({ units: 'SI', projection: 'orthographic' });
+    expect(getState().prefs.projection).toBe('orthographic');
+    expect(getState().project.settings).not.toHaveProperty('projection');
+  });
+
   it('gestures only, and settings only, are one publication each', () => {
     run('prefs.apply', { gestures: { orbit: ['Alt+Right'] } });
     expect([publications, writes.length]).toEqual([1, 1]);
