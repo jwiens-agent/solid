@@ -116,3 +116,31 @@ remote, not in the main checkout).
 ## Exact-head CI results
 
 The exact-head CI result is in the PR's Verification section (https://github.com/jwiens-agent/solid/pull/44), not here.
+
+## Round 1
+
+Head under test: `2cc95dc` (developer round 1). I added no new tests; the developer's AC1 tests already cover the
+round-1 cases, and I verified them by mutation. Only this section was added.
+
+### Local results (sandbox)
+
+| Case | Result |
+|---|---|
+| `grep -rn "Camera" src/testing` | only `cameraController` and `CameraInfo` names (hook.ts:2, 67, 68); no camera is built |
+| `screenOf` and `screenPoint` use one projector | pass: hook.ts `screenOf` calls `projectWorld`; `screenPoint` averages the face vertices and calls `screenOf` |
+| Viewport registers and clears it | pass: Viewport.tsx:74 `setScreenPointProbe((p) => { renderer.syncCamera(); return projectToRect(p, renderer.camera, rect()); })`, line 237 `setScreenPointProbe(null)`; T33 comment present |
+| `git diff --stat origin/main...HEAD -- src` | only `src/testing/**` (hook.ts, probes.ts, probes.test.ts) plus Viewport.tsx, sceneSync.ts and sceneSync.test.tsx; I read the hunks: seam lines only, `draw()` untouched, no behaviour change |
+| Mutation A: `camera.zoom = 1` before projecting | detected: `matches Vector3.project within 0.5 px for a room corner` fails |
+| Mutation B: drop the NDC z range check | detected: `is null beyond far, in front of near, and behind the camera` fails |
+| AC1 unit tests (corner within 0.5 px, beyond far null, stub exactness, null with none) | pass |
+| `npx tsc --noEmit`, eslint, prettier, `npm run build` | clean |
+| `npm test` | 111 files, 1816 tests passed |
+| Chromium, per spec file | helpers 5, inspector 8, selection 8, draw 9, edit-surface 8, focus 4, shared-shortcuts 2: all passed |
+| Hard-coded surface names in e2e | only helpers.spec.ts:87, 90, 91 (the `surfaceLabel` tests); inspector.spec.ts:280 uses `surfaceLabel('top', 'A')` |
+| Firefox | not run locally; closed through exact-head CI |
+
+Mutations were reverted (`git status` clean apart from this report).
+
+### CI results (exact head)
+
+The developer's head `2cc95dc`: `ci` success, 7m25s, run 49444656348. The result for my report commit is in the PR checks.
