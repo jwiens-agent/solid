@@ -50,7 +50,7 @@ test('O6 in IP and SI: rows, areas, total, floors', async ({ page }, info) => {
       ]);
     await expect(page.getByTestId('parts-total-value')).toHaveText(f(9));
     await page.screenshot({
-      path: `docs/tasks/t_0d1d0284/o6-east-wall-${unit === 'm²' ? 'SI' : 'IP'}.png`,
+      path: info.outputPath(`o6-east-wall-${unit === 'm²' ? 'SI' : 'IP'}.png`),
     });
   }
   await runCommand(page, 'selection.selectSurface', {
@@ -65,5 +65,4 @@ test('O6 in IP and SI: rows, areas, total, floors', async ({ page }, info) => {
     toggle: false,
   });
   await expect.poll(rows).toEqual([expect.stringContaining(`Surface — ${A!.name} · Ceiling 1`)]);
-  void info;
 });

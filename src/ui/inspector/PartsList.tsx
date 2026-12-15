@@ -15,9 +15,9 @@ const BOUNDARY_WORD = { surface: 'Surface', outdoors: 'Outdoors', ground: 'Groun
 
 /**
  * The areas as shown, in the current units at the display precision. The total is the surface
- * area as formatArea shows it. The exposed part is shown as total − the partner parts as shown, so
- * the rows add up to the total to the last digit instead of drifting by rounding each one. With
- * overlapping partners each part is shown on its own (Q24).
+ * area as formatArea shows it. Without overlap the rows are rounded together (largest remainder) so
+ * they add up to the total to the last digit and each is within one last digit of its own value.
+ * With overlapping partners each part is shown on its own (Q24).
  */
 export function displayAreas(
   result: SurfaceParts,
@@ -28,15 +28,11 @@ export function displayAreas(
   const unit = total.slice(total.indexOf(' ') + 1);
   const cents = (m2: number) => Math.round(parseFloat(formatArea(m2, system)) * 100);
   const text = (c: number) => `${(c / 100).toFixed(2)} ${unit}`;
-  const last = result.parts[result.parts.length - 1];
-  const hasExposed = last !== undefined && last.partner === undefined && result.parts.length > 1;
   const shown = result.parts.map((p) => cents(p.area));
-  if (hasExposed && !result.overlapping) {
-    const partnerSum = shown.slice(0, -1).reduce((a, b) => a + b, 0);
-    shown[shown.length - 1] = Math.round(parseFloat(total) * 100) - partnerSum;
-  } else if (!hasExposed && !result.overlapping && result.parts.length > 1) {
-    // Partners tile the whole surface: share the rounding by largest remainder so the rows add up
-    // to the total and no row is more than one last digit from its own value.
+  if (!result.overlapping && result.parts.length > 1) {
+    // Share the rounding by largest remainder: each row is the floor or ceil of its own value at
+    // the display precision (never negative, within one last digit), and the rows add up exactly
+    // to the displayed total. Ties go to the earlier part (the sort is stable).
     const factor = parseFloat(formatArea(1e6, system)) / 1e6;
     const exact = result.parts.map((p) => p.area * factor * 100);
     const frac = (v: number) => v - Math.floor(v);

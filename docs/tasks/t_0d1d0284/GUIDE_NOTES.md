@@ -13,3 +13,4 @@
 - Parts are display only. Nothing is stored; project files are unchanged.
 - Suggested owner check O-P2 (P2-5): build A, put B against part of A's east wall, put C on A; select
   A's east wall and read the list; nudge B and press undo and watch the list follow.
+- A part row can differ by one last digit from the same area rounded on its own (two equal partner rooms can show 7.01 and 7.00, or a row can differ from the Partners list), so that the rows add up to the total.

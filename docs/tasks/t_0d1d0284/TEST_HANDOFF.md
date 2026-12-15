@@ -44,3 +44,12 @@ were all crashes, never assertion failures. Firefox not run here.
 
 ## Round 2 fix
 When partners tile the whole surface (no exposed part), PartsList now shares rounding by largest remainder: rows add up to the total and each row is within one last digit of its own value. PartsList.test.tsx tightened (exact sum with an exposed part; new tiling case in IP and SI).
+
+## Round 1 (display rounding of the exposed row)
+`displayAreas` now shares rounding by largest remainder for every non-overlapping result with more than one part (the exposed-residual branch is gone). Each row is floor or ceil of its own value; rows sum exactly to the total. Single-part, Q24 overlapping and `parts` order are unchanged.
+
+Regression test: `PartsList.test.tsx`, "five 2.3351 m partners on a … m wall" (4 cases). Wall A x[0,4], 3 m high, five full-height 2.3351 m partners from y=0; wall 14 m and 11.6805 m; SI and IP.
+Expected rows: 14 m SI `7.01, 7.01, 7.01, 7.00, 7.00, 6.97` (42.00 m²); 14 m IP `75.41, 75.41, 75.40, 75.40, 75.40, 75.06` (452.08 ft²); 11.6805 m SI `7.01, 7.01, 7.01, 7.00, 7.00, 0.01` (35.04 m²); 11.6805 m IP `75.41, 75.41, 75.40, 75.40, 75.40, 0.16` (377.18 ft²).
+Old code check: `git stash push src/ui/inspector/PartsList.tsx && npx vitest run src/ui/inspector/PartsList.test.tsx; git stash pop` fails 4 of 12 (exposed row 6.95 / 75.08 / −0.01 / 0.18 instead). With the fix: 12 pass.
+Run: `npm test --silent`, `npx playwright test e2e/parts.spec.ts --project=chromium`.
+The tester spec now writes screenshots to the test output folder, not docs/.

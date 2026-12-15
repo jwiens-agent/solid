@@ -16,10 +16,10 @@ area. Parts are worked out from the overlaps the app already keeps; nothing new 
 ## Manual checks
 1. **Partial wall.** Parts shows "Surface — Room 2 · Wall 4: <B's area>" and "Outdoors: <rest>". Total
    shows A's wall area, equal to the two added together.
-2. **Units.** Switch the project between IP and SI (Project settings). Areas change units and still add
+2. **Units.** Switch between IP and SI with the toolbar **Toggle units** (`u t`). Areas change units and still add
    up to the Total.
-3. **Move B and undo.** Select B, press an arrow key, reselect A's east wall: the areas followed. Press
-   Ctrl+Z: they return.
+3. **Move B and undo.** Place B so it straddles A's +y edge (part of B beyond A), select B, nudge it up with an arrow key, reselect A's east wall: the areas followed. Press
+   Control+Z (on a Mac too): they return.
 4. **Floors.** A's floor shows one part, Ground. C's floor shows one part, Surface — Room 1 · Ceiling 1.
 5. **Lone and fully shared surfaces** show one part with the whole area.
 6. **Overlapping rooms.** Put B and a second room D against the same wall so B and D overlap each

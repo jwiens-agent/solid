@@ -97,6 +97,37 @@ describe('PartsList', () => {
     },
   );
 
+  // Round 1 regression: the exposed row used to absorb every partner's rounding error.
+  it.each([
+    [14, 'si', ['7.01', '7.01', '7.01', '7.00', '7.00', '6.97'], '42.00'],
+    [14, 'ip', ['75.41', '75.41', '75.40', '75.40', '75.40', '75.06'], '452.08'],
+    [11.6805, 'si', ['7.01', '7.01', '7.01', '7.00', '7.00', '0.01'], '35.04'],
+    [11.6805, 'ip', ['75.41', '75.41', '75.40', '75.40', '75.40', '0.16'], '377.18'],
+  ] as const)(
+    'five 2.3351 m partners on a %s m wall: every row is its own value to one digit (%s)',
+    (len, system, expected, total) => {
+      const rooms = [box(0, 0, 4, len, 0, 3, 'A')];
+      for (let i = 0; i < 5; i++) rooms.push(box(4, i * 2.3351, 4, 2.3351, 0, 3, `P${i}`));
+      const set = deriveSurfaces(modelOf(...rooms));
+      const surface = set.get('A:east')!;
+      const result = surfaceParts(surface, set, rooms);
+      expect(result.overlapping).toBe(false);
+      expect(result.parts).toHaveLength(6);
+      const shown = displayAreas(result, surface.area, system);
+      expect(shown.parts.map((t) => t.split(' ')[0])).toEqual([...expected]);
+      expect(num(shown.total)).toBe(parseFloat(total));
+      const factor = system === 'ip' ? 10.763910416709722 : 1;
+      let sum = 0;
+      shown.parts.forEach((t, i) => {
+        const v = num(t);
+        sum += Math.round(v * 100);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(v - result.parts[i]!.area * factor)).toBeLessThan(0.01);
+      });
+      expect(sum).toBe(Math.round(parseFloat(total) * 100));
+    },
+  );
+
   it('IP areas are in ft²', () => {
     show(rooms, 'A', 'east', 'ip');
     expect(areas().every((t) => t!.endsWith('ft²'))).toBe(true);
