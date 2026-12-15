@@ -1,0 +1,45 @@
+# T30 test report (tester)
+
+Developer head tested: 58117ed (PR #46, `feat/t30-room-first`), in a fresh clone under `$HOME/scratch`, `npm ci`.
+Tester additions: `e2e/room-first.tester.spec.ts` and this report. No application code touched.
+
+## Local (sandbox: Linux arm64, Playwright 1.65.2, Chromium headless shell 1255; Firefox cannot render here, not run)
+
+| Check | Command | Result |
+|---|---|---|
+| Unit, full | `npm test --silent` | 112 files, all pass (1843 tests) |
+| e2e, every spec file, one at a time | `npx playwright test --project=chromium e2e/<file>` | all 35 existing files pass (loop output kept in scratch) |
+| `e2e/room-first.spec.ts` | same | 9 passed |
+| `e2e/room-first.tester.spec.ts` | same, `--repeat-each=3` | 9 passed (3 tests x 3) |
+| Typecheck, lint, prettier, build | run after my commit, see end of file | clean |
+
+### Tester cases (`e2e/room-first.tester.spec.ts`, real mouse/keyboard)
+| Case | AC | Result |
+|---|---|---|
+| AC5: room selected by a click, width typed in the Inspector, canvas click on the wall: width applied, selection = `south` surface; ids that ran after the click: `room.setSize` precedes `selection.pick` in `__solid.log()`; Ctrl+Z restores 4 m; second Ctrl+Z removes the room (the step before), no extra step | AC5 | pass |
+| Q20/D52 with real clicks: click room; Shift-click its wall removes the room; click twice gives surface; Shift-click another room adds the room (mixed) | AC4, AC1 | pass |
+| Esc: [surface A, room B] -> [room A, room B] -> []; then Ctrl+Z undoes the draw of B (Esc adds no undo step) | AC2, AC4 | pass |
+| AC7: 50-room `rooms-50.solid.json` opened, 25 real clicks, T18 perf probe events of kind `selection.pick`: median 0.70-1.10 ms, max 1.6-3.9 ms (whole event handler incl. raycast, software rendering) | AC7 | pass (median < 2 ms asserted; the developer's unit test asserts per-click mean < 2 ms) |
+
+### Mutation checks (scratch clone, restored afterwards)
+1. `clickRule.ts`: level `room` + Shift adds the surface instead of removing the room -> 3 tests fail (`clickRule.test.ts` "level room: removes the room...", "mixed selection...", `commands.test.ts` "selection.pick ... shift adds and removes"). Detected.
+2. `stepUpResult`: return `[]` when surfaces are selected (clears instead of stepping to rooms) -> 5 tests fail (`clickRule.test.ts` stepUp cases, `commands.test.ts` "steps surfaces up to rooms..."). Detected.
+3. `e2e/helpers/canvas.ts` `pickSurface`: delete the retry `clickAt` (line 120) -> `room-first.spec.ts` "the first click picks the room, so pickSurface needs its one retry" fails: `pickSurface(..., south): after two clicks at (491, 380) the selection is ["room:..."]` (other pickSurface users in the file fail too). Detected.
+
+## Acceptance criteria coverage
+1 clickRule.test.ts (all D52 rows, Shift both ways, last surface off, other room, mixed) - covered.
+2 stepUp unit cases incl. no undo step (commands.test.ts) - covered; also my Ctrl+Z check.
+3 default table/Escape -> `selection.stepUp`, `selection.clear` no default, A9 (bindings.test.ts, ShortcutManager.test.tsx) - covered; unit suite green.
+4 room-first.spec.ts - covered, Chromium here; Firefox via CI.
+5 covered (developer's spec and my independent one).
+6 room-first last describe (drag and paste preview) - covered, Chromium here.
+7 covered (unit test and my 50-room run).
+Uncovered: none.
+
+## Handoff notes
+- Handoff was followable. Mutation 3 in the handoff names "the first `clickAt`"; the retry is the second `clickAt` (line 120). Deleting that one is what I tested.
+- Phase 1 spec edits (D68.2) reviewed in the diff: they change selection order/expected level only, no unrelated assertion weakened. `shared-shortcuts.spec.ts`, `clipboard.spec.ts`, `edit-surface*.spec.ts` are outside the PLAN Files list but are each listed in the handoff with a D68.2 reason.
+- The sandbox shares port 4173 with other cards' runs; I used a scratch Playwright config on another port (not committed).
+
+## Exact-head CI
+See the section appended below after the run on my final head.
