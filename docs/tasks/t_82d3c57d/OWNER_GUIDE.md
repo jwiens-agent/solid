@@ -36,3 +36,7 @@ npm run dev
 ## Round 2 notes
 
 Snap selection to grid now moves only the rooms that shared a wall with a selected room before Snap started, and each shared wall goes to one line. A room that only touches a moved wall half-way through is left alone. The "stopped a face short" message now names only unselected rooms that really blocked a wall (too thin to shrink), never the rooms you selected. Check: two selected thin rooms side by side (0.1-0.3 and 0.3-2.1 on a 1 m grid) become 0-1 and 1-2 with a shared wall and no message.
+
+## Round 3 notes
+
+Surface selections now snap exactly like room selections: the partners of each selected surface are the ones from before Snap started, each shared wall goes to one line, and the click order does not matter. The "stopped a face short" message names only a room that really blocked a wall: it would have to shrink, it is already at the minimum size, and none of its own faces on that axis is selected. Check: on a 1 m grid, A 0 to 4.6, B 4.6 to 5.6, Thin 5.6 to 6.8; select the east faces of A and B and press Ctrl+Shift+G. The walls go to 4.8 and 5.8 and the message names Thin only, in either click order.

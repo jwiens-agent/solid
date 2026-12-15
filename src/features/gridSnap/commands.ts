@@ -1,5 +1,5 @@
 // selection.snapToGrid (PLAN P2 T32, D58, Q25, Q30, Q31). Moves every face of the selected rooms, or
-// the selected surfaces, to its nearest grid line through `pushFace`, as one undo step. It runs
+// the selected surfaces, to its nearest grid line through one shared planner (`pushMembers`), as one undo step. It runs
 // whether or not snapping is on (Q30), and adds no step when nothing moves.
 import { registry } from '../../core/registry';
 import { snapRoomsToGrid, snapSurfacesToGrid } from '../../model/gridSnap';

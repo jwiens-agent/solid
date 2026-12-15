@@ -138,3 +138,42 @@ How it works now: the original partner sets are captured once. One target per se
 3. Resolve targets per face (skip the shared per-set target): thin-room test must fail.
 
 Full suite: `npm test` (note: on a low-memory machine run `npx vitest run --maxWorkers=2`; a SIGKILL of a worker is memory, not a failure). Expected: 2040+ tests, all pass (measured: 121 files, 2050 tests passed).
+
+## Round 3
+
+Surface Snap now runs the same planner as room Snap (`planSnap` in `src/model/gridSnap.ts`; only the input faces differ). `pushFaceTo` and its `members[0]` fallback are gone; `pushFace` is unchanged. Partner sets come from the original model, one move per set, and the result does not depend on selection order. The notice names a room only if its face would shrink it, it is at minimum size on that axis, and it is not selected on that axis.
+
+New tests: `src/features/gridSnap/t32.round3.surfaces.test.ts` (S1, S2, S3 through `registry.run('selection.snapToGrid')`, every order). Round-0/1 room cases stay in `t32.round1.tester.test.ts` and `t32.round2.tester.test.ts`. Run: `npx vitest run src/features/gridSnap`. Full suite: `npm test` (128 files, 2125 tests at this commit).
+
+Results through the registered command (grid 1 m unless the case says otherwise; `noop` = a second run changed nothing and added no undo step). Every row matches the architect's Required column.
+
+| Case | Selection order | Planes after | Partners after | Notice | Undo depth | Second run no-op |
+|---|---|---|---|---|---|---|
+| F1 | A | `{A:x[1,3] y[0,4],C:x[2.7,4] y[4.4,6.4]}` |  | [] | undo=1 | noop=true |
+| Q25 | A,B | `{A:x[0,4.8] y[0,3],B:x[4.8,5.8] y[0,3],Thin:x[5.8,6.8] y[0,3]}` | A:east->B:west B:east->Thin:west B:west->A:east Thin:west->B:east | ["Thin stopped a face short of its grid line"] | undo=1 | noop=true |
+| Q25 | B,A | `{A:x[0,4.8] y[0,3],B:x[4.8,5.8] y[0,3],Thin:x[5.8,6.8] y[0,3]}` | A:east->B:west B:east->Thin:west B:west->A:east Thin:west->B:east | ["Thin stopped a face short of its grid line"] | undo=1 | noop=true |
+| S1 (F1) | A:east,A:north | `{A:x[0.6,3] y[0,4],C:x[2.7,4] y[4.4,6.4]}` |  | [] | undo=1 | noop=true |
+| S1 (F1) | A:north,A:east | `{A:x[0.6,3] y[0,4],C:x[2.7,4] y[4.4,6.4]}` |  | [] | undo=1 | noop=true |
+| S2 (Q25, one face) | A:east | `{A:x[3.6,4.6] y[0,3],Thin:x[4.6,5.6] y[0,3]}` | A:east->Thin:west Thin:west->A:east | ["Thin stopped a face short of its grid line"] | undo=0 | noop=true |
+| S3 (Q25, two faces) | A:east,B:east | `{A:x[0,4.8] y[0,3],B:x[4.8,5.8] y[0,3],Thin:x[5.8,6.8] y[0,3]}` | A:east->B:west B:east->Thin:west B:west->A:east Thin:west->B:east | ["Thin stopped a face short of its grid line"] | undo=1 | noop=true |
+| S3 (Q25, two faces) | B:east,A:east | `{A:x[0,4.8] y[0,3],B:x[4.8,5.8] y[0,3],Thin:x[5.8,6.8] y[0,3]}` | A:east->B:west B:east->Thin:west B:west->A:east Thin:west->B:east | ["Thin stopped a face short of its grid line"] | undo=1 | noop=true |
+| r0 chain | A,B,C | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 chain | A,C,B | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 chain | B,A,C | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 chain | B,C,A | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 chain | C,A,B | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 chain | C,B,A | `{A:x[0,5] y[0,3],B:x[5,6] y[0,3],C:x[6,7] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | A,B,C | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | A,C,B | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | B,A,C | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | B,C,A | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | C,A,B | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 closet | C,B,A | `{A:x[0,3] y[0,3],B:x[3,3.5] y[0,3],C:x[3.5,6.5] y[0,3]}` | A:east->B:west B:east->C:west B:west->A:east C:west->B:east | [] | undo=1 | noop=true |
+| r0 overlap | A,B | `{A:x[0,5] y[1,3],B:x[5,6] y[1,2]}` | A:east->B:west B:west->A:east | [] | undo=1 | noop=true |
+| r0 overlap | B,A | `{A:x[0,5] y[1,3],B:x[5,6] y[1,2]}` | A:east->B:west B:west->A:east | [] | undo=1 | noop=true |
+| thin room | A,B | `{A:x[0,1] y[0,3],B:x[1,2] y[0,3]}` | A:east->B:west B:west->A:east | [] | undo=1 | noop=true |
+| thin room | B,A | `{A:x[0,1] y[0,3],B:x[1,2] y[0,3]}` | A:east->B:west B:west->A:east | [] | undo=1 | noop=true |
+
+S1: C `x[2.7,4] y[4.4,6.4]` is unchanged (same numbers, checked with toEqual). S2: undo depth 0 because nothing moves; the notice names Thin only. S3: planes 4.8 / 5.8, notice names Thin only, B is not named because it owns a selected face on that axis.
+
+Mutation checks for the tester: derive surface partner sets from the edited model (S1 fails); drop condition (a) or (c) in the notice rule (S2 or S3 notice fails); apply faces in input order instead of the sorted up/down order (S3 orders differ).
