@@ -112,7 +112,7 @@ for (const { face, name, key } of NAMED_VIEWS) {
     name,
     description:
       face === 'top' || face === 'bottom'
-        ? `Look straight ${face === 'top' ? 'down' : 'up'}, with north up on the screen.`
+        ? `Look straight ${face === 'top' ? 'down' : 'up'}, with +y up on the screen.`
         : `Look at the ${face} of the model.`,
     category: 'View',
     modes: ['idle', 'pastePreview'],

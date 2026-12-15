@@ -21,10 +21,10 @@ const hasAct = (ctx: CommandContext): boolean => {
 };
 
 const SIDE_KEYS: readonly { side: string; name: string; key: string; label: string }[] = [
-  { side: 'left', name: 'left (west)', key: 'ArrowLeft', label: 'west, −x' },
-  { side: 'right', name: 'right (east)', key: 'ArrowRight', label: 'east, +x' },
-  { side: 'back', name: 'back (north)', key: 'ArrowUp', label: 'north, +y' },
-  { side: 'front', name: 'front (south)', key: 'ArrowDown', label: 'south, −y' },
+  { side: 'left', name: 'left (−x)', key: 'ArrowLeft', label: 'left, −x' },
+  { side: 'right', name: 'right (+x)', key: 'ArrowRight', label: 'right, +x' },
+  { side: 'back', name: 'back (+y)', key: 'ArrowUp', label: 'back, +y' },
+  { side: 'front', name: 'front (−y)', key: 'ArrowDown', label: 'front, −y' },
   { side: 'above', name: 'above', key: 'PageUp', label: 'above, +z' },
   { side: 'below', name: 'below', key: 'PageDown', label: 'below, −z' },
 ];
