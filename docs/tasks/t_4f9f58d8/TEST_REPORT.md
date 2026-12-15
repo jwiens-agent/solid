@@ -40,3 +40,24 @@ Head tested: 702a1bf (developer). Fresh clone under ~/scratch, `npm ci`, `npm ru
 CI: docs-only, skipped by design (paths-ignore); no run exists for this head, as in round 0.
 
 Note (not a failure): the guide lists C as optional. If C is drawn on A before the walk, a click on A in the Top view hits C's roof and selects Room 3, so the Inspector path then shows C's wall (81.00 Outdoors). The guide draws C last, so the steps work as written. Suggest: draw C only after the Wall 2 check.
+
+## Round 2 (fix round, docs only): PASS
+
+Head tested: 0c4b70f (developer). Fresh clone under ~/scratch, `npm ci`, `npm run build`, Chromium via Playwright on the built app (IP units). I added no spec to the repo; the walk used a throwaway spec in scratch that was not committed. Rooms were created with `room.drawBox` (A 12x9x9 ft at the origin, B 12x6x9 ft at x 12, y 6; later C 12x9x9 ft at base 9 ft). Clicks, keys (`v r`, `v t`, Ctrl+Shift+O) and hover were real.
+
+| # | Case | Result |
+|---|------|--------|
+| S1 | 6.1, A and B only, `v r` then click A's visible wall: title "Surface: Room 1 · Wall 2" (after a room click first, then the surface click). Parts "Surface — Room 2 · Wall 4: 27.00 ft²", "Outdoors: 54.00 ft²", "Total: 81.00 ft²". Partners "Room 2 · Wall 4 — 3' × 9' · 27.00 ft² partial" | pass |
+| S2 | 6.1 alternative: Top view, click A (selects Room 1), pick Wall 2 in A's surface list: same title and rows, 27.00 / 54.00 / 81.00 | pass |
+| S3 | 6.2: with Wall 2 selected, hover the Outdoors row ("Outdoors: 54.00 ft²"): `partHighlight` probe gives x = 3.6576 m, y 0 to 1.8288 m (6 ft), z 0 to 2.7432 m (9 ft), in perspective and in orthographic (after Ctrl+Shift+O) | pass |
+| S4 | Optional C step: after C is drawn, a Top click on A's footprint selects Room 3 (C), as the guide says. C's floor ("Surface: Room 3 · Floor 1") shows one part, "Surface — Room 1 · Ceiling 1: 108.00 ft²", Total 108.00 ft² | pass |
+| S5 | `v r`, click A's lower wall: the first click selects Room 1 (A), the next selects Wall 2. Then "Floor 1" in A's surface list: Boundary Ground, one part "Ground: 108.00 ft²", Total 108.00 ft² | pass |
+| S6 | 6.2 still follows 6.1: the Outdoors demo runs on the Wall 2 selection from the Wall 2 check, before C exists | pass |
+| S7 | Item 2: TEST_REPORT.md line 1 is "# T37 test report"; first section is "## Round 0: PASS" | pass |
+| S8 | Item 3: PR #54 body AC4 bullet matches ACCEPTANCE.md:144 (developer full run 246 passed + 1 failed `perf.spec.ts:182` timing; perf alone 5 of 5; tester clean full run 247 of 247). PR is still a draft | pass |
+| S9 | Phase 1 ACCEPTANCE: `head -c 18978` of the PR file equals main's `docs/ACCEPTANCE.md` (`cmp`) | pass |
+| S10 | Diff vs main is Markdown only; since c4a21e1 only OWNER_GUIDE.md and TEST_REPORT.md changed; no `[skip ci]`; owner-walk table untouched | pass |
+
+CI: docs-only, skipped by design (paths-ignore); no run exists for this head.
+
+Note (not a failure): "click A's lower wall" takes two clicks in the room-first rule (the first selects Room 1, the second Wall 2). Section 6.1's intro already says to select the room first, so the guide is consistent.
