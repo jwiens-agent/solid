@@ -60,7 +60,10 @@ export function Viewport() {
     // One snapped projection, shared by tool events and the cursor tracker.
     const groundSource = {
       sync: () => renderer.syncCamera(),
-      camera: renderer.camera,
+      // The projection can change while mounted, so the camera is read at call time (D61).
+      get camera() {
+        return renderer.activeCamera;
+      },
       size,
       settings,
     };
@@ -69,12 +72,17 @@ export function Viewport() {
     bindPickHost(createPickHost(groundSource));
     const sceneSync = new SceneSync(renderer.scene, () => renderer.invalidate());
     const stopDrawKeys = attachDrawBoxKeys();
-    // The one world-point projector behind __solid.screenOf and screenPoint (T29). T33 switches
-    // it to the active camera (activeCamera) here.
+    // The one world-point projector behind __solid.screenOf and screenPoint (T29). It projects
+    // through the active camera, so it is right in both projections (D61, D66).
     setScreenPointProbe((p) => {
       renderer.syncCamera();
-      return projectToRect(p, renderer.camera, rect());
+      return projectToRect(p, renderer.activeCamera, rect());
     });
+    // The projection preference drives the controller (D62). Loading wrote nothing; this only
+    // follows the store.
+    const syncProjection = () => cameraController.setProjection(getState().prefs.projection);
+    syncProjection();
+    const stopProjection = subscribe(syncProjection);
     pointerTracker.bind(ground);
 
     const router = new PointerRouter({
@@ -87,7 +95,7 @@ export function Viewport() {
       zoomAnchor: (x, y) => {
         renderer.syncCamera();
         const p = ndc(x, y);
-        return zoomAnchor(renderer.camera, cameraController, p.x, p.y);
+        return zoomAnchor(renderer.activeCamera, cameraController, p.x, p.y);
       },
       viewportHeight: () => Math.max(1, canvas.clientHeight),
       tool: () => getTool(getState().tool),
@@ -231,6 +239,7 @@ export function Viewport() {
       window.removeEventListener('blur', onCancel);
       unsubscribe();
       stopWatchingMode();
+      stopProjection();
       ghostLayer.dispose();
       stopDrawKeys();
       bindPickHost(null);

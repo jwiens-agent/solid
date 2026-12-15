@@ -7,6 +7,7 @@ import {
 } from '../../canvas/camera';
 import { viewportAspect } from '../../canvas/renderer';
 import { registry } from '../../core/registry';
+import type { Projection } from '../../core/state';
 import { modelBounds } from '../../model/room';
 
 // View commands stay available during a paste preview, so the user can turn the view (D23).
@@ -141,5 +142,35 @@ registry.register({
       max: { x: 0, y: 0, z: 0 },
     };
     cameraController.animateFrame(box, viewportAspect(), viewDuration());
+  },
+});
+
+// --- T33: orthographic projection (D61, D62, D63, D67) ---
+
+const PROJECTION_LABEL: Record<Projection, string> = {
+  perspective: 'Perspective',
+  orthographic: 'Orthographic',
+};
+
+// A preference, not a model change: no undo step. The switch is instant (Q27), and the view
+// keeps its target, direction and distance, so the scale at the target does not change.
+registry.register({
+  id: 'view.toggleProjection',
+  name: 'Toggle perspective / orthographic',
+  description: 'Switch the 3D view between perspective and orthographic projection.',
+  category: 'View',
+  modes: ['idle', 'pastePreview'],
+  defaultKeys: ['Ctrl+Shift+O'],
+  isEnabled: () => true,
+  run: (ctx) => {
+    ctx.setPrefs({
+      projection: ctx.state.prefs.projection === 'orthographic' ? 'perspective' : 'orthographic',
+    });
+  },
+  toolbar: {
+    group: 'view',
+    order: 10,
+    label: (s) => PROJECTION_LABEL[s.prefs.projection],
+    pressed: (s) => s.prefs.projection === 'orthographic',
   },
 });

@@ -81,7 +81,7 @@ export interface CommandContext {
    */
   setProjectSettings(
     patch: Partial<ProjectSettings>,
-    prefsExtra?: { gestures?: UserPrefs['gestures'] },
+    prefsExtra?: { gestures?: UserPrefs['gestures']; projection?: UserPrefs['projection'] },
   ): void;
   /** Prefs only. Not an undo step. */
   setPrefs(patch: Partial<UserPrefs>): void;
@@ -106,7 +106,15 @@ export interface Command<A = unknown> {
   keyContext?: string;
   /** Modes in which it may run; default ['idle'] (D23). */
   modes?: ModeKind[];
-  toolbar?: { group: string; order: number; icon?: string };
+  toolbar?: {
+    group: string;
+    order: number;
+    icon?: string;
+    /** Button text for the current state, instead of `icon` or the command name (D67). */
+    label?(state: AppState): string;
+    /** Whether a toggle-style button shows as pressed (`aria-pressed`) (D67). */
+    pressed?(state: AppState): boolean;
+  };
 }
 
 /** A registered command, with defaults filled in. */

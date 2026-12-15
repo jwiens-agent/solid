@@ -1,13 +1,18 @@
 // Picking (PLAN §3.6, R5.5): a ray through a viewport position becomes the nearest visible
 // (roomId, face). Like the draw box's first-corner pick, the nearest hit along the ray decides,
 // so a taller room hides the faces behind it. Picking only reads state.
-import { PerspectiveCamera, Vector3 } from 'three';
 import type { GroundPoint } from '../core/command';
 import { getState } from '../core/store';
 import { deriveSurfaces, type Surface } from '../model/surfaces';
 import type { FaceKey, Vec3 } from '../model/types';
 import { snapPoint } from './grid';
-import { groundPointAt, pointerTracker, viewportNdc, type GroundSource } from './pointer';
+import {
+  cameraRay,
+  groundPointAt,
+  pointerTracker,
+  viewportNdc,
+  type GroundSource,
+} from './pointer';
 
 export interface PickRay {
   origin: Vec3;
@@ -52,8 +57,6 @@ export function groundAt(x: number, y: number, z: number): GroundPoint | null {
   return host?.groundAt(x, y, z) ?? null;
 }
 
-const scratchNear = new Vector3();
-
 /** The host for a viewport's camera, built from the same source as the ground resolver. */
 export function createPickHost(src: GroundSource): PickHost {
   const ndc = (x: number, y: number) => viewportNdc(x, y, src.size());
@@ -61,18 +64,17 @@ export function createPickHost(src: GroundSource): PickHost {
     groundAt(x, y, z) {
       src.sync();
       const p = ndc(x, y);
-      const hit = groundPointAt(src.camera as PerspectiveCamera, p.x, p.y, z);
+      const hit = groundPointAt(src.camera, p.x, p.y, z);
       return hit ? snapPoint(hit, src.settings()) : null;
     },
     rayAt(x, y) {
       src.sync();
       const p = ndc(x, y);
-      scratchNear.set(p.x, p.y, 0.5).unproject(src.camera);
-      const o = src.camera.position;
-      return {
-        origin: { x: o.x, y: o.y, z: o.z },
-        dir: { x: scratchNear.x - o.x, y: scratchNear.y - o.y, z: scratchNear.z - o.z },
-      };
+      // setFromCamera: from the camera in perspective, from the near plane and parallel to the
+      // view in orthographic (D61). Starting at the camera position would be wrong there.
+      const ray: PickRay = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+      cameraRay(src.camera, p.x, p.y, ray);
+      return ray;
     },
   };
 }

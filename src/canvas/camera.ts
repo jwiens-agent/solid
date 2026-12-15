@@ -1,8 +1,8 @@
 // Camera controller (PLAN §3.6, D5): pan, orbit, drag zoom and wheel zoom.
 // Z is up, the ground plane is z = 0, north is +y. The controller holds plain vectors, so it
 // works without WebGL and the unit tests can drive it directly. It allocates nothing per call.
-import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import type { AppState } from '../core/state';
+import { OrthographicCamera, Quaternion, Vector3, type Camera } from 'three';
+import type { AppState, Projection } from '../core/state';
 import { faceBounds, modelBounds, roomBounds, type RoomBounds } from '../model/room';
 import type { FaceKey, Room, Vec3 } from '../model/types';
 
@@ -10,6 +10,15 @@ import type { FaceKey, Room, Vec3 } from '../model/types';
 export const FOV_DEGREES = 45;
 export const MIN_DISTANCE = 0.25;
 export const MAX_DISTANCE = 2000;
+/**
+ * Orthographic view (D61): the three.js camera sits this far behind the target, so nothing in
+ * the model is clipped in front of it. Near and far bracket that standoff.
+ */
+export const ORTHO_STANDOFF = 2000;
+export const ORTHO_NEAR = 1;
+export const ORTHO_FAR = 4000;
+/** Zoom-extents margin: the box fills 1 / this much of the view. */
+const FRAME_MARGIN = 1.15;
 /** Radians of orbit per pixel of drag. */
 export const ORBIT_RADIANS_PER_PIXEL = 0.005;
 /** Drag zoom: the distance changes by this exponent per pixel (drag up zooms in). */
@@ -27,6 +36,10 @@ const tmpRight = new Vector3();
 const tmpUp = new Vector3();
 const tmpRel = new Vector3();
 const tmpPivot = new Vector3();
+const fitRight = new Vector3();
+const fitUp = new Vector3();
+const fitDir = new Vector3();
+const fitCorner = new Vector3();
 const tmpQuat = new Quaternion();
 
 /** Length of a view change, ms (PLAN §3.6). */
@@ -118,6 +131,8 @@ export interface CameraInfo {
   animating: boolean;
   /** Screen-up direction in the world: +z unless the view is straight up or down. */
   up: Vec3;
+  /** The projection the view is drawn with (D61). */
+  projection: Projection;
 }
 
 /** Where a view change ends: the point looked at, the unit view direction and the distance. */
@@ -166,6 +181,12 @@ interface Angles {
 export class CameraController {
   readonly position = new Vector3();
   readonly target = new Vector3();
+  /**
+   * How `apply` builds the three.js camera. Target, direction and distance mean the same in
+   * both, so switching changes nothing else (D61, Q27). `position` stays the perspective eye
+   * (target - direction * distance); the orthographic camera is placed back at the standoff.
+   */
+  private mode: Projection = 'perspective';
   private readonly listeners = new Set<() => void>();
   /**
    * Screen-up for a straight-down or straight-up view, where z-up is undefined. +y (north) is
@@ -183,6 +204,22 @@ export class CameraController {
 
   constructor(private readonly clock: CameraClock = browserClock) {
     this.home();
+  }
+
+  get projection(): Projection {
+    return this.mode;
+  }
+
+  /** Switches the projection at once. Target, direction and distance do not change. */
+  setProjection(projection: Projection): void {
+    if (this.mode === projection) return;
+    this.mode = projection;
+    this.changed();
+  }
+
+  /** Half the visible height at the target, metres: `distance * tan(FOV / 2)` (D61). */
+  halfHeight(): number {
+    return this.distance() * Math.tan((FOV_DEGREES * Math.PI) / 360);
   }
 
   /** True while a view change is animating. */
@@ -375,13 +412,40 @@ export class CameraController {
     const dx = box.max.x - box.min.x;
     const dy = box.max.y - box.min.y;
     const dz = box.max.z - box.min.z;
+    if (this.mode === 'orthographic') return this.fitOrthoDistance(box, c, aspect);
     const radius = Math.max(0.5, Math.hypot(dx, dy, dz) / 2);
     const halfV = (FOV_DEGREES / 2) * (Math.PI / 180);
     const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
     const halfH = Math.atan(Math.tan(halfV) * a);
-    const fit = (radius / Math.sin(Math.min(halfV, halfH))) * 1.15;
+    const fit = (radius / Math.sin(Math.min(halfV, halfH))) * FRAME_MARGIN;
     // MAX_DISTANCE limits gesture zoom-out only; framing may retreat further.
     const dist = Math.max(fit, MIN_DISTANCE);
+    return Number.isFinite(dist) ? dist : null;
+  }
+
+  /**
+   * Orthographic framing (D61): the 8 corners, projected onto the view plane, must fit the
+   * frustum in both width and height with the usual margin. Uses the current direction.
+   */
+  private fitOrthoDistance(box: RoomBounds, c: Vec3, aspect: number): number | null {
+    this.direction(fitDir);
+    const flat = Math.hypot(fitDir.x, fitDir.y) < VERTICAL_EPSILON;
+    fitRight.crossVectors(fitDir, flat ? this.flatUp : UP).normalize();
+    fitUp.crossVectors(fitRight, fitDir).normalize();
+    let maxU = 0;
+    let maxV = 0;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const y of [box.min.y, box.max.y]) {
+        for (const z of [box.min.z, box.max.z]) {
+          fitCorner.set(x - c.x, y - c.y, z - c.z);
+          maxU = Math.max(maxU, Math.abs(fitCorner.dot(fitRight)));
+          maxV = Math.max(maxV, Math.abs(fitCorner.dot(fitUp)));
+        }
+      }
+    }
+    const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+    const half = Math.max(0.5, maxV, maxU / a) * FRAME_MARGIN;
+    const dist = Math.max(half / Math.tan((FOV_DEGREES * Math.PI) / 360), MIN_DISTANCE);
     return Number.isFinite(dist) ? dist : null;
   }
 
@@ -402,8 +466,8 @@ export class CameraController {
     this.cancelAnimation();
     this.right(tmpRight);
     tmpUp.crossVectors(tmpRight, tmpDir).normalize();
-    const perPixel =
-      (2 * this.distance() * Math.tan((FOV_DEGREES * Math.PI) / 360)) / viewportHeight;
+    // World units per pixel at the target: the same number in both projections (D61).
+    const perPixel = (2 * this.halfHeight()) / viewportHeight;
     // The scene follows the mouse, so the camera moves the other way.
     tmpRel
       .copy(tmpRight)
@@ -482,10 +546,27 @@ export class CameraController {
     this.changed();
   }
 
-  /** Writes the pose into a three.js camera. The caller updates the matrices. */
-  apply(camera: PerspectiveCamera): void {
+  /**
+   * Writes the pose into a three.js camera. The caller updates the matrices. An orthographic
+   * camera gets its position at the standoff, its frustum from the half-height at the target
+   * and `aspect` (width over height), and the fixed near and far (D61).
+   */
+  apply(camera: Camera, aspect = 1): void {
     camera.up.copy(this.viewUp(tmpUp));
-    camera.position.copy(this.position);
+    if (camera instanceof OrthographicCamera) {
+      this.direction(tmpDir);
+      camera.position.copy(this.target).addScaledVector(tmpDir, -ORTHO_STANDOFF);
+      const hh = this.halfHeight();
+      const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+      camera.left = -hh * a;
+      camera.right = hh * a;
+      camera.top = hh;
+      camera.bottom = -hh;
+      camera.near = ORTHO_NEAR;
+      camera.far = ORTHO_FAR;
+    } else {
+      camera.position.copy(this.position);
+    }
     // lookAt reads the world matrix, so it must see the new position first.
     camera.updateMatrixWorld();
     camera.lookAt(this.target);
@@ -499,6 +580,7 @@ export class CameraController {
       pivot: { x: pivot.x, y: pivot.y, z: pivot.z },
       animating: this.animating,
       up: { x: up.x, y: up.y, z: up.z },
+      projection: this.mode,
     };
   }
 }

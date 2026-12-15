@@ -7,7 +7,13 @@ const stored = (extra: Record<string, unknown>) =>
 
 describe('parsePrefs / serializePrefs (T21 AC1)', () => {
   it('has the built-in defaults: IP, 1 ft, snap on, no gestures', () => {
-    expect(builtInPrefs()).toEqual({ units: 'IP', gridSize: 0.3048, snap: true, gestures: {} });
+    expect(builtInPrefs()).toEqual({
+      units: 'IP',
+      gridSize: 0.3048,
+      snap: true,
+      projection: 'perspective',
+      gestures: {},
+    });
     expect(builtInPrefs()).not.toBe(builtInPrefs());
   });
 
@@ -20,6 +26,7 @@ describe('parsePrefs / serializePrefs (T21 AC1)', () => {
       units: 'SI' as const,
       gridSize: 0.5,
       snap: false,
+      projection: 'orthographic' as const,
       gestures: { orbit: ['Alt+Right'], pan: ['Ctrl+Shift+Left'] },
     };
     const parsed = parsePrefs(serializePrefs(prefs));
@@ -34,13 +41,20 @@ describe('parsePrefs / serializePrefs (T21 AC1)', () => {
       units: 'IP',
       gridSize: 0.3048,
       snap: true,
+      projection: 'perspective',
       gestures: {},
     });
   });
 
   it('a missing field takes its default, silently', () => {
     const r = parsePrefs(stored({ units: 'SI' }));
-    expect(r.prefs).toEqual({ units: 'SI', gridSize: 0.3048, snap: true, gestures: {} });
+    expect(r.prefs).toEqual({
+      units: 'SI',
+      gridSize: 0.3048,
+      snap: true,
+      projection: 'perspective',
+      gestures: {},
+    });
     expect(r.problems).toEqual([]);
   });
 
