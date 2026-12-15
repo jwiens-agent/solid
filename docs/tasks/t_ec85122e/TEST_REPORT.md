@@ -50,3 +50,14 @@ Fix wanted: make the toolbar fit at 1280 px (wrap, shrink, or shorter label), an
 
 Head 0e86c7c (developer 11e7f82 plus my tester spec and report). Developer head 11e7f82 alone: `ci` run 49465016713 success.
 Run 49466497044, job `ci`: failure, 7m33s (under 8.5 min). Unit 118 files / all tests pass; Firefox 218 passed, 1 failed; Chrome 218 passed, 1 failed. The single failure in each is my `e2e/ortho.tester.spec.ts` ("page is wider than the window by this many px"), the toolbar overflow defect above. No other spec failed, including Firefox.
+
+## Round 2 (head c840ef9, fresh clone ~/scratch/t_ec85122e/s2, `npm ci`)
+
+Local (sandbox, Playwright 1.65.2, Chromium only; Firefox cannot render here):
+- `npm run typecheck`, `eslint . --ignore-pattern '.worktrees/**'`, `npm run build`: clean.
+- `npx vitest run`: 118 files, all pass.
+- `e2e/ortho.tester.spec.ts` (toolbar fits 1280 px, toggle does not shift the canvas): PASS (was the failing case).
+- `e2e/ortho.spec.ts`, each test alone via `docs/tasks/t_ec85122e/tester/run-each.sh`: all 12 pass, including line 162 alone and 311 (now sets ortho itself). The two "FAIL-real" lines for line 231 are a script artefact (that line holds two tests, output says "2 passed").
+- Defect 1 (overflow) fixed: toolbar wraps. Defect 2 (order dependence) fixed.
+- Mutation checks and fixture provenance from round 1 are unchanged (the changed code is toolbar CSS and a spec).
+- `src/canvas/grid.ts` needs no change: fade is a fixed world-XY radius (grid.ts:49, :89).
