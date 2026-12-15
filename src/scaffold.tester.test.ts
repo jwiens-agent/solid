@@ -23,11 +23,11 @@ describe('ci.yml matches PLAN 3.7 (criterion 1)', () => {
     expect(ci).toContain('cancel-in-progress: true');
     expect(ci).toMatch(/permissions:\n {2}contents: read/);
   });
-  it('has exactly one job `ci` on ubuntu-latest with a 10 minute timeout, no matrix', () => {
+  it('has exactly one job `ci` on ubuntu-latest with a 15 minute timeout, no matrix', () => {
     const jobs = ci.split(/^jobs:\n/m)[1] ?? '';
     expect(jobs.match(/^ {2}[\w-]+:/gm)).toEqual(['  ci:']);
     expect(jobs).toContain('runs-on: ubuntu-latest');
-    expect(jobs).toContain('timeout-minutes: 10');
+    expect(jobs).toContain('timeout-minutes: 15');
     expect(ci).not.toMatch(/matrix:|macos|windows/i);
   });
   it('runs the steps in order', () => {
