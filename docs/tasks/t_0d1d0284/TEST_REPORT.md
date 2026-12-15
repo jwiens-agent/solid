@@ -1,0 +1,51 @@
+# T35 test report (tester, round 1)
+
+Head under test: 1a0ef8c (PR #49). Verdict: **FAIL (AC3 not met in one case)**.
+
+## Local (sandbox; Linux, scratch clone under $HOME, Playwright 1.65.2 Chromium, --workers=1; Firefox not run, cannot render here)
+| # | Case | Result |
+|---|------|--------|
+| 1-6 | parts.test.ts (lone, shared, partial, two partners, floor Surface+Ground, overlapping) | pass |
+| 7 | Phase 1 surfaces.test.ts, ops.surfaces.test.ts untouched (git diff vs c51ffc2: empty) and pass | pass |
+| 8 | PartsList.test.tsx rows, total, note | pass |
+| T1 | parts.tester.test.ts: 300 random layouts, parts sum to wall (or flagged overlapping), exposed rects inside the wall and sum to exposed area | pass |
+| T2 | parts.tester.test.ts: displayed sum exact when an exposed part exists (IP, SI) | pass |
+| T3 | parts.tester.test.ts: inputs not mutated; whole wall covered by overlapping partners gives no exposed part | pass |
+| T4 | parts.display.tester.test.ts: partners tiling the whole wall, displayed sum within one last digit | **FAIL** |
+| T5 | parts.display.tester.test.ts: partners plus exposed part, exact display sum | pass |
+| T6 | e2e/parts.tester.spec.ts: O6 in SI and IP, rows, areas, total, A floor Ground, C floor Surface, screenshots | pass |
+| e2e | parts, inspector, names, selection, edit-surface specs (Chromium, per file) | pass |
+
+Full unit suite (`npx vitest run --maxWorkers=1`): all pass except T4. `npm run typecheck`: clean.
+
+### Failure T4 (AC3: "displayed areas sum to the displayed surface area within one unit of the last digit, IP and SI")
+When the partner parts tile the whole surface there is no exposed part to absorb the rounding, so
+each partner is rounded on its own. Reproduction (A 4x2x3 m, partners B,C,D,E,F on A's east wall at
+y 0-0.5, 0.5-1, 1-1.5, 1.5-2, 2-6 m, all full height), IP:
+parts 16.15 + 16.15 + 16.15 + 16.15 + 129.17 = 193.77 ft², total shown 193.75 ft² (drift 2 last digits).
+Two partners 0.5 m and 1.5 m on a 2 m wall: 16.15 + 48.44 = 64.59 vs total 64.58 (drift 1, allowed, but
+the handoff says the display sums exactly). Existing PartsList test cannot see this (it only tests
+layouts with an exposed part). Fix idea: apply the largest-remainder adjustment across all rows, or
+adjust the last partner row, when there is no exposed part and no overlap.
+
+### Mutation checks
+| Mutation | Test that failed |
+|---|---|
+| exposed part computed ignoring all but the first partner | parts.test.ts: two partners, overlapping partners, touching partners (3 fail) |
+| overlap flag forced false | parts.test.ts overlapping partners; PartsList.test.tsx overlap note |
+| each part rounded independently (no exposed adjustment) | **developer PartsList.test.tsx display-sum test still PASSES (6/6)**: its 0.01 tolerance and layouts cannot detect drift. My parts.display.tester.test.ts fails (exact-sum case and tiling case). The developer test should be tightened. |
+All mutations reverted (working tree clean before commit).
+
+### Real browser (Chromium, O6: A 4x3x3 m, B 4x1 against A's east wall at y 2..3, C on A)
+A east wall, SI: Surface — Room 2 · Wall 4: 3.00 m²; Outdoors: 6.00 m²; Total 9.00 m². IP: 32.29 ft² + 64.59 ft² = Total 96.88 ft² (64.59 is total minus the partner as shown; raw 64.58). A floor: one Ground part; C floor: Surface — Room 1 · Ceiling 1. Screenshots: o6-east-wall-SI.png, o6-east-wall-IP.png in this folder.
+
+## Exact-head CI
+See the card/PR: filled in after my push (this report commit changes the head).
+
+## Criteria coverage
+AC1 parts.test.ts; AC2 Phase 1 surface tests unchanged and passing; AC3 PartsList.test.tsx plus my T4/T5 (T4 fails); AC4 e2e/parts.spec.ts and my T6. Q24 note covered by PartsList.test.tsx.
+
+## Handoff notes
+- "total that sums exactly in IP and SI" is true only when an exposed part exists (see T4).
+- Handoff says Inspector.tsx got a one-prop change outside the Files list; accepted as a noted D68 hotspot.
+- TEST_HANDOFF mentions no Firefox run; not run here either.
